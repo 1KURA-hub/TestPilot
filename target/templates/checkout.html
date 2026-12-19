@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>确认订单 · AITP 商店</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f5f6f3; color: #162f29; font: 16px/1.55 system-ui, sans-serif }
+    main { margin: 5vh auto; padding: 0 20px; max-width: 500px }
+    form { background: white; border: 1px solid #dee5de; padding: 24px; border-radius: 16px }
+    h1 { font-size: 24px; margin: 0 0 18px }
+    small, label, aside { font-size: 14px; color: #51655d }
+    label { display: block; margin: 14px 0 5px }
+    select, input, button { font: inherit; border-radius: 8px; width: 100%; padding: 10px;
+      border: 1px solid #c5d1ca; background: white; color: inherit }
+    aside { margin: 5px 0 20px }
+    section { border-top: 1px dashed #c5d1ca; padding: 16px 0; display: flex;
+      align-items: center; justify-content: space-between }
+    output { font-weight: 700; font-size: 24px }
+    button { background: #09644e; color: white; border: none; cursor: pointer }
+    button:disabled { opacity: .6; cursor: wait }
+    .result-msg { overflow-wrap: anywhere; font-size: 14px }
+    .result-msg:empty { margin: 0 }
+    .error { color: #a23217 }
+  </style>
+</head>
+<body>
+<main>
+  <small>AITP 商店 · 演示结算</small>
+  <h1>确认订单</h1>
+  <form>
+    <label for="sku">商品</label>
+    <select name="sku_id" id="sku">
+      {% for product in products %}
+      <option value="{{ product.sku_id }}" data-price="{{ product.price }}">
+        {{ product.name }} · ¥{{ product.price }}（库存 {{ product.stock }}）
+      </option>
+      {% endfor %}
+    </select>
+    <label for="qty">购买数量</label>
+    <input id="qty" name="quantity" type="number" value="1" min="1" max="99" required>
+    <label for="{{ coupon }}">优惠券</label>
+    <input id="{{ coupon }}" name="{{ coupon }}" placeholder="输入优惠券码" autocomplete="off">
+    <aside>满 ¥100 使用 SAVE10 享九折，每单限用一张。</aside>
+    <section>预计实付 <output></output></section>
+    <button type="submit" id="{{ button }}">确认下单</button>
+    <p class="result-msg" role="status" aria-live="polite"></p>
+  </form>
+</main>
+<script>
+  const form = document.querySelector("form");
+  const sku = form.elements.sku_id;
+  const qty = form.elements.quantity;
+  const coupon = document.getElementById({{ coupon | tojson }});
+  const button = form.querySelector("button");
+  const message = form.querySelector(".result-msg");
+  function preview() {
+    const amount = Number(sku.selectedOptions[0].dataset.price) * qty.value;
+    const discount = coupon.value.trim() === "SAVE10" && amount >= 100 ? 0.9 : 1;
+    form.querySelector("output").value = "¥" + (amount * discount).toFixed(2);
+  }
+  form.addEventListener("input", preview);
+  preview();
+
+  async function post(path, body, token) {
+    const headers = {"Content-Type": "application/json"};
+    if (token) headers.Authorization = "Bearer " + token;
+    const response = await fetch("./api/" + path, {
+      method: "POST", headers, body: JSON.stringify(body)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "请检查订单信息");
+    return result;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    button.disabled = true;
+    message.classList.remove("error");
+    message.textContent = "正在提交…";
+    try {
+      const body = {sku_id: Number(sku.value), quantity: Number(qty.value)};
+      if (coupon.value.trim()) body.coupon_code = coupon.value.trim();
+      {% if v2 %}body.currency = "CNY";{% endif %}
+      const {token} = await post("auth/token", {username: "demo", password: "demo123"});
+      const {data} = await post("orders", body, token);
+      message.textContent = "下单成功 · ¥" + (data.total_amount ?? data.totalAmount).toFixed(2)
+        + " · 订单号 " + data.order_id;
+    } catch (error) {
+      message.classList.add("error");
+      message.textContent = "下单失败 · " + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

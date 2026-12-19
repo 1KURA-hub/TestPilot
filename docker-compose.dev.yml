@@ -1,0 +1,101 @@
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 10
+  start_period: 10s
+
+x-db: &db
+  POSTGRES_USER: ${POSTGRES_USER:-aitp}
+  POSTGRES_DB: ${POSTGRES_DB:-aitp}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aitp_dev}
+
+x-app: &app
+  build: ./backend
+  init: true
+  shm_size: 1gb
+  environment:
+    <<: *db
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    INTERNAL_TARGET_BASE: ${INTERNAL_TARGET_BASE:-http://target:8001}
+    PUBLIC_TARGET_BASE: ${PUBLIC_TARGET_BASE:-/target}
+    UI_CONCURRENCY: ${UI_CONCURRENCY:-2}
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: *db
+    command: postgres -c shared_buffers=256MB -c work_mem=8MB -c max_connections=40
+    mem_limit: 640m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 128mb --maxmemory-policy noeviction
+    mem_limit: 192m
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "ping"]
+
+  api:
+    <<: *app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    mem_limit: 512m
+    volumes:
+      - ./backend:/srv
+      - ./docs/contract:/contract
+      - artifacts:/artifacts:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/system/health', timeout=3)"]
+
+  worker:
+    <<: *app
+    command: arq worker.main.WorkerSettings
+    mem_limit: 1400m
+    volumes:
+      - ./backend:/srv:ro
+      - artifacts:/artifacts
+    healthcheck:
+      <<: *health
+      test: ["CMD", "arq", "worker.main.WorkerSettings", "--check"]
+
+  target:
+    build: ./target
+    command: uvicorn app:app --host 0.0.0.0 --port 8001
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    mem_limit: 128m
+    volumes:
+      - ./target:/srv:ro
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+
+  nginx:
+    image: nginx:alpine
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:80:80"
+    volumes:
+      - ./deploy/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - artifacts:/artifacts:ro
+    depends_on:
+      api: {condition: service_healthy}
+      target: {condition: service_healthy}
+      worker: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/v1/system/health"]
+
+volumes:
+  pgdata:
+  artifacts:

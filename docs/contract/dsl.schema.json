@@ -1,0 +1,513 @@
+{
+  "$defs": {
+    "ApiCase": {
+      "additionalProperties": false,
+      "properties": {
+        "case_type": {
+          "const": "api",
+          "title": "Case Type",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/HttpStep"
+          },
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "case_type",
+        "steps"
+      ],
+      "title": "ApiCase",
+      "type": "object"
+    },
+    "Click": {
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Intent",
+          "type": "string"
+        },
+        "kind": {
+          "const": "click",
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        }
+      },
+      "required": [
+        "kind",
+        "locator",
+        "intent"
+      ],
+      "title": "Click",
+      "type": "object"
+    },
+    "ExpectText": {
+      "additionalProperties": false,
+      "properties": {
+        "contains": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Contains",
+          "type": "string"
+        },
+        "kind": {
+          "const": "expect_text",
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        }
+      },
+      "required": [
+        "kind",
+        "locator",
+        "contains"
+      ],
+      "title": "ExpectText",
+      "type": "object"
+    },
+    "ExpectVisible": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "expect_visible",
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        }
+      },
+      "required": [
+        "kind",
+        "locator"
+      ],
+      "title": "ExpectVisible",
+      "type": "object"
+    },
+    "Extract": {
+      "additionalProperties": false,
+      "properties": {
+        "expr": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Expr",
+          "type": "string"
+        },
+        "from": {
+          "enum": [
+            "body",
+            "header"
+          ],
+          "title": "From",
+          "type": "string"
+        },
+        "var": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Var",
+          "type": "string"
+        }
+      },
+      "required": [
+        "var",
+        "from",
+        "expr"
+      ],
+      "title": "Extract",
+      "type": "object"
+    },
+    "Fill": {
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Intent",
+          "type": "string"
+        },
+        "kind": {
+          "const": "fill",
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "locator",
+        "value",
+        "intent"
+      ],
+      "title": "Fill",
+      "type": "object"
+    },
+    "Goto": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "goto",
+          "title": "Kind",
+          "type": "string"
+        },
+        "url": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "url"
+      ],
+      "title": "Goto",
+      "type": "object"
+    },
+    "HttpRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "json": {
+          "default": null,
+          "title": "Json"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^/[^/\\\\]|^/$",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "path"
+      ],
+      "title": "HttpRequest",
+      "type": "object"
+    },
+    "HttpStep": {
+      "additionalProperties": false,
+      "properties": {
+        "assert": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "jsonpath": "#/$defs/JsonPathAssertion",
+                "latency_ms": "#/$defs/LatencyAssertion",
+                "schema": "#/$defs/SchemaAssertion",
+                "status": "#/$defs/StatusAssertion"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/StatusAssertion"
+              },
+              {
+                "$ref": "#/$defs/JsonPathAssertion"
+              },
+              {
+                "$ref": "#/$defs/SchemaAssertion"
+              },
+              {
+                "$ref": "#/$defs/LatencyAssertion"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Assert",
+          "type": "array"
+        },
+        "extract": {
+          "items": {
+            "$ref": "#/$defs/Extract"
+          },
+          "title": "Extract",
+          "type": "array"
+        },
+        "id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "http",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/HttpRequest"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "request",
+        "assert"
+      ],
+      "title": "HttpStep",
+      "type": "object"
+    },
+    "JsonPathAssertion": {
+      "additionalProperties": false,
+      "properties": {
+        "expr": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Expr",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "eq",
+            "ne",
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "contains"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "type": {
+          "const": "jsonpath",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "type",
+        "expr",
+        "op",
+        "value"
+      ],
+      "title": "JsonPathAssertion",
+      "type": "object"
+    },
+    "LatencyAssertion": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "lt",
+            "lte",
+            "gt",
+            "gte"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "type": {
+          "const": "latency_ms",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "minimum": 0,
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "op",
+        "value"
+      ],
+      "title": "LatencyAssertion",
+      "type": "object"
+    },
+    "Locator": {
+      "additionalProperties": false,
+      "properties": {
+        "strategy": {
+          "enum": [
+            "testid",
+            "role",
+            "text",
+            "css"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "strategy",
+        "value"
+      ],
+      "title": "Locator",
+      "type": "object"
+    },
+    "SchemaAssertion": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "pattern": "^#/components/schemas/[^/]+$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "type": {
+          "const": "schema",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ref"
+      ],
+      "title": "SchemaAssertion",
+      "type": "object"
+    },
+    "StatusAssertion": {
+      "additionalProperties": false,
+      "properties": {
+        "eq": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 100,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\{\\{[^{}]+\\}\\}$",
+              "type": "string"
+            }
+          ],
+          "title": "Eq"
+        },
+        "type": {
+          "const": "status",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "eq"
+      ],
+      "title": "StatusAssertion",
+      "type": "object"
+    },
+    "UiCase": {
+      "additionalProperties": false,
+      "properties": {
+        "case_type": {
+          "const": "ui",
+          "title": "Case Type",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "click": "#/$defs/Click",
+                "expect_text": "#/$defs/ExpectText",
+                "expect_visible": "#/$defs/ExpectVisible",
+                "fill": "#/$defs/Fill",
+                "goto": "#/$defs/Goto"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Goto"
+              },
+              {
+                "$ref": "#/$defs/Fill"
+              },
+              {
+                "$ref": "#/$defs/Click"
+              },
+              {
+                "$ref": "#/$defs/ExpectText"
+              },
+              {
+                "$ref": "#/$defs/ExpectVisible"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "case_type",
+        "steps"
+      ],
+      "title": "UiCase",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Variables resolve in order: extracts, data.*, expect.*, env.*, built-ins.\n\nBuilt-ins: $uuid, $timestamp, $randint(a,b), $faker.phone.",
+  "discriminator": {
+    "mapping": {
+      "api": "#/$defs/ApiCase",
+      "ui": "#/$defs/UiCase"
+    },
+    "propertyName": "case_type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ApiCase"
+    },
+    {
+      "$ref": "#/$defs/UiCase"
+    }
+  ],
+  "title": "CaseDSL"
+}
