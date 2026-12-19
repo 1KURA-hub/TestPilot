@@ -12,7 +12,8 @@ from app.core.redis import redis
 from app.core.errors import ErrorResponse
 from app.core.security import DB, Identity, Owner, create_guest
 from app.engine.events import event_response
-from app.models import CaseRevision, RunResult, TestCase, TestRun
+from app.services import selection
+from app.models import Selection, CaseRevision, RunResult, TestCase, TestRun
 from app.schemas import platform as p
 from app.schemas import runs as r
 
@@ -80,16 +81,23 @@ async def cases(owner: Owner, db: DB, status: p.CaseStatus | None = None,
 
 @private.post("/projects/{pid}/runs", status_code=202, responses={501: {"model": ErrorResponse}})
 async def start_run(owner: Owner, db: DB, body: r.RunCases | r.RunSelection) -> r.Accepted:
+    selection_id = None
     if isinstance(body, r.RunSelection):
-        raise HTTPException(501, "Selection runs are not implemented")
-    ids = body.case_ids
+        group = await selection.owned(db, Selection, body.selection_id, owner.project_id)
+        selection_id = group.id
+        ids = [entry["case_id"] for entry in group.items if entry["selected"]]
+        if not ids:
+            raise HTTPException(422, "Empty selection")
+    else:
+        ids = body.case_ids
     valid = set(await db.scalars(select(TestCase.id).where(
         TestCase.project_id == owner.project_id, TestCase.id.in_(ids),
         TestCase.status == "active")))
     if len(valid) != len(ids):
         raise HTTPException(422, "Expected unique active cases from this project")
     flags = await proxy(owner)
-    item = TestRun(project_id=owner.project_id, case_ids=ids, status="queued", trigger="manual",
+    item = TestRun(project_id=owner.project_id, case_ids=ids, status="queued", selection_id=selection_id,
+                   trigger="regression" if selection_id is not None else "manual",
                    options=body.options.model_dump(), env_snapshot={
                        "faults": flags.model_dump(), "spec_version": "2.0" if flags.contract_v2 else "1.0",
                    })

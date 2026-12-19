@@ -10,10 +10,11 @@ from sqlalchemy import select as query
 
 from app.core.errors import ErrorResponse
 from app.core.security import DB, Identity, Owner
-from app.models import ApiSpec, CaseRevision, Dataset, KBDocument
+from app.models import ApiSpec, CaseRevision, Dataset, KBDocument, Selection
 from app.schemas import platform as p
 from app.schemas import runs as r
 from app.services import casegen, datagen, rag
+from app.services import selection as regression
 from app.services import specs as spec_service
 from app.services.cases import owned, references, validate
 
@@ -151,14 +152,14 @@ async def update_dataset(id: int, body: p.DatasetUpdate, owner: Identity, db: DB
     return item
 
 
-@private.post("/projects/{pid}/selections")
-async def select(pid: int, body: p.SelectCases) -> p.Selection:
-    unavailable()
+@implemented.post("/projects/{pid}/selections")
+async def select(pid: int, body: p.SelectCases, owner: Owner, db: DB) -> p.Selection:
+    return await regression.create(db, owner.project_id, body)
 
 
-@private.get("/selections/{id}")
-async def selection(id: int) -> p.Selection:
-    unavailable()
+@implemented.get("/selections/{id}")
+async def selection(id: int, owner: Identity, db: DB) -> p.Selection:
+    return await regression.owned(db, Selection, id, owner.project_id)
 
 
 @private.post("/heals/{id}/apply")
