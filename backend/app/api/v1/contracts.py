@@ -3,23 +3,33 @@
 from typing import Annotated, Never
 from uuid import UUID
 
+import jsonpatch
 from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 from fastapi.security import APIKeyCookie
+from sqlalchemy import select as query
 
 from app.core.errors import ErrorResponse
+from app.core.security import DB, Identity
+from app.models import CaseRevision
 from app.schemas import platform as p
 from app.schemas import runs as r
+from app.services.cases import owned, references, validate
 
-router = APIRouter(responses={
-    422: {"model": ErrorResponse},
-    501: {"model": ErrorResponse},
-    429: {"model": ErrorResponse, "headers": {
-        name: {"schema": {"type": "integer"}}
-        for name in ("Retry-After", "X-RateLimit-Remaining")
-    }},
-})
+router = APIRouter(
+    responses={
+        422: {"model": ErrorResponse},
+        501: {"model": ErrorResponse},
+        429: {
+            "model": ErrorResponse,
+            "headers": {
+                name: {"schema": {"type": "integer"}} for name in ("Retry-After", "X-RateLimit-Remaining")
+            },
+        },
+    }
+)
 session = APIKeyCookie(name="aitp_session", auto_error=False)
 private = APIRouter(dependencies=[Depends(session)], responses={401: {"model": ErrorResponse}})
+implemented = APIRouter(responses={401: {"model": ErrorResponse}})
 
 
 def unavailable() -> Never:
@@ -41,14 +51,36 @@ async def confirm(body: p.CaseIds) -> list[p.Case]:
     unavailable()
 
 
-@private.put("/cases/{id}")
-async def update_case(id: int, body: p.CaseUpdate) -> p.Case:
-    unavailable()
+@implemented.put("/cases/{id}")
+async def update_case(id: int, body: p.CaseUpdate, owner: Identity, db: DB) -> p.Case:
+    item = await owned(db, owner, id, True)
+    steps = body.model_dump(by_alias=True, exclude_unset=True)["steps"]
+    validate(item.case_type, steps)
+    db.add(
+        CaseRevision(
+            case_id=id,
+            version=item.version,
+            steps=item.steps,
+            change_source="human",
+            diff=jsonpatch.make_patch(item.steps, steps).patch,
+            note=body.note,
+        )
+    )
+    item.title, item.priority, item.tags = body.title, body.priority, body.tags
+    item.steps = steps
+    item.version += 1
+    item.endpoint_refs, item.field_refs = references(steps)
+    await db.commit()
+    await db.refresh(item)
+    return item
 
 
-@private.get("/cases/{id}/revisions")
-async def revisions(id: int) -> list[p.Revision]:
-    unavailable()
+@implemented.get("/cases/{id}/revisions")
+async def revisions(id: int, owner: Identity, db: DB) -> list[p.Revision]:
+    await owned(db, owner, id)
+    return list(
+        await db.scalars(query(CaseRevision).filter_by(case_id=id).order_by(CaseRevision.version.desc()))
+    )
 
 
 @private.post("/projects/{pid}/cases/generate")
@@ -136,10 +168,12 @@ async def to_kb(id: int, cid: str, body: r.WriteInsight | None = None) -> r.Insi
     unavailable()
 
 
-markdown = {200: {
-    "content": {"text/markdown": {"schema": {"type": "string"}}},
-    "headers": {"Content-Disposition": {"schema": {"type": "string", "example": "attachment"}}},
-}}
+markdown = {
+    200: {
+        "content": {"text/markdown": {"schema": {"type": "string"}}},
+        "headers": {"Content-Disposition": {"schema": {"type": "string", "example": "attachment"}}},
+    }
+}
 
 
 @private.get("/runs/{id}/report")
@@ -163,3 +197,4 @@ async def public_report(token: UUID) -> r.RunReport:
 
 
 router.include_router(private)
+router.include_router(implemented)

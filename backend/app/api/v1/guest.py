@@ -1,13 +1,14 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 import httpx
 from arq import create_pool
 from arq.connections import RedisSettings
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.core.config import settings
+from app.core.redis import redis
 from app.core.errors import ErrorResponse
 from app.core.security import DB, Identity, Owner, create_guest
 from app.engine.events import event_response
@@ -31,11 +32,12 @@ async def guest(db: DB, request: Request, response: Response) -> p.Guest:
 
 @private.get("/me")
 async def me(identity: Identity, db: DB) -> p.Me:
-    count = await db.scalar(select(func.count()).select_from(TestRun).where(
-        TestRun.project_id == identity.project_id,
-        TestRun.created_at > datetime.now(UTC) - timedelta(hours=1)))
-    return p.Me(**identity.model_dump(), quota=p.Quota(ai_remaining=settings.guest_ai_daily_limit,
-                runs_remaining=max(0, 10-count)), llm_mode="live" if settings.llm_api_key else "cache_only")
+    from app.services.llm_gateway import quota
+    remaining,mode = await quota(identity)
+    key = f"rl:runs:{identity.user.id}"
+    count = await redis.zcount(key, datetime.now(UTC).timestamp()-3600, "+inf")
+    return p.Me(**identity.model_dump(), quota=p.Quota(ai_remaining=remaining,
+                runs_remaining=max(0, 10-count)), llm_mode=mode)
 
 
 async def proxy(owner, method="GET", body=None):
@@ -83,9 +85,9 @@ async def start_run(owner: Owner, db: DB, body: r.RunCases | r.RunSelection) -> 
     ids = body.case_ids
     valid = set(await db.scalars(select(TestCase.id).where(
         TestCase.project_id == owner.project_id, TestCase.id.in_(ids),
-        TestCase.status == "active", TestCase.case_type == "api")))
+        TestCase.status == "active")))
     if len(valid) != len(ids):
-        raise HTTPException(422, "Expected unique active API cases from this project")
+        raise HTTPException(422, "Expected unique active cases from this project")
     flags = await proxy(owner)
     item = TestRun(project_id=owner.project_id, case_ids=ids, status="queued", trigger="manual",
                    options=body.options.model_dump(), env_snapshot={
@@ -104,6 +106,10 @@ async def start_run(owner: Owner, db: DB, body: r.RunCases | r.RunSelection) -> 
         item.finished_at = datetime.now(UTC)
         await db.commit()
         raise HTTPException(503, "Queue unavailable") from exc
+    key = f"rl:runs:{owner.user.id}"
+    now = datetime.now(UTC).timestamp()
+    await redis.pipeline().zremrangebyscore(key, "-inf", now-3600).zadd(
+        key, {str(item.id): now}).expire(key, 3600).execute()
     return r.Accepted(run_id=item.id, report_token=item.report_token)
 
 

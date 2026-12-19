@@ -1,9 +1,13 @@
-import asyncio
 import json
 import re
 from hashlib import sha1
 from time import monotonic
 from urllib.parse import urlsplit
+
+try:
+    from asyncio import timeout as deadline
+except ImportError:  # Python 3.10 in Jammy
+    from async_timeout import timeout as deadline
 
 import httpx
 from pydantic import ValidationError
@@ -112,7 +116,7 @@ async def execute_case(client, project, run_id, case, row=None, spec=None):
             body = variables.render(req.json_body)
             trace["req"] = redact(dict(method=req.method, url=url, headers=headers, body=body))
             timeout = min(project.settings.get("step_timeout_ms", 10000)/1000, 60-(monotonic()-start))
-            async with asyncio.timeout(timeout):
+            async with deadline(timeout):
                 response = await client.request(req.method, url, headers=headers, json=body, follow_redirects=False)
             elapsed = trace["elapsed_ms"] = round((monotonic()-before)*1000)
             trace["resp"], stack = response_trace(response)

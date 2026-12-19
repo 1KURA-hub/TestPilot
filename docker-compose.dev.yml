@@ -22,6 +22,15 @@ x-app: &app
     JWT_SECRET: ${JWT_SECRET:-}
     GUEST_AI_DAILY_LIMIT: ${GUEST_AI_DAILY_LIMIT:-20}
     LLM_API_KEY: ${LLM_API_KEY:-}
+    LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+    LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+    LLM_STRICT_TOOLS: ${LLM_STRICT_TOOLS:-true}
+    EMBED_BASE_URL: ${EMBED_BASE_URL:-https://api.siliconflow.cn/v1}
+    EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-m3}
+    EMBED_DIM: ${EMBED_DIM:-1024}
+    EMBED_API_KEY: ${EMBED_API_KEY:-}
+    LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-2000000}
+    LLM_STRICT_URL: ${LLM_STRICT_URL:-https://api.deepseek.com/beta}
   depends_on:
     postgres: {condition: service_healthy}
     redis: {condition: service_healthy}
@@ -60,6 +69,7 @@ services:
 
   worker:
     <<: *app
+    build: {context: ./backend, dockerfile: Dockerfile.worker}
     command: arq worker.main.WorkerSettings
     mem_limit: 1400m
     volumes:

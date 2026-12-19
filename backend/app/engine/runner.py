@@ -1,6 +1,6 @@
 import logging
 import math
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 
 import httpx
 from sqlalchemy import select
@@ -22,7 +22,7 @@ async def execute_run(ctx, run_id):
         if not run or run.status != "queued":
             return
         run.status = "running"
-        run.started_at = datetime.now(UTC)
+        run.started_at = datetime.now(timezone.utc)
         await db.commit()
         try:
             await emit(run_id, "run_started", "running", status="running")
@@ -46,7 +46,11 @@ async def execute_run(ctx, run_id):
                     for row in datasets.get(cid, [None]):
                         label = row["name"] if row else None
                         await emit(run_id, "case_started", cases[cid].title, case_id=cid, data_row=label)
-                        result = await execute_case(client, project, run_id, cases[cid], row, spec)
+                        if cases[cid].case_type == "ui":
+                            from app.engine.runner_ui import execute_ui
+                            result = await execute_ui(project, run_id, cases[cid], row)
+                        else:
+                            result = await execute_case(client, project, run_id, cases[cid], row, spec)
                         db.add(result)
                         await db.commit()
                         durations.append(result.duration_ms)
@@ -55,7 +59,7 @@ async def execute_run(ctx, run_id):
                                    status=result.status, duration_ms=result.duration_ms)
             total = len(durations)
             run.status = "passed" if passed == total else "failed"
-            run.finished_at = datetime.now(UTC)
+            run.finished_at = datetime.now(timezone.utc)
             run.stats = dict(total=total, passed=passed, failed=total-passed, healed=0, skipped=0,
                              duration_ms=round((run.finished_at-run.started_at).total_seconds()*1000),
                              p95_case_ms=sorted(durations)[math.ceil(.95*total)-1] if total else 0)
@@ -64,7 +68,7 @@ async def execute_run(ctx, run_id):
             await db.rollback()
             run = await db.get(TestRun, run_id)
             run.status = "error"
-            run.finished_at = datetime.now(UTC)
+            run.finished_at = datetime.now(timezone.utc)
         await db.commit()
         await emit(run_id, "run_finished", run.status, status=run.status, stats=run.stats)
         await redis.expire(f"run:{run_id}:events", 7200)

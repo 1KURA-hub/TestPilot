@@ -6,6 +6,15 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     guest_ai_daily_limit: int = 20
     llm_api_key: str = ""
+    llm_base_url: str = 'https://api.deepseek.com'
+    llm_model: str = 'deepseek-chat'
+    llm_strict_tools: bool = True
+    embed_base_url: str = 'https://api.siliconflow.cn/v1'
+    embed_model: str = 'BAAI/bge-m3'
+    embed_dim: int = 1024
+    embed_api_key: str = ''
+    llm_daily_token_budget: int = 2000000
+    llm_strict_url: str = 'https://api.deepseek.com/beta'
     postgres_user: str = "aitp"
     postgres_password: str = "aitp_dev"
     postgres_db: str = "aitp"

@@ -48,7 +48,7 @@ def test_missing_heartbeat(monkeypatch):
 
 
 @pytest.mark.parametrize("path, status", [
-    ("/cases/1/revisions", 501), ("/runs/4/results", 401), ("/runs/7/heals", 501),
+    ("/cases/1/revisions", 401), ("/runs/4/results", 401), ("/runs/7/heals", 501),
     ("/runs/1/events", 401), ("/runs/abc", 401), ("/missing", 404),
     (f"/public/reports/{uuid4()}.md", 501),
 ])
