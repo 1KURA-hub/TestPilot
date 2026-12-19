@@ -1,4 +1,5 @@
 import secrets
+from uuid import uuid4
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -11,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.db import get_session
 from app.core.redis import redis
-from app.models import ApiSpec, CaseRevision, Dataset, KBChunk, KBDocument, Project, TestCase, User
+from app.models import ApiSpec, CaseRevision, Dataset, KBChunk, KBDocument, Project, TestCase, User, TestRun, RunResult
 from app.schemas.platform import Guest
 from seeds.minimal import project_settings
 
@@ -80,14 +81,22 @@ async def clone(db, source, pid):
             chunks[chunk] = await copy_row(db, KBChunk, chunk, project_id=pid, document_id=new_doc)
     for spec in await ids(ApiSpec, project_id=source):
         await copy_row(db, ApiSpec, spec, project_id=pid)
+    mapping = {}
     for case in await ids(TestCase, project_id=source):
         citations = await db.scalar(select(TestCase.citations).filter_by(id=case))
         for citation in citations:
             citation["chunk_id"] = chunks[citation["chunk_id"]]
         new_case = await copy_row(db, TestCase, case, project_id=pid, citations=citations)
+        mapping[case] = new_case
         for child in (Dataset, CaseRevision):
             for item in await ids(child, case_id=case):
                 await copy_row(db, child, item, case_id=new_case)
+
+    for run in await db.scalars(select(TestRun).filter_by(project_id=source,status="passed")):
+        rid = await copy_row(db, TestRun, run.id, project_id=pid, report_token=uuid4(),
+                             case_ids=[mapping[c] for c in run.case_ids])
+        for result in await db.scalars(select(RunResult).filter_by(run_id=run.id).order_by(RunResult.id)):
+            await copy_row(db, RunResult, result.id, run_id=rid, case_id=mapping[result.case_id])
 
 
 async def create_guest(db: DB, request: Request, response: Response):

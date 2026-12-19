@@ -75,8 +75,11 @@ async def guest_run():
             assert client.post(project + "/target/reset").status_code == 204
             assert not client.get(faults).json()["order_500"]
             cases = client.get(project + "/cases?case_type=api&status=active&category=positive").json()
+            assert len(cases) == 5
+            cases = [case for case in cases if "smoke" in case["tags"]]
             assert len(cases) == 4
-            assert client.get(project + "/cases?case_type=ui").json() == []
+            ui = client.get(project + "/cases?case_type=ui").json()
+            assert len(ui) == 6 and all(case["case_type"] == "ui" for case in ui)
             body = dict(case_ids=[c["id"] for c in cases], options=dict(heal_enabled=False, use_datasets=False))
             assert client.post(project + "/runs", json=dict(body, case_ids=[-1])).status_code == 422
             assert client.put(faults, json={"latency_ms": 100}).status_code == 200

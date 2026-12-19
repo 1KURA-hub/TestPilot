@@ -73,20 +73,52 @@ def chunks(name, kind, data):
         raise HTTPException(422, "Invalid document or OpenAPI schema") from exc
 
 
-async def index(db, owner, name, kind, data):
+OFFLINE = "char-ngram-1024-v1"
+
+
+def lexical(text):
+    # Offline seed retrieval uses a separate feature space from dense BGE vectors.
+    vector = [0.0] * 1024
+    text = text.casefold().strip() or " "
+    for n in (1, 2, 3):
+        for i in range(len(text) - n + 1):
+            key = int.from_bytes(sha256(text[i : i + n].encode()).digest()[:4], "big")
+            vector[key % 1024] += n
+    return vector
+
+
+async def offline(db, pid):
+    return (
+        await db.scalar(
+            select(KBDocument.id)
+            .filter_by(project_id=pid)
+            .where(KBDocument.meta["embedding"].as_string() == OFFLINE)
+        )
+        is not None
+    )
+
+
+async def index(db, owner, name, kind, data, *, prepared=None, model=None):
     parts = chunks(name, kind, data)
     pid = owner.project_id
     await db.get(Project, pid, with_for_update={"key_share": True})
     if await db.scalar(select(func.count()).select_from(KBDocument).filter_by(project_id=pid)) >= 10:
         raise HTTPException(409, "Project limit: 10 documents")
-    vectors = await llm_gateway.embed(owner, [text for text, _ in parts])
+    texts = [text for text, _ in parts]
+    if prepared is not None:
+        vectors = prepared
+    elif await offline(db, pid):
+        model = OFFLINE
+        vectors = [lexical(t) for t in texts]
+    else:
+        vectors = await llm_gateway.embed(owner, texts)
     doc = KBDocument(
         project_id=pid,
         doc_type=kind,
         title=Path(name).stem,
         source_name=name,
         content_hash=sha256(data).hexdigest(),
-        meta={"chunks": len(parts)},
+        meta={"chunks": len(parts), "embedding": model or llm_gateway.settings.embed_model},
         status="ready",
     )
     db.add(doc)
@@ -107,7 +139,10 @@ async def index(db, owner, name, kind, data):
 
 
 async def search(db, owner, body):
-    (vector,) = await llm_gateway.embed(owner, [body.query])
+    if await offline(db, owner.project_id):
+        vector = lexical(body.query)
+    else:
+        (vector,) = await llm_gateway.embed(owner, [body.query])
     distance = KBChunk.embedding.cosine_distance(vector)
     stmt = (
         select(KBChunk, KBDocument.title, distance)

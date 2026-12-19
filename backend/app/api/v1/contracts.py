@@ -10,10 +10,10 @@ from sqlalchemy import select as query
 
 from app.core.errors import ErrorResponse
 from app.core.security import DB, Identity, Owner
-from app.models import ApiSpec, CaseRevision, KBDocument
+from app.models import ApiSpec, CaseRevision, Dataset, KBDocument
 from app.schemas import platform as p
 from app.schemas import runs as r
-from app.services import casegen, rag
+from app.services import casegen, datagen, rag
 from app.services import specs as spec_service
 from app.services.cases import owned, references, validate
 
@@ -129,19 +129,26 @@ async def specs(pid: int, owner: Owner, db: DB) -> list[p.Spec]:
     return list(await db.scalars(query(ApiSpec).filter_by(project_id=pid).order_by(ApiSpec.id)))
 
 
-@private.post("/cases/{id}/datasets/generate")
-async def generate_dataset(id: int, body: p.GenerateDataset) -> p.GeneratedDataset:
-    unavailable()
+@implemented.post("/cases/{id}/datasets/generate")
+async def generate_dataset(id: int, body: p.GenerateDataset, owner: Identity, db: DB) -> p.GeneratedDataset:
+    return await datagen.generate(db, owner, id, body)
 
 
-@private.get("/cases/{id}/datasets")
-async def datasets(id: int) -> list[p.Dataset]:
-    unavailable()
+@implemented.get("/cases/{id}/datasets")
+async def datasets(id: int, owner: Identity, db: DB) -> list[p.Dataset]:
+    await owned(db, owner, id)
+    return list(await db.scalars(query(Dataset).filter_by(case_id=id).order_by(Dataset.id)))
 
 
-@private.put("/datasets/{id}")
-async def update_dataset(id: int, body: p.DatasetUpdate) -> p.Dataset:
-    unavailable()
+@implemented.put("/datasets/{id}")
+async def update_dataset(id: int, body: p.DatasetUpdate, owner: Identity, db: DB) -> p.Dataset:
+    item = await db.get(Dataset, id, with_for_update=True)
+    if not item:
+        raise HTTPException(404, "Unknown dataset")
+    await owned(db, owner, item.case_id)
+    item.rows = body.model_dump()["rows"]
+    await db.commit()
+    return item
 
 
 @private.post("/projects/{pid}/selections")

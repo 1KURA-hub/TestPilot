@@ -10,9 +10,11 @@ from app.core.redis import redis
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    yield
-    await redis.aclose()
-    await engine.dispose()
+    try:
+        yield
+    finally:
+        await redis.aclose()
+        await engine.dispose()
 
 
 app = FastAPI(title="AITP", version="1.0", lifespan=lifespan)
