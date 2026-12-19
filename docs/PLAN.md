@@ -236,7 +236,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 users        (username text UNIQUE, password_hash text NULL, is_guest bool NOT NULL, expires_at timestamptz NULL)
 projects     (owner_id → users ON DELETE CASCADE, name text, is_template bool DEFAULT false,
               sandbox_id varchar(12) UNIQUE,
-              settings jsonb)                                   -- {target_base, allowed_hosts[], step_timeout_ms}
+              settings jsonb)                                   -- {internal_target_base, public_target_base, allowed_hosts[], step_timeout_ms}
 
 -- ① 知识库
 kb_documents (project_id → projects CASCADE,
@@ -286,7 +286,7 @@ run_results  (run_id → test_runs CASCADE, case_id bigint, case_version int, da
               duration_ms int, failed_step int NULL,
               error_type text,   -- assertion|http_5xx|timeout|conn_error|locator_not_found|path_not_found|upstream_failed
               error_message text, stack text,
-              http_trace jsonb,  -- [{step, req, resp, elapsed_ms}]（响应体截断到 8KB）
+              http_trace jsonb,  -- [{step, req, resp, elapsed_ms, error_type?}]（响应体截断到 8KB）
               artifacts jsonb,   -- {screenshot, dom_snapshot}
               fingerprint char(16))
   -- INDEX (run_id); INDEX (case_id, created_at DESC)
@@ -342,15 +342,16 @@ llm_cache    (key char(64) PRIMARY KEY, purpose text, response jsonb, hit_count 
 | 模块 | Method & Path | 请求要点 | 响应要点 | 天 |
 |---|---|---|---|---|
 | 系统 | `GET /system/health` | — | `{db, redis, worker, target}` | D1 |
-| 鉴权 | `POST /auth/guest` | — | `{user, project_id, sandbox_id, expires_at}` + Cookie | D2 |
-| 鉴权 | `GET /me` | — | `{user, quota:{ai_remaining, runs_remaining}, llm_mode:'live\|cache_only'}` | D2 |
+| 鉴权 | `POST /auth/guest` | — | `{user, project_id, sandbox_id, expires_at, settings}` + Cookie | D2 |
+| 鉴权 | `GET /me` | — | `{user, project_id, sandbox_id, expires_at, settings, quota:{ai_remaining, runs_remaining}, llm_mode:'live\|cache_only'}` | D2 |
 | 靶场 | `GET/PUT /projects/{pid}/target/faults` | `{order_500, contract_v2, ui_v2, boundary_bug, latency_ms}` | 当前开关状态 | D2 |
 | 靶场 | `POST /projects/{pid}/target/reset` | — | 204 | D2 |
 | 执行 | `POST /projects/{pid}/runs` | `{case_ids[]} \| {selection_id}`, `options:{heal_enabled, use_datasets}` | 202 `{run_id, report_token}` | D2 |
 | 执行 | `GET /projects/{pid}/runs` / `GET /runs/{id}` | — | 列表 / 概况 | D2 |
-| 执行 | `GET /runs/{id}/events` | 请求头 `Last-Event-ID`（可选） | **SSE 流** | D2 |
+| 执行 | `GET /runs/{id}/events` | 请求头 `Last-Event-ID` 或查询参数 `last_event_id`（可选，头优先） | **SSE 流** | D2 |
+| 执行 | `GET /runs/{id}/results` | `?status=`（可选） | `Result[]`，每个数据行一条，限本人项目 | D3 |
 | 执行 | `GET /runs/{id}/results/{rid}` | — | 单条详情：步骤、http_trace、stack、截图 | D3 |
-| 用例 | `GET /projects/{pid}/cases` / `GET /cases/{id}` | `?status=&case_type=&category=` | — | D3 |
+| 用例 | `GET /projects/{pid}/cases` / `GET /cases/{id}` | `?status=&case_type=&category=` | — | D2 列表 / D3 详情 |
 | 用例 | `PUT /cases/{id}` | `{title, steps, priority, tags, note}` | 版本号 +1，写入 revision | D4 |
 | 用例 | `POST /cases/confirm` | `{case_ids[]}` | draft → active | D5 |
 | 知识库 | `POST /projects/{pid}/kb/documents` | multipart: `file`, `doc_type` | `{doc_id, chunks}`（同步） | D5 |

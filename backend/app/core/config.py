@@ -3,6 +3,9 @@ from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
+    jwt_secret: str = ""
+    guest_ai_daily_limit: int = 20
+    llm_api_key: str = ""
     postgres_user: str = "aitp"
     postgres_password: str = "aitp_dev"
     postgres_db: str = "aitp"

@@ -82,6 +82,7 @@ class Result(BaseModel):
 
 
 class Trace(BaseModel):
+    error_type: str | None = None
     step: int
     req: dict
     resp: dict | None

@@ -19,6 +19,9 @@ x-app: &app
     INTERNAL_TARGET_BASE: ${INTERNAL_TARGET_BASE:-http://target:8001}
     PUBLIC_TARGET_BASE: ${PUBLIC_TARGET_BASE:-/target}
     UI_CONCURRENCY: ${UI_CONCURRENCY:-2}
+    JWT_SECRET: ${JWT_SECRET:-}
+    GUEST_AI_DAILY_LIMIT: ${GUEST_AI_DAILY_LIMIT:-20}
+    LLM_API_KEY: ${LLM_API_KEY:-}
   depends_on:
     postgres: {condition: service_healthy}
     redis: {condition: service_healthy}

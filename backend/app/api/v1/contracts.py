@@ -3,7 +3,7 @@
 from typing import Annotated, Never
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 from fastapi.security import APIKeyCookie
 
 from app.core.errors import ErrorResponse
@@ -26,70 +26,8 @@ def unavailable() -> Never:
     raise HTTPException(501, "Not Implemented")
 
 
-@router.post("/auth/guest", responses={200: {"headers": {
-    "Set-Cookie": {"description": "aitp_session (HttpOnly)", "schema": {"type": "string"}}
-}}})
-async def guest() -> p.Guest:
-    unavailable()
-
-
-@private.get("/me")
-async def me() -> p.Me:
-    unavailable()
-
-
 @private.get("/system/stats")
 async def stats() -> p.Stats:
-    unavailable()
-
-
-@private.get("/projects/{pid}/target/faults")
-async def get_faults(pid: int) -> p.Faults:
-    unavailable()
-
-
-@private.put("/projects/{pid}/target/faults")
-async def set_faults(pid: int, body: p.Faults) -> p.Faults:
-    unavailable()
-
-
-@private.post("/projects/{pid}/target/reset", status_code=204)
-async def reset(pid: int) -> Response:
-    unavailable()
-
-
-@private.post("/projects/{pid}/runs", status_code=202)
-async def start_run(pid: int, body: r.RunCases | r.RunSelection) -> r.Accepted:
-    unavailable()
-
-
-@private.get("/projects/{pid}/runs")
-async def runs(pid: int) -> list[r.Run]:
-    unavailable()
-
-
-@private.get("/runs/{id}")
-async def run(id: int) -> r.Run:
-    unavailable()
-
-
-@private.get("/runs/{id}/events", response_class=Response, responses={200: {
-    "content": {"text/event-stream": {"schema": {"type": "string"}}},
-    "headers": {"X-Accel-Buffering": {"schema": {"type": "string", "const": "no"}}},
-}})
-async def events(
-    id: int, last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None
-) -> Response:
-    unavailable()
-
-
-@private.get("/runs/{id}/results")
-async def results(id: int) -> list[r.Result]:
-    unavailable()
-
-
-@private.get("/runs/{id}/results/{rid}")
-async def result(id: int, rid: int) -> r.ResultDetail:
     unavailable()
 
 
@@ -98,19 +36,8 @@ async def heals(id: int) -> list[r.Heal]:
     unavailable()
 
 
-@private.get("/projects/{pid}/cases")
-async def cases(pid: int, status: p.CaseStatus | None = None, case_type: p.CaseType | None = None,
-                category: p.Category | None = None) -> list[p.Case]:
-    unavailable()
-
-
 @private.post("/cases/confirm")
 async def confirm(body: p.CaseIds) -> list[p.Case]:
-    unavailable()
-
-
-@private.get("/cases/{id}")
-async def case(id: int) -> p.Case:
     unavailable()
 
 

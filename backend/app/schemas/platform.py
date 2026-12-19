@@ -39,6 +39,10 @@ class Quota(BaseModel):
 
 
 class Me(BaseModel):
+    project_id: int
+    sandbox_id: str
+    expires_at: datetime | None
+    settings: ProjectSettings
     user: User
     quota: Quota
     llm_mode: Literal["live", "cache_only"]
