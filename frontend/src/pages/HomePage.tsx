@@ -1,10 +1,31 @@
-import { ArrowRightOutlined, RocketOutlined } from '@ant-design/icons';
-import { Button, Card, Col, List, Row, Space, Tag, Typography } from 'antd';
+import {
+  ArrowRightOutlined,
+  BugOutlined,
+  CheckCircleOutlined,
+  PlayCircleOutlined,
+  PlusOutlined,
+  RocketOutlined,
+} from '@ant-design/icons';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  List,
+  Popconfirm,
+  Row,
+  Skeleton,
+  Space,
+  Tag,
+  Typography,
+} from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { PageShell } from '../components/PageShell';
+import { useSession } from '../contexts/SessionContext';
 
 const DEMO_SCRIPT_STEPS = [
-  { step: 1, title: '一键体验', detail: '克隆模板项目：5 份文档、24 条用例、1 份历史报告', module: '游客', path: '/' },
+  { step: 1, title: '一键体验', detail: '克隆模板项目：文档、种子用例与独立隔离沙箱', module: '游客', path: '/' },
   { step: 2, title: '知识库搜索「订单数量上限」', detail: '命中业务规则和 BUG-0312，显示相似度分数', module: '①', path: '/knowledge' },
   { step: 3, title: '为 POST /orders 生成用例', detail: '四类草稿带引用，人工修改一处后确认入库', module: '②', path: '/cases' },
   { step: 4, title: '生成测试数据', detail: '覆盖 qty 边界与异常值，每行带期望状态码', module: '③', path: '/cases' },
@@ -15,37 +36,156 @@ const DEMO_SCRIPT_STEPS = [
   { step: 9, title: '打开在线测试报告', detail: '查看指标、根因簇、自愈 Diff、截图与导出 Markdown', module: '报告 ⑦⑤', path: '/runs/1/report' },
 ];
 
+const VALUE_HIGHLIGHTS = [
+  { label: '执行真实', detail: 'ARQ 异步队列 + Redis Streams SSE 断点续传 + 受限 DSL 沙箱隔离' },
+  { label: '故障可控', detail: '5 个故障注入开关按 sandbox_id 隔离，自带订单 API 与结算页靶场' },
+  { label: 'AI 闭环', detail: 'RAG 知识库 → 用例/造数 → 精准回归 → 自愈 → 根因聚类 → 在线报告' },
+];
+
+function formatDateTime(value: string | null | undefined): string {
+  if (!value) {
+    return '--';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString('zh-CN', { hour12: false });
+}
+
 export function HomePage() {
   const navigate = useNavigate();
+  const { session, loading, creating, createGuestSession } = useSession();
 
   return (
     <PageShell
       title="首页 · 演示剧本与一键体验"
-      milestone="D1 骨架 · D2/D11 填充"
-      description="面向 2C4G 演示环境的 AI 自动化测试平台入口。D2 接入 POST /api/v1/auth/guest 一键体验，D11 填充交互式 9 步演示剧本步骤条。"
+      milestone="D2 体验入口 · D11 交互步骤条"
+      description="用故障注入给 AI 测试能力做自动标注：点击「一键体验」创建专属隔离沙箱，快速体验靶场控制台与 SSE 实时执行链路。"
     >
       <Row gutter={[16, 16]}>
-        <Col xs={24} lg={9}>
-          <Card
-            title="一键体验入口（D2 接入）"
-            extra={<Tag color="orange">占位骨架</Tag>}
-            style={{ height: '100%' }}
-          >
-            <Space direction="vertical" size={16} style={{ width: '100%' }}>
-              <Typography.Paragraph style={{ marginBottom: 0 }}>
-                点击后将调用 <code>POST /api/v1/auth/guest</code> 创建独立游客沙箱并克隆模板项目，无需登录或消耗 LLM Token。
-              </Typography.Paragraph>
-              <Button type="primary" icon={<RocketOutlined />} disabled block>
-                一键体验（待 D2 接入后端鉴权与模板克隆）
-              </Button>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                D1 阶段仅提供路由与容器骨架，未发起真实创建沙箱请求。
-              </Typography.Text>
-            </Space>
-          </Card>
+        <Col xs={24} lg={10}>
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Card title="平台核心价值" extra={<Tag color="blue">全链路演示</Tag>}>
+              <List
+                size="small"
+                dataSource={VALUE_HIGHLIGHTS}
+                renderItem={(item) => (
+                  <List.Item style={{ paddingInline: 0 }}>
+                    <Space align="start" size={8}>
+                      <CheckCircleOutlined style={{ color: '#52c41a', marginTop: 4 }} />
+                      <div>
+                        <Typography.Text strong>{item.label}：</Typography.Text>
+                        <Typography.Text type="secondary">{item.detail}</Typography.Text>
+                      </div>
+                    </Space>
+                  </List.Item>
+                )}
+              />
+            </Card>
+
+            <Card
+              title="一键体验 · 游客隔离沙箱"
+              extra={
+                session ? (
+                  <Tag color="green">会话已激活</Tag>
+                ) : (
+                  <Tag color="orange">待初始化</Tag>
+                )
+              }
+            >
+              {loading ? (
+                <Skeleton active paragraph={{ rows: 4 }} />
+              ) : session ? (
+                <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                  <Alert
+                    type="success"
+                    showIcon
+                    message={`当前体验沙箱已就绪：${session.sandbox_id}`}
+                    description="刷新页面会自动通过 HttpOnly Cookie 恢复会话。"
+                  />
+
+                  <Descriptions size="small" column={1} bordered>
+                    <Descriptions.Item label="项目 ID">
+                      #{session.project_id}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="游客账号">
+                      <Typography.Text code>{session.user.username}</Typography.Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="过期时间">
+                      {formatDateTime(session.expires_at)}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="剩余配额">
+                      AI: {session.quota.ai_remaining} · 运行: {session.quota.runs_remaining}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="LLM 模式">
+                      <Tag
+                        color={session.llm_mode === 'live' ? 'green' : 'gold'}
+                        style={{ margin: 0 }}
+                      >
+                        {session.llm_mode}
+                      </Tag>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="靶场入口">
+                      <Typography.Text code>
+                        {session.settings.public_target_base}
+                      </Typography.Text>
+                    </Descriptions.Item>
+                  </Descriptions>
+
+                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                    <Button
+                      type="primary"
+                      size="large"
+                      icon={<PlayCircleOutlined />}
+                      block
+                      onClick={() => navigate('/runs')}
+                    >
+                      前往执行中心运行基线
+                    </Button>
+                    <Button
+                      size="large"
+                      icon={<BugOutlined />}
+                      block
+                      onClick={() => navigate('/target')}
+                    >
+                      前往靶场控制台
+                    </Button>
+                    <Popconfirm
+                      title="新建体验沙箱？"
+                      description="将创建全新的隔离沙箱，原有故障开关与运行记录不会保留。"
+                      okText="确认新建"
+                      cancelText="取消"
+                      onConfirm={() => void createGuestSession()}
+                    >
+                      <Button icon={<PlusOutlined />} loading={creating} block>
+                        新建体验沙箱
+                      </Button>
+                    </Popconfirm>
+                  </Space>
+                </Space>
+              ) : (
+                <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                  <Typography.Paragraph style={{ marginBottom: 0 }}>
+                    点击下方按钮将调用 <code>POST /api/v1/auth/guest</code>，通过数据库克隆模板项目生成专属隔离沙箱与靶场环境（无需注册，克隆过程零 LLM 调用）。
+                  </Typography.Paragraph>
+                  <Button
+                    type="primary"
+                    size="large"
+                    icon={<RocketOutlined />}
+                    loading={creating}
+                    block
+                    onClick={() => void createGuestSession()}
+                  >
+                    一键体验
+                  </Button>
+                </Space>
+              )}
+            </Card>
+          </Space>
         </Col>
 
-        <Col xs={24} lg={15}>
+        <Col xs={24} lg={14}>
           <Card
             title="面试官 3 分钟演示剧本（9 步链路）"
             extra={<Tag color="blue">D11 升级为可交互步骤条</Tag>}

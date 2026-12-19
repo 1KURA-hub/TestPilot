@@ -1229,12 +1229,19 @@ export interface components {
         };
         /** Me */
         Me: {
+            /** Expires At */
+            expires_at: string | null;
             /**
              * Llm Mode
              * @enum {string}
              */
             llm_mode: "live" | "cache_only";
+            /** Project Id */
+            project_id: number;
             quota: components["schemas"]["Quota"];
+            /** Sandbox Id */
+            sandbox_id: string;
+            settings: components["schemas"]["ProjectSettings"];
             user: components["schemas"]["User"];
         };
         /** Options */
@@ -1758,6 +1765,8 @@ export interface components {
         Trace: {
             /** Elapsed Ms */
             elapsed_ms: number;
+            /** Error Type */
+            error_type?: string | null;
             /** Req */
             req: {
                 [key: string]: unknown;
@@ -1833,15 +1842,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -1941,6 +1941,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -1955,15 +1964,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -2489,6 +2489,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -2503,15 +2512,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -2553,6 +2553,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -2567,15 +2576,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -2865,6 +2865,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -2879,15 +2888,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -2922,6 +2922,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3177,6 +3186,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -3191,15 +3209,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -3241,6 +3250,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -3255,15 +3273,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -3299,6 +3308,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -3313,15 +3331,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -3462,6 +3471,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -3476,15 +3494,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -3680,7 +3689,9 @@ export interface operations {
     };
     events_api_v1_runs__id__events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                last_event_id?: string | null;
+            };
             header?: {
                 "Last-Event-ID"?: string | null;
             };
@@ -3710,6 +3721,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -3724,15 +3744,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -3924,7 +3935,9 @@ export interface operations {
     };
     results_api_v1_runs__id__results_get: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: ("passed" | "failed" | "error" | "healed" | "skipped") | null;
+            };
             header?: never;
             path: {
                 id: number;
@@ -3951,6 +3964,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -3965,15 +3987,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -4012,6 +4025,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -4026,15 +4048,6 @@ export interface operations {
                 headers: {
                     "Retry-After"?: number;
                     "X-RateLimit-Remaining"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
