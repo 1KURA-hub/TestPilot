@@ -1,0 +1,15 @@
+scripts:
+  setup: |
+    if [ ! -f .env ] && [ -f .env.example ]; then
+      cp .env.example .env
+    fi
+    if [ -f frontend/package.json ] && [ ! -d frontend/node_modules ]; then
+      (cd frontend && pnpm install --frozen-lockfile --prefer-offline)
+    fi
+
+setupAgentStartupPolicy: wait-for-setup
+
+defaultTabs:
+  - title: Agent
+  - title: Git status
+    command: git status --short

@@ -28,3 +28,9 @@
 - 只实现当前任务卡要求的内容，不提前偷做后续天数功能，也不留 TODO / 硬编码假数据冒充完成。
 - 严禁为让测试通过而放宽断言、注释用例或造假结果。
 - 交付前必须真实运行任务卡列出的全部验收命令，并在汇报中附上变更摘要与验收输出。
+
+## 6. Orca Worktree 协作约定
+- 本仓库使用 Orca 管理多个独立 `git worktree` 并行开发。
+- **80 端口独占**：`docker-compose.dev.yml` 绑定 `127.0.0.1:80`，同一时间只允许**当前活跃的后端 worktree** 运行 `make dev`；新建后端 worktree 启动 Docker 前，先确认旧 worktree 已执行 `make down`。
+- **前端 worktree 禁止启动 Docker**：AGY 在前端 worktree 内只需运行 `pnpm gen:api`、`pnpm dev`（代理到本地 `http://localhost:80`）、`pnpm tsc --noEmit` 与 `pnpm build`。
+- 后端改完契约并合并到 `main` 后，前端 worktree 再从 `main` 同步 `docs/contract/openapi.json` 并运行 `pnpm gen:api`。
