@@ -9,10 +9,12 @@ from fastapi.security import APIKeyCookie
 from sqlalchemy import select as query
 
 from app.core.errors import ErrorResponse
-from app.core.security import DB, Identity
-from app.models import CaseRevision
+from app.core.security import DB, Identity, Owner
+from app.models import ApiSpec, CaseRevision, KBDocument
 from app.schemas import platform as p
 from app.schemas import runs as r
+from app.services import casegen, rag
+from app.services import specs as spec_service
 from app.services.cases import owned, references, validate
 
 router = APIRouter(
@@ -46,9 +48,9 @@ async def heals(id: int) -> list[r.Heal]:
     unavailable()
 
 
-@private.post("/cases/confirm")
-async def confirm(body: p.CaseIds) -> list[p.Case]:
-    unavailable()
+@implemented.post("/cases/confirm")
+async def confirm(body: p.CaseIds, owner: Identity, db: DB) -> list[p.Case]:
+    return await casegen.confirm(db, owner, body.case_ids)
 
 
 @implemented.put("/cases/{id}")
@@ -83,39 +85,48 @@ async def revisions(id: int, owner: Identity, db: DB) -> list[p.Revision]:
     )
 
 
-@private.post("/projects/{pid}/cases/generate")
-async def generate_cases(pid: int, body: p.GenerateCases) -> p.GeneratedCases:
-    unavailable()
+@implemented.post("/projects/{pid}/cases/generate")
+async def generate_cases(pid: int, body: p.GenerateCases, owner: Owner, db: DB) -> p.GeneratedCases:
+    return await casegen.generate(db, owner, body)
 
 
-@private.post("/projects/{pid}/kb/documents")
-async def upload(pid: int, file: UploadFile, doc_type: Annotated[p.DocType, Form()]) -> p.UploadResult:
-    unavailable()
+@implemented.post("/projects/{pid}/kb/documents")
+async def upload(
+    pid: int, file: UploadFile, doc_type: Annotated[p.DocType, Form()], owner: Owner, db: DB
+) -> p.UploadResult:
+    result = await rag.index(db, owner, file.filename or "", doc_type, await file.read(rag.LIMIT + 1))
+    await db.commit()
+    return result
 
 
-@private.get("/projects/{pid}/kb/documents")
-async def documents(pid: int) -> list[p.Document]:
-    unavailable()
+@implemented.get("/projects/{pid}/kb/documents")
+async def documents(pid: int, owner: Owner, db: DB) -> list[p.Document]:
+    return list(await db.scalars(query(KBDocument).filter_by(project_id=pid).order_by(KBDocument.id)))
 
 
-@private.delete("/kb/documents/{id}", status_code=204)
-async def delete_document(id: int) -> Response:
-    unavailable()
+@implemented.delete("/kb/documents/{id}", status_code=204)
+async def delete_document(id: int, owner: Identity, db: DB) -> Response:
+    doc = await db.get(KBDocument, id)
+    if not doc or doc.project_id != owner.project_id:
+        raise HTTPException(403, "Document access denied")
+    await db.delete(doc)
+    await db.commit()
+    return Response(status_code=204)
 
 
-@private.post("/projects/{pid}/kb/search")
-async def search(pid: int, body: p.Search) -> list[p.SearchHit]:
-    unavailable()
+@implemented.post("/projects/{pid}/kb/search")
+async def search(pid: int, body: p.Search, owner: Owner, db: DB) -> list[p.SearchHit]:
+    return await rag.search(db, owner, body)
 
 
-@private.post("/projects/{pid}/specs/import")
-async def import_spec(pid: int, body: p.LiveSpec | p.RawSpec) -> p.ImportedSpec:
-    unavailable()
+@implemented.post("/projects/{pid}/specs/import")
+async def import_spec(pid: int, body: p.LiveSpec | p.RawSpec, owner: Owner, db: DB) -> p.ImportedSpec:
+    return await spec_service.ingest(db, owner, body)
 
 
-@private.get("/projects/{pid}/specs")
-async def specs(pid: int) -> list[p.Spec]:
-    unavailable()
+@implemented.get("/projects/{pid}/specs")
+async def specs(pid: int, owner: Owner, db: DB) -> list[p.Spec]:
+    return list(await db.scalars(query(ApiSpec).filter_by(project_id=pid).order_by(ApiSpec.id)))
 
 
 @private.post("/cases/{id}/datasets/generate")
