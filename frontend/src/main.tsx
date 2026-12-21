@@ -3,11 +3,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles/global.css';
+import './styles/codex-studio.css';
 
 async function bootstrap() {
   if (import.meta.env.VITE_USE_MSW === 'true') {
-    const { worker } = await import('./mocks/browser');
-    await worker.start({ onUnhandledRequest: 'bypass' });
+    try {
+      const { worker } = await import('./mocks/browser');
+      await worker.start({ onUnhandledRequest: 'bypass' });
+    } catch (error) {
+      console.warn('[AITP] MSW mock worker failed to start; continuing without mock.', error);
+    }
   }
 
   const rootElement = document.getElementById('root');

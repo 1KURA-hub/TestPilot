@@ -1,0 +1,10 @@
+[Unit]
+Description=AITP shared resource budget
+
+[Slice]
+CPUQuota=150%
+CPUWeight=50
+MemoryHigh=1100M
+MemoryMax=1260M
+MemorySwapMax=512M
+TasksMax=480

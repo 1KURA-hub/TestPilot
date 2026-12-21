@@ -64,7 +64,8 @@ async def check_gateway(monkeypatch):
         assert (await ask(2))[1].cache_hit
         with pytest.raises(HTTPException) as exc:
             await ask(4)
-        assert exc.value.status_code == 503
+        assert exc.value.status_code == 429 and exc.value.detail == "cache_only"
+        assert exc.value.headers["X-RateLimit-Remaining"] == "0"
         async with Session() as db:
             rows = list(
                 await db.scalars(

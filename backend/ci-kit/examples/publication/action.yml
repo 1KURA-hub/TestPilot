@@ -1,0 +1,40 @@
+name: Observe AITP draft and synchronize the merged test
+description: Use on a clean default-branch checkout before reporting full regression jobs
+inputs:
+  generation:
+    description: Generation ID from protected workflow configuration
+    required: true
+  collection:
+    description: Full collection manifest produced separately on this SHA
+    required: true
+  root:
+    description: Approved test root
+    required: true
+  publish-token:
+    description: Repository ci:publish token
+    required: true
+  sync-token:
+    description: Repository ci:sync token
+    required: true
+outputs:
+  merged:
+    description: A merge was observed and a sync was requested
+    value: ${{ steps.watch.outputs.sync_required }}
+runs:
+  using: composite
+  steps:
+    - id: watch
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        AITP_TOKEN: ${{ inputs.publish-token }}
+        GENERATION: ${{ inputs.generation }}
+      run: python -I -m aitp_ci.publication "$AITP_REPOSITORY_ID" "$GENERATION" --observe
+    - if: steps.watch.outputs.sync_required == 'true'
+      shell: bash
+      env:
+        AITP_TOKEN: ${{ inputs.sync-token }}
+        ROOT: ${{ inputs.root }}
+        COLLECTION: ${{ inputs.collection }}
+      run: |
+        python -I -m aitp_ci.cli sync --root "$ROOT" --collection "$COLLECTION" --upload "$AITP_REPOSITORY_ID"

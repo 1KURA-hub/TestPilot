@@ -1,0 +1,446 @@
+{
+  "mode": "Real local API, Docker, Chromium and temporary Git checkouts. Simulated GitHub identity, manual intent, no external repository or LLM.",
+  "results": [
+    {
+      "sample": "dynamic",
+      "commit_sha": "7d5f3721826a1edc8506fb89031e0782f5516d3c",
+      "status": "blocked",
+      "ui_blocker": "binding"
+    },
+    {
+      "sample": "startup",
+      "commit_sha": "18bc285f504e8a56aa8ef628fc80f9e19c513b5c",
+      "status": "failed",
+      "target": "portal/specimens/reviewed.check.ts",
+      "distinct_probe_containers": 4,
+      "added_lines": 6,
+      "artifact_sha256": "58a50bdd395883cacfc37a79fe04e2ecbf0b466ffe30c9713c55f76a627c6985",
+      "candidate_sha256": "3c74d1946cc216f6ecb2aa6de28c29f5b58330f79e496454f2a40160848dfa8d",
+      "collection": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "counterexample": null,
+      "diff": {
+        "intent_sha256": "8c5c31b071ef40c007d87682259f0644fd1bf95bdee4b7b597ae8362ae73b780",
+        "method": "249-29cbc171e0d7ab3a21b360243dbe6a65481d66fb8f54d36ab9525504a99cc54f",
+        "tracked": false
+      },
+      "interruption": null,
+      "project_exit_code": 0,
+      "registered_count": 5,
+      "regression": null,
+      "targets": [
+        {
+          "collected": 0,
+          "exit_code": 1,
+          "failure": "runner",
+          "passed": 0,
+          "retries": 0,
+          "skipped": 0
+        }
+      ],
+      "ui": [
+        {
+          "failure_step": null,
+          "phase": "collecting",
+          "report_sha256": "a2c97e86af1028e955461f015624648ce673637dda299c2126b72b378523ae20",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": "preview",
+          "phase": "validating",
+          "report_sha256": "7d6bc812ce2f300259ba076952ac0a92094a7ecfbf9b39456a5b0014f81d47bb",
+          "residue": null,
+          "screenshot_sha256": null
+        }
+      ],
+      "ui_blocker": null
+    },
+    {
+      "sample": "residue",
+      "commit_sha": "5293bf5132016f38744154ff06597e13271f2e95",
+      "status": "cleanup_blocked",
+      "target": "tests/ui/cases/reviewed.spec.ts",
+      "distinct_probe_containers": 4,
+      "added_lines": 7,
+      "artifact_sha256": "499365e8b5d7332a4f298bba62c5c6ad1638dd4060b4e397696920068f540976",
+      "candidate_sha256": "6f17c09e617971fbecd363ffc63b64beb12316b8a6bf6ef123e6fc1345f4163a",
+      "collection": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "counterexample": null,
+      "diff": {
+        "intent_sha256": "bc8fce23faa5cb586095a1a08cdcfe1e1f9055339346c9a5084ad914971c33c7",
+        "method": "250-bc6b6e87cf1e3c0448a20c8d880edef97682ef88a5ed61f87f06e8c57d492caf",
+        "tracked": true
+      },
+      "interruption": null,
+      "project_exit_code": 0,
+      "registered_count": 5,
+      "regression": null,
+      "targets": [
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        }
+      ],
+      "ui": [
+        {
+          "failure_step": null,
+          "phase": "collecting",
+          "report_sha256": "45d9db3950099ff4ce91383dd29dbd91841d39d63f0e12965e9b77c93004e097",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "4b9cb95c4bd0782104cc340b71dfad849312c95bd1d06f38fc74e500b2275560",
+          "residue": "present",
+          "screenshot_sha256": null
+        }
+      ],
+      "ui_blocker": null
+    },
+    {
+      "sample": "regression",
+      "commit_sha": "c8d6362e6977280d8588da38bdbc917f3a83f756",
+      "status": "failed",
+      "target": "portal/specimens/reviewed.check.ts",
+      "distinct_probe_containers": 7,
+      "added_lines": 6,
+      "artifact_sha256": "87a2411a83d586cba13af120c3ab704af0fabb38d94ad2ed909fee8a1a8f9fa8",
+      "candidate_sha256": "97b5df431a068fbf257a25f88b34fe0b3c1b4c8f867750490f9d84bb144e612e",
+      "collection": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "counterexample": null,
+      "diff": {
+        "intent_sha256": "bc3c6cea257fbaf82a562b931e7066de3036be9f9527bad1de9e611f3c6fc5a3",
+        "method": "251-29cbc171e0d7ab3a21b360243dbe6a65481d66fb8f54d36ab9525504a99cc54f",
+        "tracked": false
+      },
+      "interruption": null,
+      "project_exit_code": 0,
+      "registered_count": 8,
+      "regression": {
+        "collected": 1,
+        "exit_code": 1,
+        "failure": "runner",
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "targets": [
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        },
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        },
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        }
+      ],
+      "ui": [
+        {
+          "failure_step": null,
+          "phase": "collecting",
+          "report_sha256": "936f61eac1f78f1373d8769f239da232776e30a65e9871004fa35a45c83ef2c0",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "3e99c13baf5f55dd35651382852bc8d6947ac216dd400cf49469cee6cf279311",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "0f94db320d6277e0b4b6fb8184670c4aa6d71ed5b18ecb350b7844fabe01c916",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "ed90fe1195e670b30b0257a96e8f09ab3b5889f35690480470ac84cfbcebc7a7",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": "action",
+          "phase": "regression",
+          "report_sha256": "571b0e71c69fc7d11577b6b30f41582db76e4394804bdfcf9ee9ef7b9bc18a63",
+          "residue": null,
+          "screenshot_sha256": "2586641027fd45c7208edc57c32da9fd1a3f4f3410b461d822264e04c57136a9"
+        }
+      ],
+      "ui_blocker": null
+    },
+    {
+      "sample": "flow",
+      "commit_sha": "7352458b360abc36960d7748ddab7df9df2f090c",
+      "status": "verified",
+      "target": "tests/ui/cases/reviewed.spec.ts",
+      "distinct_probe_containers": 8,
+      "added_lines": 7,
+      "artifact_sha256": "4213f238aa83e80eec3b547489dcf322d985f7d435d6babc550578aa64630960",
+      "candidate_sha256": "30092ca5e01d3cf5b48ab54414e192fb34cd0380e42248f35d9b0e87d480aa78",
+      "collection": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "counterexample": {
+        "collected": 1,
+        "exit_code": 1,
+        "failure": "assertion",
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "diff": {
+        "intent_sha256": "a7d64f89d6f705c3d2e59893e7f3dab72354f2a139e50666c2f8e93ec7be577c",
+        "method": "253-bc6b6e87cf1e3c0448a20c8d880edef97682ef88a5ed61f87f06e8c57d492caf",
+        "tracked": true
+      },
+      "interruption": null,
+      "project_exit_code": 0,
+      "registered_count": 9,
+      "regression": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 1,
+        "retries": 0,
+        "skipped": 0
+      },
+      "targets": [
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        },
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        },
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        }
+      ],
+      "ui": [
+        {
+          "failure_step": null,
+          "phase": "collecting",
+          "report_sha256": "fc9e5576bd8af16ab4dd1971cea9acdf85b74482a6674a61a58dd5f60deca362",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "f38310384d8363193725f2f0adc5a0240d2f9b16c6021608e559b337e59c7133",
+          "residue": "absent",
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "0d0111833579c29a7b9771b9e67d2c13a5d49507ae45c4ca2849c28975a147fc",
+          "residue": "absent",
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "f7c9cd836b64cb79e8a83e1e0700a78fc35c59458c067758c67bf97b98813275",
+          "residue": "absent",
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "regression",
+          "report_sha256": "3eafeccda5a02b9cf889db4b3f3f995ab3c69674423bd9ceb64501d886f00089",
+          "residue": "absent",
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": "assertion",
+          "phase": "counterexample",
+          "report_sha256": "cffa4780f2063a96303dc51b36a927db3e418ae1589a597fdaa0c4191cd63419",
+          "residue": "absent",
+          "screenshot_sha256": "128cb9165f1c6baf69e0a90944ec53fd4b95fa22b2323e80e55a9103c8139033"
+        }
+      ],
+      "ui_blocker": null
+    },
+    {
+      "sample": "stock",
+      "commit_sha": "1a5ba51ca3f3abad0469a589739783e587e9a688",
+      "status": "verified",
+      "target": "portal/specimens/reviewed.check.ts",
+      "distinct_probe_containers": 8,
+      "added_lines": 6,
+      "artifact_sha256": "291eccb9df337cc41636dc7203a949afa20766497d6b6170de7a46ae6bc377e5",
+      "candidate_sha256": "32f6115d77f09343b5e9c6a95db5212a6a9cd030737330c4b8d07403862c50b9",
+      "collection": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "counterexample": {
+        "collected": 1,
+        "exit_code": 1,
+        "failure": "assertion",
+        "passed": 0,
+        "retries": 0,
+        "skipped": 0
+      },
+      "diff": {
+        "intent_sha256": "b6a6070ed883b696b97681379ca6063b0dd72ea34b5009f50f69a70b4f669a63",
+        "method": "254-29cbc171e0d7ab3a21b360243dbe6a65481d66fb8f54d36ab9525504a99cc54f",
+        "tracked": false
+      },
+      "interruption": null,
+      "project_exit_code": 0,
+      "registered_count": 9,
+      "regression": {
+        "collected": 1,
+        "exit_code": 0,
+        "failure": null,
+        "passed": 1,
+        "retries": 0,
+        "skipped": 0
+      },
+      "targets": [
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        },
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        },
+        {
+          "collected": 1,
+          "exit_code": 0,
+          "failure": null,
+          "passed": 1,
+          "retries": 0,
+          "skipped": 0
+        }
+      ],
+      "ui": [
+        {
+          "failure_step": null,
+          "phase": "collecting",
+          "report_sha256": "76d4bdeddd21d9270598f588eeeef343e5c2dea112657f0d734157c1eda6ce91",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "c612b2f7673eef585d9d56e94b7ca96c7dcfad56b2f05faa4f109c64231c33e6",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "23bdf500285658af82d49e4da9f9e78f79d976e8687696556c0a87fb02e8029b",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "validating",
+          "report_sha256": "d9cf947c74345b3c1643be7a2419f0a82cf0ada70183cba3e19ea2c3b19abca3",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": null,
+          "phase": "regression",
+          "report_sha256": "4fc79baa7029d3ce4841c45c2dbd2c6f48f536af36d73777f0cc5a3846997a28",
+          "residue": null,
+          "screenshot_sha256": null
+        },
+        {
+          "failure_step": "assertion",
+          "phase": "counterexample",
+          "report_sha256": "cbb24cc80b9b4268c3f87ae6ce460453460622c77cd87eec5529f880cedebca7",
+          "residue": null,
+          "screenshot_sha256": "5fb6faa612e632cff1a788d86ac90a9bc2e08a555ef08f38923c4b7e6c1d6a6e"
+        }
+      ],
+      "ui_blocker": null
+    }
+  ]
+}

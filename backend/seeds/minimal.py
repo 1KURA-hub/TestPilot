@@ -55,6 +55,10 @@ async def ensure_template(db):
                           sandbox_id="template", settings=project_settings("template"))
         db.add(project)
         await db.flush()
+    from app.models import Environment
+    from app.core.environments import default_env
+    if not await db.scalar(select(Environment.id).filter_by(project_id=project.id,is_default=True)):
+        db.add(default_env(project))
     existing = set(await db.scalars(select(TestCase.title).filter_by(project_id=project.id)))
     for title, steps in cases.items():
         if title in existing:

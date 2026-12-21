@@ -1,0 +1,4 @@
+**
+!deploy/nginx.prod.conf
+!frontend/dist/
+!frontend/dist/**

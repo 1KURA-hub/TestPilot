@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      host: true,
       port: Number(env.VITE_PORT || 5173),
       proxy: {
         '/api': {

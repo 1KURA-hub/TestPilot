@@ -18,11 +18,12 @@
 2. AGY 前端必须通过 `pnpm gen:api` 从 `docs/contract/openapi.json` 生成 TypeScript 类型，禁止手写重复 DTO；后端尚未实现逻辑的路由先使用 MSW mock。
 
 ## 4. 架构红线（不可违反）
-- **安全 / DSL**：测试用例仅支持受限 DSL，严禁对用户或 AI 输出使用 `eval`/`exec` 或生成可执行脚本。
+- **安全 / DSL**：平台用例仅支持受限 DSL，严禁对用户或 AI 输出使用 `eval`/`exec`。原生测试生成的唯一例外是受信 CI Runner 通过白名单 AST 模板将已审核的结构化测试意图转为原生测试。禁止自由代码生成，平台 API、Worker、浏览器和游客均不得生成或执行原生测试。
 - **SSRF 防护**：游客项目的 HTTP Runner 与 Playwright 仅允许访问 `allowed_hosts`（默认仅靶场）；Playwright 必须通过 `context.route("**/*")` 拦截非白名单域名。
 - **2C4G 防 OOM**：Playwright 保持浏览器单例 + 每用例独立 Context（用完即关，每 50 次重启）+ 进程内与 Redis 双层信号量（`UI_CONCURRENCY=2`）；Worker 容器配置 `shm_size: 1gb`、`init: true`、`--disable-dev-shm-usage`；Redis 必须 `maxmemory-policy noeviction`。
 - **DeepSeek 结构化输出**：DeepSeek 不支持 `response_format: json_schema`，统一通过 `llm_gateway` 走 strict Tool Calling + 转换层 + Pydantic 校验 + `json_object` 兜底 + 1 次修复重试。
 - **鉴权与 SSE**：使用 HttpOnly Cookie `aitp_session`（兼容原生 EventSource）；SSE 基于 Redis Streams 支持 `Last-Event-ID` 续传，响应头包含 `X-Accel-Buffering: no`。
+- **前端视觉规范**：所有前端页面与组件必须严格遵循 `docs/UI_DESIGN_SYSTEM.md`（参考图 `docs/ui-reference.jpg`），实现 **Dark（黑曜石暗黑，默认）+ Light（精致浅色）双主题无缝切换**，统一通过 CSS 变量与 `useThemeMode()` 驱动，禁止写死单主题色值或回退为默认 AntD `#1677FF` 风格。
 
 ## 5. 交付与验收铁律
 - 只实现当前任务卡要求的内容，不提前偷做后续天数功能，也不留 TODO / 硬编码假数据冒充完成。

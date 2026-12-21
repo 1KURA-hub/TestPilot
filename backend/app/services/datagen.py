@@ -171,7 +171,9 @@ async def generate(db, owner, cid, body):
                 query,
             )
             mode = "enhanced"
-        except HTTPException:
+        except HTTPException as exc:
+            if exc.status_code == 429:
+                raise
             mode = "fallback"
     rows = rules(endpoint, op, schema, case.steps, body.strategies, limits)
     if not rows:

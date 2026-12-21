@@ -165,4 +165,9 @@ def test_ui_switch_and_variants(client, sbx):
     pages = [client.get(path, params={"variant": i}) for i in range(1, 7)]
     assert all(page.status_code == 200 for page in pages)
     assert len({page.text for page in pages}) == 6
-    assert client.get(path + "?variant=7").status_code == 422
+    panel = client.get(path + "?variant=7")
+    delayed = client.get(path + "?variant=8")
+    assert panel.status_code == delayed.status_code == 200
+    assert 'aria-label="当前订单"' in panel.text and 'aria-label="历史订单"' in panel.text
+    assert 'button.hidden = true' in delayed.text
+    assert client.get(path + "?variant=9").status_code == 422

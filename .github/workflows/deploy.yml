@@ -1,0 +1,82 @@
+name: Test and publish AITP
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: aitp-publish
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+      - name: Validate production configuration
+        run: |
+          docker compose -f docker-compose.prod.yml config -q
+          bash -n deploy/deploy.sh
+          bash -n deploy/backup.sh
+      - name: Run API and Chromium pytest suites
+        run: |
+          make dev
+          make migrate
+          make seed
+          make test
+          make contract
+          git diff --exit-code docs/contract/
+      - name: Stop test services
+        if: always()
+        run: make down
+      - name: Build SPA
+        working-directory: frontend
+        env:
+          VITE_USE_MSW: 'false'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Build release images
+        run: |
+          docker build -t aitp-release-api backend
+          docker build -t aitp-release-worker -f backend/Dockerfile.worker backend
+          docker build -t aitp-release-target target
+          docker build -t aitp-release-nginx -f deploy/Dockerfile.nginx .
+      - name: Check HTTPS configuration
+        run: |
+          cert="$RUNNER_TEMP/live/localhost"
+          mkdir -p "$cert"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -keyout "$cert/privkey.pem" -out "$cert/fullchain.pem"
+          docker run --rm -e SITE_DOMAIN=localhost -e NGINX_ENVSUBST_FILTER='^SITE_DOMAIN$' \
+            -v "$RUNNER_TEMP/live:/etc/letsencrypt/live:ro" aitp-release-nginx nginx -t
+      - name: Publish tested images to ACR
+        if: github.ref == 'refs/heads/main'
+        env:
+          ACR_HOST: ${{ secrets.ACR_HOST }}
+          ACR_NAMESPACE: ${{ secrets.ACR_NAMESPACE }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ACR_HOST:?}" "${ACR_NAMESPACE:?}" "${ACR_USERNAME:?}" "${ACR_PASSWORD:?}"
+          printf '%s' "$ACR_PASSWORD" | docker login "$ACR_HOST" --username "$ACR_USERNAME" --password-stdin
+          trap 'docker logout "$ACR_HOST"' EXIT
+          for tag in "$GITHUB_SHA" latest; do
+            for service in api worker target nginx; do
+              dest="$ACR_HOST/$ACR_NAMESPACE/$service:$tag"
+              docker tag "aitp-release-$service" "$dest"
+              docker push "$dest"
+            done
+          done

@@ -1,0 +1,111 @@
+[
+  {
+    "path": "ledger/checks/check_inventory.py",
+    "line": 1,
+    "kind": "test",
+    "name": "test_available_units",
+    "signature": "(anonymous_client)",
+    "scope": "ledger/checks/check_inventory.py",
+    "content_hash": "ff34b58e1a7b51c6ba1e05407265d02477d2e4bfb429f5f4d2a7276a736fd091",
+    "dependencies": [
+      "cdd8ab5e5e5ca3d603ac9246c86777fd1055ac792cabc3d804f2c648651e7961"
+    ],
+    "unresolved": [],
+    "setup": [],
+    "resources": [
+      "anonymous_client.lookup"
+    ],
+    "cleanup": [],
+    "cleanup_check": null,
+    "parameterized": false,
+    "fixture_scope": null,
+    "instances": [
+      "6f43ca385b8d4f709d2f26800299462bfd412b3e46ab1df0b2bc4e35efe3404c"
+    ],
+    "collected": true,
+    "key": "67d04269641d0b029f65b834e9a05e3aba69344a09d20f767191fc3f9a418e24"
+  },
+  {
+    "path": "ledger/conftest.py",
+    "line": 26,
+    "kind": "fixture",
+    "name": "anonymous_client",
+    "signature": "(catalog)",
+    "scope": "ledger",
+    "content_hash": "387d9e7752f88f7ee8ba763ada104f3025861c4bfe7748824f9919c2d31b555b",
+    "dependencies": [
+      "f49648bcd94c61c42c5bcac3771e9bb627bcc9ff43df91ab22c524b852f433ce",
+      "7be1de5118fe13e29ac3b6f547f30ad73e2be960ebc103bbe81fb5cd5cbe52bd"
+    ],
+    "unresolved": [],
+    "setup": [
+      "Inventory"
+    ],
+    "resources": [
+      "requests.Session"
+    ],
+    "cleanup": [],
+    "cleanup_check": null,
+    "parameterized": false,
+    "fixture_scope": "function",
+    "instances": [],
+    "collected": false,
+    "key": "cdd8ab5e5e5ca3d603ac9246c86777fd1055ac792cabc3d804f2c648651e7961"
+  },
+  {
+    "path": "ledger/lib/inventory.py",
+    "line": 1,
+    "kind": "class",
+    "name": "Inventory",
+    "signature": "()",
+    "scope": "ledger/lib/inventory.py",
+    "content_hash": "6b6ead13ddb7a5faceb8590b3710503f2d27c7c2513122826542b298c406aa52",
+    "dependencies": [],
+    "unresolved": [],
+    "setup": [],
+    "resources": [],
+    "cleanup": [],
+    "cleanup_check": null,
+    "parameterized": false,
+    "fixture_scope": null,
+    "instances": [],
+    "collected": false,
+    "key": "f49648bcd94c61c42c5bcac3771e9bb627bcc9ff43df91ab22c524b852f433ce"
+  },
+  {
+    "path": "ledger/conftest.py",
+    "line": 12,
+    "kind": "fixture",
+    "name": "catalog",
+    "signature": "(tmp_path)",
+    "scope": "ledger",
+    "content_hash": "478324d503e16c4203ac3f214f8cba7ebbeda3a6dff0a4aa03e9f55c266f33b1",
+    "dependencies": [],
+    "unresolved": [
+      "Thread",
+      "ThreadingHTTPServer",
+      "partial",
+      "tmp_path"
+    ],
+    "setup": [
+      "Thread",
+      "ThreadingHTTPServer",
+      "partial",
+      "str"
+    ],
+    "resources": [
+      "thread.start",
+      "write_text"
+    ],
+    "cleanup": [
+      "server.shutdown",
+      "thread.join"
+    ],
+    "cleanup_check": null,
+    "parameterized": false,
+    "fixture_scope": "function",
+    "instances": [],
+    "collected": false,
+    "key": "7be1de5118fe13e29ac3b6f547f30ad73e2be960ebc103bbe81fb5cd5cbe52bd"
+  }
+]

@@ -1,0 +1,144 @@
+{
+  "suites": [
+    {
+      "title": "checkout.spec.ts",
+      "file": "checkout.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "确认下单",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 15000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "status": "failed",
+                  "duration": 2592,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#submit-order')\u001b[22m\n"
+                  },
+                  "retry": 0,
+                  "attachments": [
+                    {
+                      "name": "aitp-network",
+                      "contentType": "application/json",
+                      "body": "eyJzdGF0dXNlcyI6WzIwMF0sInNsb3ciOmZhbHNlLCJmYWlsZWQiOmZhbHNlLCJ0YXJnZXRfcHJlc2VudCI6dHJ1ZX0="
+                    }
+                  ]
+                },
+                {
+                  "status": "failed",
+                  "duration": 2609,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#submit-order')\u001b[22m\n"
+                  },
+                  "retry": 1,
+                  "attachments": [
+                    {
+                      "name": "aitp-network",
+                      "contentType": "application/json",
+                      "body": "eyJzdGF0dXNlcyI6WzIwMF0sInNsb3ciOmZhbHNlLCJmYWlsZWQiOmZhbHNlLCJ0YXJnZXRfcHJlc2VudCI6dHJ1ZX0="
+                    }
+                  ]
+                },
+                {
+                  "status": "failed",
+                  "duration": 2614,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#submit-order')\u001b[22m\n"
+                  },
+                  "retry": 2,
+                  "attachments": [
+                    {
+                      "name": "aitp-network",
+                      "contentType": "application/json",
+                      "body": "eyJzdGF0dXNlcyI6WzIwMF0sInNsb3ciOmZhbHNlLCJmYWlsZWQiOmZhbHNlLCJ0YXJnZXRfcHJlc2VudCI6dHJ1ZX0="
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "25ab1bfc84c57e3e3a45-f1c070b355b6f4c7ea01",
+          "file": "checkout.spec.ts",
+          "line": 26,
+          "column": 1
+        },
+        {
+          "title": "优惠券",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 15000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "status": "failed",
+                  "duration": 2611,
+                  "error": {
+                    "message": "TimeoutError: locator.fill: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name=coupon]')\u001b[22m\n"
+                  },
+                  "retry": 0,
+                  "attachments": [
+                    {
+                      "name": "aitp-network",
+                      "contentType": "application/json",
+                      "body": "eyJzdGF0dXNlcyI6WzIwMF0sInNsb3ciOmZhbHNlLCJmYWlsZWQiOmZhbHNlLCJ0YXJnZXRfcHJlc2VudCI6dHJ1ZX0="
+                    }
+                  ]
+                },
+                {
+                  "status": "failed",
+                  "duration": 2609,
+                  "error": {
+                    "message": "TimeoutError: locator.fill: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name=coupon]')\u001b[22m\n"
+                  },
+                  "retry": 1,
+                  "attachments": [
+                    {
+                      "name": "aitp-network",
+                      "contentType": "application/json",
+                      "body": "eyJzdGF0dXNlcyI6WzIwMF0sInNsb3ciOmZhbHNlLCJmYWlsZWQiOmZhbHNlLCJ0YXJnZXRfcHJlc2VudCI6dHJ1ZX0="
+                    }
+                  ]
+                },
+                {
+                  "status": "failed",
+                  "duration": 2612,
+                  "error": {
+                    "message": "TimeoutError: locator.fill: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name=coupon]')\u001b[22m\n"
+                  },
+                  "retry": 2,
+                  "attachments": [
+                    {
+                      "name": "aitp-network",
+                      "contentType": "application/json",
+                      "body": "eyJzdGF0dXNlcyI6WzIwMF0sInNsb3ciOmZhbHNlLCJmYWlsZWQiOmZhbHNlLCJ0YXJnZXRfcHJlc2VudCI6dHJ1ZX0="
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "25ab1bfc84c57e3e3a45-0a6ee93589e0e112d0f6",
+          "file": "checkout.spec.ts",
+          "line": 31,
+          "column": 1
+        }
+      ]
+    }
+  ]
+}

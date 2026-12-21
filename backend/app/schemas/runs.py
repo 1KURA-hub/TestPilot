@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from aitp_protocol import Op, ScopedOp
+from aitp_protocol.publication import RepairPublication
 from pydantic import BaseModel, ConfigDict
 
 from .dsl import CaseType, HttpSteps, UiSteps
@@ -15,11 +17,13 @@ class Options(BaseModel):
 
 class RunCases(CaseIds):
     options: Options
+    environment_id: int | None = None
 
 
 class RunSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     selection_id: int
+    environment_id: int | None = None
     options: Options
 
 
@@ -29,11 +33,14 @@ class Accepted(BaseModel):
 
 
 class Environment(BaseModel):
+    environment: str | None = None
     faults: Faults
     spec_version: str
 
 
 class Totals(BaseModel):
+    flaky: int = 0
+    quarantined_failed: int = 0
     total: int
     passed: int
     failed: int
@@ -48,7 +55,7 @@ class RunStats(Totals):
 
 class ReportRun(BaseModel):
     id: int
-    trigger: Literal["manual", "regression", "eval"]
+    trigger: Literal["manual", "regression", "eval", "ci", "schedule"]
     status: Literal["queued", "running", "passed", "failed", "error"]
     started_at: datetime | None
     finished_at: datetime | None
@@ -56,7 +63,62 @@ class ReportRun(BaseModel):
     env_snapshot: Environment
 
 
+class Gate(BaseModel):
+    should_fail: bool
+
+
+class Triage(BaseModel):
+    category: Literal[
+        "passed",
+        "skipped",
+        "unknown",
+        "flaky",
+        "code_bug",
+        "env_timeout",
+        "script_outdated",
+        "unexpected",
+    ]
+    repairable: bool
+
+
+class BuildInfo(BaseModel):
+    build_id: int
+    repo: str
+    branch: str
+    commit_sha: str
+    pr_number: int | None
+    gate: Gate
+    files: dict[str, str] = {}
+
+
+class RepairEvidence(BaseModel):
+    reason: str
+    trace: list[str]
+    scope: dict | None = None
+    publication: RepairPublication | None = None
+    before: str | None = None
+    after: str | None = None
+
+
+class AttemptInfo(BaseModel):
+    id: int
+    result_id: int
+    layer: Literal["L1", "L2"]
+    parent_id: int | None
+    status: Literal["proposed", "abandoned", "verify_failed", "verified", "pr_opened"]
+    ops: list[Op | ScopedOp]
+    evidence: RepairEvidence
+    usage: dict[str, int]
+    verify: dict[str, bool | int | str | list[str]]
+    pr_url: str | None
+    diff: str
+    created_at: datetime
+
+
 class Run(ReportRun):
+    ci: BuildInfo | None = None
+    environment_id: int | None = None
+    suite_id: int | None = None
     project_id: int
     case_ids: list[int]
     selection_id: int | None
@@ -68,10 +130,14 @@ class Run(ReportRun):
 
 class Result(BaseModel):
     id: int
-    case_id: int
+    case_id: int | None
     title: str
-    case_type: CaseType
-    category: Category
+    case_type: CaseType | None
+    category: Category | None
+    triage: Triage | None = None
+    retry_count: int = 0
+    quarantined: bool = False
+    test_key: str | None = None
     data_row: str | None
     status: Literal["passed", "failed", "healed", "error", "skipped"]
     duration_ms: int
@@ -95,9 +161,10 @@ class Artifacts(BaseModel):
 
 
 class ResultDetail(Result):
-    case_version: int
+    external_meta: dict | None = None
+    case_version: int | None
     failed_step: int | None
-    steps: HttpSteps | UiSteps
+    steps: HttpSteps | UiSteps | None
     http_trace: list[Trace]
     stack: str | None
     artifacts: Artifacts
@@ -195,6 +262,7 @@ class TopReason(BaseModel):
 
 class ReportSelection(BaseModel):
     selection_id: int
+    environment_id: int | None = None
     total_count: int
     selected_count: int
     compression_ratio: float
@@ -211,6 +279,8 @@ class AiUsage(BaseModel):
 
 
 class RunReport(BaseModel):
+    ci: BuildInfo | None = None
+    repairs: list[AttemptInfo] = []
     run: ReportRun
     overview: Overview
     selection: ReportSelection | None

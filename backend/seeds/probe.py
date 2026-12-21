@@ -2,11 +2,12 @@
 
 import asyncio
 from collections import Counter
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from time import monotonic
 from uuid import uuid4
 
 import httpx
+from app.core.config import settings
 from app.core.db import Session
 from app.main import app
 from app.models import TestCase, User
@@ -66,10 +67,17 @@ async def checkout(pid, last=None):
 
 
 async def burst(n):
-    async with app.router.lifespan_context(app), guest() as (client, owner):
-        cid = await checkout(owner.project_id)
+    async with app.router.lifespan_context(app), AsyncExitStack() as stack:
+        limit = settings.guest_runs_hourly_limit
+        if limit < 1:
+            raise RuntimeError("Guest runs disabled")
+        jobs = []
+        for offset in range(0, n, limit):
+            client, owner = await stack.enter_async_context(guest())
+            cid = await checkout(owner.project_id)
+            jobs.extend([(client, owner.project_id, [cid])] * min(limit, n - offset))
         start = monotonic()
-        results = await asyncio.gather(*(run(client, owner.project_id, [cid]) for _ in range(n)))
+        results = await asyncio.gather(*(run(*job) for job in jobs))
         counts = Counter(row["status"] for row in results)
         print(dict(seconds=round(monotonic() - start, 2), status=dict(counts)))
         if counts["passed"] != n:

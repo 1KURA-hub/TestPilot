@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from app.api.v1.guest import proxy
 from app.core.config import settings
 from app.core.db import Session, engine
-from app.models import ApiSpec, Dataset, KBChunk, KBDocument, TestCase, TestRun
+from app.models import ApiSpec, Dataset, KBChunk, KBDocument, Selection, TestCase, TestRun
 from app.schemas.platform import Faults
 from app.services import llm_gateway, rag, specs
 from app.services.cases import references, validate
@@ -16,6 +16,7 @@ from arq import create_pool
 from arq.connections import RedisSettings
 from sqlalchemy import delete, select
 
+from seeds.report import seed_report
 from seeds.catalog import api_cases, ui_cases
 from seeds.minimal import cases, ensure_template
 
@@ -82,8 +83,9 @@ async def seed():
             and stored[0].meta["embedding"] == model
         ):
             print("Template already seeded", pid, model, previous.stats)
+            await seed_report(project, previous.id)
             return
-        for table in (TestRun, TestCase, KBDocument, ApiSpec):
+        for table in (TestRun, Selection, TestCase, KBDocument, ApiSpec):
             await db.execute(delete(table).filter_by(project_id=pid))
         for raw in (v1, v2):
             db.add(
@@ -177,6 +179,7 @@ async def seed():
         print("Template", pid, model, "run", result.id, result.status, result.stats)
         if result.status != "passed" or result.stats["passed"] != 24:
             raise RuntimeError("Baseline failed")
+    await seed_report(project, run.id)
 
 
 async def main():

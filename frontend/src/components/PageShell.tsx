@@ -1,50 +1,31 @@
-import { Space, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 
 interface PageShellProps {
   title: string;
-  milestone: string;
-  description: string;
+  milestone?: string;
+  description?: string;
   extra?: ReactNode;
   children: ReactNode;
 }
 
 export function PageShell({
   title,
-  milestone,
   description,
   extra,
   children,
 }: PageShellProps) {
   return (
-    <div style={{ maxWidth: 1320, margin: '0 auto' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 16,
-          marginBottom: 20,
-          flexWrap: 'wrap',
-        }}
-      >
+    <>
+      <div className="intro">
         <div>
-          <Space align="center" size={10}>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              {title}
-            </Typography.Title>
-            <Tag color="blue">{milestone}</Tag>
-          </Space>
-          <Typography.Paragraph
-            type="secondary"
-            style={{ marginTop: 6, marginBottom: 0 }}
-          >
-            {description}
-          </Typography.Paragraph>
+          <div className="row wrap">
+            <h1>{title}</h1>
+          </div>
+          {description ? <div className="lead row wrap">{description}</div> : null}
         </div>
-        {extra ? <div>{extra}</div> : null}
+        {extra ? <div className="group">{extra}</div> : null}
       </div>
       {children}
-    </div>
+    </>
   );
 }

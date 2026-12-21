@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import settings
 from app.models import Base
+from app.models import git  # noqa: F401
 
 
 def migrate(connection=None):

@@ -1,0 +1,46 @@
+[
+  {
+    "root": "ledger",
+    "framework": "pytest",
+    "workdir": "ledger",
+    "case_paths": [
+      "ledger/checks"
+    ],
+    "helper_paths": [
+      "ledger/conftest.py",
+      "ledger/lib"
+    ],
+    "discovery": [
+      "check_*.py"
+    ],
+    "reports": [
+      {
+        "format": "allure",
+        "path": "ledger/results/raw"
+      }
+    ],
+    "cleanup": "fixture"
+  },
+  {
+    "root": "portal",
+    "framework": "playwright",
+    "workdir": "portal",
+    "case_paths": [
+      "portal/specimens"
+    ],
+    "helper_paths": [
+      "portal/support"
+    ],
+    "discovery": [
+      "*.check.ts"
+    ],
+    "reports": [
+      {
+        "format": "playwright-json",
+        "path": "portal/results/stock.json"
+      }
+    ],
+    "preview_environment": null,
+    "cleanup": "read_only"
+  }
+]

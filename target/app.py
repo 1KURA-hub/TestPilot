@@ -236,17 +236,18 @@ def store_api(v2: bool) -> FastAPI:
                     continue
 
     @store.get("/checkout", include_in_schema=False)
-    async def checkout(request: Request, variant: Annotated[int | None, Query(ge=1, le=6)] = None):
+    async def checkout(request: Request, variant: Annotated[int | None, Query(ge=1, le=8)] = None):
         variants = [
             ("btn-confirm-v2", "promo_code"), ("place-order", "voucher"),
             ("confirm-cart", "discount_code"), ("buy-now", "promotion"),
             ("finish-checkout", "voucher_code"), ("send-order", "discount"),
+            ("final-confirm","coupon"), ("async-confirm","coupon"),
         ]
         button, coupon = ("submit-order", "coupon")
         if request.state.faults.ui_v2 or variant:
             button, coupon = variants[(variant or 1) - 1]
         return templates.TemplateResponse(request=request, name="checkout.html", context={
-            "button": button, "coupon": coupon, "v2": v2, "products": await products(request),
+            "variant":variant,"button": button, "coupon": coupon, "v2": v2, "products": await products(request),
         })
 
     return store

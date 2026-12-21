@@ -150,6 +150,26 @@ export function useRunEvents(runId: number | null, options: UseRunEventsOptions 
   }, [runId, clearTimer, closeSource]);
 
   useEffect(() => {
+    const handleProjectChanged = () => {
+      clearTimer();
+      closeSource();
+      seenIdsRef.current.clear();
+      lastCursorRef.current = null;
+      finishedRef.current = false;
+      attemptRef.current = 0;
+      seqRef.current = 0;
+      setEvents([]);
+      setLastEventId(null);
+      setReconnectAttempt(0);
+      setStatus('idle');
+    };
+    window.addEventListener('testpilot:project-changed', handleProjectChanged);
+    return () => {
+      window.removeEventListener('testpilot:project-changed', handleProjectChanged);
+    };
+  }, [clearTimer, closeSource]);
+
+  useEffect(() => {
     if (prevRunIdRef.current !== runId) {
       prevRunIdRef.current = runId;
       seenIdsRef.current.clear();

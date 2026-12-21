@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/playwright/python:v1.55.0-jammy
 WORKDIR /srv
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-COPY requirements*.txt .
+COPY requirements*.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.worker.txt
 COPY . .

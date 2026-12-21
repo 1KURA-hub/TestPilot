@@ -1,0 +1,21 @@
+name: aitp-devflow-local
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: devflow
+      MYSQL_USER: devflow
+      MYSQL_PASSWORD: devflow
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports: ["127.0.0.1:23307:3306"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 3s
+      retries: 30
+  redis:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1:26379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20

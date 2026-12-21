@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "root": "portal",
+      "framework": "playwright",
+      "workdir": "portal",
+      "case_paths": [
+        "portal/specimens"
+      ],
+      "helper_paths": [
+        "portal/support"
+      ],
+      "discovery": [
+        "*.check.ts"
+      ],
+      "reports": [
+        {
+          "format": "playwright-json",
+          "path": "portal/results/stock.json"
+        }
+      ],
+      "preview_environment": null,
+      "cleanup": "unknown",
+      "source": "detected",
+      "issues": []
+    },
+    {
+      "root": "stockroom",
+      "framework": "pytest",
+      "workdir": "stockroom",
+      "case_paths": [
+        "stockroom/probes"
+      ],
+      "helper_paths": [
+        "stockroom/conftest.py",
+        "stockroom/lib"
+      ],
+      "discovery": [
+        "spec_*.py"
+      ],
+      "reports": [
+        {
+          "format": "allure",
+          "path": "stockroom/results/raw"
+        }
+      ],
+      "preview_environment": null,
+      "cleanup": "fixture",
+      "source": "config",
+      "issues": []
+    }
+  ],
+  "workflows": [
+    ".github/workflows/inventory.yml"
+  ],
+  "issues": []
+}

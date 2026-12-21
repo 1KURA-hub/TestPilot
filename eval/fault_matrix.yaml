@@ -1,0 +1,29 @@
+# Ground truth is read by the scorer only. Candidate selection sees the DOM and DSL.
+ui:
+  - {variant: 1, button: btn-confirm-v2, coupon: promo_code}
+  - {variant: 2, button: place-order, coupon: voucher}
+  - {variant: 3, button: confirm-cart, coupon: discount_code}
+  - {variant: 4, button: buy-now, coupon: promotion}
+  - {variant: 5, button: finish-checkout, coupon: voucher_code}
+  - {variant: 6, button: send-order, coupon: discount}
+drift:
+  - {contract: "2.0", expected: healed, expr: "$.data.totalAmount"}
+  - {contract: "1.0", expected: failed, expr: "$.data.totalAmount"}
+selection:
+  faults: {contract_v2: true}
+  budget_ratio: 0.5
+  summary: 订单增加必填币种和金额改名
+analysis:
+  - faults: {order_500: true, boundary_bug: true}
+    cases: [登录并创建订单, 登录、创建并查询订单, 订单支付, 重复支付, 单笔五万元]
+    expected: code_bug
+  - faults: {boundary_bug: true}
+    cases: [订单数量边界]
+    expected: code_bug
+  - faults: {latency_ms: 4000}
+    timeout_ms: 3000
+    cases: [获取商品列表, 订单数量边界, 订单支付]
+    expected: env_timeout
+  - faults: {contract_v2: true, ui_v2: true}
+    cases: [确认下单, 满百券预览]
+    expected: script_outdated

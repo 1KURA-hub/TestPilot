@@ -1,6 +1,6 @@
 import secrets
 from uuid import uuid4
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import jwt
@@ -9,10 +9,27 @@ from fastapi.security import APIKeyCookie
 from sqlalchemy import func, insert, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import ratelimit
+from app.core.environments import default_env
+from app.models import Suite
 from app.core.config import settings
 from app.core.db import get_session
 from app.core.redis import redis
-from app.models import ApiSpec, CaseRevision, Dataset, KBChunk, KBDocument, Project, TestCase, User, TestRun, RunResult
+from app.models import (
+    ApiSpec,
+    CaseRevision,
+    Dataset,
+    FailureAnalysis,
+    HealRecord,
+    KBChunk,
+    KBDocument,
+    Project,
+    RunResult,
+    Selection,
+    TestCase,
+    TestRun,
+    User,
+)
 from app.schemas.platform import Guest
 from seeds.minimal import project_settings
 
@@ -27,22 +44,30 @@ async def signing_key():
     return await redis.get("aitp:dev:jwt")
 
 
-async def current(db: DB, token: Annotated[str | None, Depends(cookie)]) -> Guest:
+async def current(request: Request, db: DB, token: Annotated[str | None, Depends(cookie)]) -> Guest:
     denied = HTTPException(401, "Invalid or expired session")
     if not token:
         raise denied
     try:
-        payload = jwt.decode(token, await signing_key(), algorithms=["HS256"],
-                             options={"require": ["exp", "sub"]})
+        payload = jwt.decode(
+            token, await signing_key(), algorithms=["HS256"], options={"require": ["exp", "sub"]}
+        )
         uid = int(payload["sub"])
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise denied
-    row = (await db.execute(select(User, Project).join(Project, Project.owner_id == User.id)
-                            .where(User.id == uid, User.is_guest, User.expires_at > func.now(),
-                                   Project.is_template.is_(False)))).first()
-    if not row:
+    user = await db.get(User, uid)
+    if not user or (
+        user.is_guest and (not user.expires_at or user.expires_at <= datetime.now(timezone.utc))
+    ):
         raise denied
-    return guest_info(*row)
+    stmt = select(Project).filter_by(owner_id=uid, is_template=False)
+    if payload.get("pid"):
+        stmt = stmt.filter_by(id=payload["pid"])
+    project = await db.scalar(stmt.order_by(Project.id))
+    if not project and user.is_guest:
+        raise denied
+    ratelimit.peer.set(ratelimit.client_id(request))
+    return guest_info(user, project)
 
 
 Identity = Annotated[Guest, Depends(current)]
@@ -57,9 +82,28 @@ async def owned(pid: int, guest: Identity):
 Owner = Annotated[Guest, Depends(owned)]
 
 
+async def sandbox_only(who: Identity):
+    if not who.user.is_guest:
+        raise HTTPException(403, "Use Git tests and repository regressions for this project")
+    return who
+
+
+async def sandbox_owner(pid: int, who: Annotated[Guest, Depends(sandbox_only)]):
+    return await owned(pid, who)
+
+
+Sandbox = Annotated[Guest, Depends(sandbox_only)]
+SandboxOwner = Annotated[Guest, Depends(sandbox_owner)]
+
+
 def guest_info(user, project):
-    return Guest(user={"id": user.id, "username": user.username, "is_guest": user.is_guest}, project_id=project.id, sandbox_id=project.sandbox_id,
-                 settings=project.settings, expires_at=user.expires_at)
+    return Guest(
+        user={"id": user.id, "username": user.username, "is_guest": user.is_guest},
+        project_id=project.id if project else None,
+        sandbox_id=project.sandbox_id if project else None,
+        settings=project.settings if project else None,
+        expires_at=user.expires_at,
+    )
 
 
 async def copy_row(db, model, source_id, **updates):
@@ -79,8 +123,9 @@ async def clone(db, source, pid):
         new_doc = await copy_row(db, KBDocument, doc, project_id=pid)
         for chunk in await ids(KBChunk, document_id=doc):
             chunks[chunk] = await copy_row(db, KBChunk, chunk, project_id=pid, document_id=new_doc)
+    specs = {}
     for spec in await ids(ApiSpec, project_id=source):
-        await copy_row(db, ApiSpec, spec, project_id=pid)
+        specs[spec] = await copy_row(db, ApiSpec, spec, project_id=pid)
     mapping = {}
     for case in await ids(TestCase, project_id=source):
         citations = await db.scalar(select(TestCase.citations).filter_by(id=case))
@@ -92,29 +137,105 @@ async def clone(db, source, pid):
             for item in await ids(child, case_id=case):
                 await copy_row(db, child, item, case_id=new_case)
 
-    for run in await db.scalars(select(TestRun).filter_by(project_id=source,status="passed")):
-        rid = await copy_row(db, TestRun, run.id, project_id=pid, report_token=uuid4(),
-                             case_ids=[mapping[c] for c in run.case_ids])
-        for result in await db.scalars(select(RunResult).filter_by(run_id=run.id).order_by(RunResult.id)):
-            await copy_row(db, RunResult, result.id, run_id=rid, case_id=mapping[result.case_id])
+    project = await db.get(Project, pid)
+    env = default_env(project)
+    db.add(env)
+    await db.flush()
+    for suite in await db.scalars(select(Suite).filter_by(project_id=source)):
+        db.add(
+            Suite(
+                project_id=pid,
+                name=suite.name,
+                case_ids=[mapping[c] for c in suite.case_ids],
+                environment_id=env.id,
+                enabled=False,
+                schedule_tz=suite.schedule_tz,
+            )
+        )
+    history = (
+        select(TestRun)
+        .filter_by(project_id=source)
+        .where(
+            TestRun.trigger.not_in(["ci", "schedule"]),
+            (TestRun.status == "passed")
+            | ((TestRun.trigger == "regression") & (TestRun.status == "failed")),
+        )
+        .order_by(TestRun.id)
+    )
+    for run in await db.scalars(history):
+        selection_id = None
+        if run.selection_id is not None:
+            group = await db.get(Selection, run.selection_id)
+            items = [dict(item, case_id=mapping[item["case_id"]]) for item in group.items]
+            selection_id = await copy_row(
+                db,
+                Selection,
+                group.id,
+                project_id=pid,
+                items=items,
+                base_spec_id=specs[group.base_spec_id],
+                head_spec_id=specs[group.head_spec_id],
+            )
+        rid = await copy_row(
+            db,
+            TestRun,
+            run.id,
+            project_id=pid,
+            report_token=uuid4(),
+            selection_id=selection_id,
+            environment_id=env.id,
+            suite_id=None,
+            request_key=None,
+            case_ids=[mapping[c] for c in run.case_ids],
+        )
+        results = {}
+        for result in await db.scalars(
+            select(RunResult).filter_by(run_id=run.id).order_by(RunResult.id)
+        ):
+            results[result.id] = await copy_row(
+                db,
+                RunResult,
+                result.id,
+                run_id=rid,
+                test_key=f"case:{mapping[result.case_id]}:env:{env.id}:row:{result.data_row!r}",
+                case_id=mapping[result.case_id],
+            )
+        for record in await db.scalars(
+            select(HealRecord).filter_by(run_id=run.id).order_by(HealRecord.id)
+        ):
+            await copy_row(
+                db,
+                HealRecord,
+                record.id,
+                run_id=rid,
+                case_id=mapping[record.case_id],
+                run_result_id=results[record.run_result_id],
+            )
+        analysis = await db.scalar(select(FailureAnalysis).filter_by(run_id=run.id))
+        if analysis:
+            for cluster in analysis.clusters:
+                cluster["root_result_id"] = results[cluster["root_result_id"]]
+                for key in ("result_ids", "downstream_result_ids"):
+                    cluster[key] = [results[i] for i in cluster[key]]
+                for hit in cluster["related_chunks"]:
+                    hit["chunk_id"] = chunks[hit["chunk_id"]]
+                cluster["kb_doc_id"] = None
+            await copy_row(db, FailureAnalysis, analysis.id, run_id=rid, clusters=analysis.clusters)
 
 
 async def create_guest(db: DB, request: Request, response: Response):
-    # Nginx appends the actual peer to X-Forwarded-For. Ignore client-supplied prefixes.
-    ip = request.headers.get("x-forwarded-for", request.client.host).split(",")[-1].strip()
-    now = datetime.now(UTC)
-    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    key = f"rl:guest:{ip}:{now.date()}"
+    ip = ratelimit.client_id(request)
+    now = datetime.now(timezone.utc)
     await db.execute(text("SELECT pg_advisory_xact_lock(21002)"))
-    active = await db.scalar(select(func.count()).select_from(User).where(User.is_guest, User.expires_at > func.now()))
-    if active >= 200 or int(await redis.get(key) or 0) >= 5:
-        retry = 60 if active >= 200 else max(1, int((midnight - now).total_seconds()))
-        raise HTTPException(429, "Guest limit reached", headers={
-            "Retry-After": str(retry), "X-RateLimit-Remaining": "0",
-        })
+    active = await db.scalar(
+        select(func.count()).select_from(User).where(User.is_guest, User.expires_at > func.now())
+    )
+    if active >= settings.online_guest_limit:
+        raise ratelimit.exhausted("Guest limit reached", 60)
     template = await db.scalar(select(Project).where(Project.is_template).order_by(Project.id))
     if not template:
         raise HTTPException(503, "Template missing, run make seed")
+    await ratelimit.admit_guest(ip)
     sbx = secrets.token_hex(6)
     user = User(username=f"guest_{sbx}", is_guest=True, expires_at=now + timedelta(days=1))
     db.add(user)
@@ -123,9 +244,12 @@ async def create_guest(db: DB, request: Request, response: Response):
     db.add(project)
     await db.flush()
     await clone(db, template.id, project.id)
-    token = jwt.encode({"sub": str(user.id), "exp": user.expires_at}, await signing_key(), algorithm="HS256")
-    async with redis.pipeline() as pipe:
-        await pipe.incr(key).expireat(key, midnight).execute()
+    token = jwt.encode(
+        {"sub": str(user.id), "is_guest": True, "exp": user.expires_at},
+        await signing_key(),
+        algorithm="HS256",
+    )
+    await redis.set(f"rl:peer:{user.id}", ip, ex=86400)
     await db.commit()
     response.set_cookie("aitp_session", token, max_age=86400, httponly=True, samesite="lax", path="/")
     return guest_info(user, project)

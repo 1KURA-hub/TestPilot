@@ -1,28 +1,7 @@
-import {
-  ExportOutlined,
-  ReloadOutlined,
-  RocketOutlined,
-  SyncOutlined,
-} from '@ant-design/icons';
-import {
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  Empty,
-  InputNumber,
-  List,
-  Row,
-  Skeleton,
-  Slider,
-  Space,
-  Switch,
-  Tag,
-  Typography,
-} from 'antd';
+import { App as AntdApp } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, type ApiSchemas } from '../api/client';
-import { PageShell } from '../components/PageShell';
+import { StudioIcon } from '../components/StudioIcon';
 import { useSession } from '../contexts/SessionContext';
 
 type Faults = ApiSchemas['Faults'];
@@ -38,107 +17,84 @@ const DEFAULT_FAULTS: Faults = {
 
 const BOOLEAN_FAULT_ITEMS: Array<{
   key: BooleanFaultKey;
-  label: string;
-  capability: string;
+  title: string;
   desc: string;
 }> = [
   {
     key: 'order_500',
-    label: 'order_500',
-    capability: '⑦ 根因分析',
-    desc: '下单接口返回 500 与异常堆栈，触发根因聚类与连锁失败去重',
+    title: '创建订单异常',
+    desc: '订单计算时返回 500，后续查单和支付受阻',
   },
   {
     key: 'boundary_bug',
-    label: 'boundary_bug',
-    capability: '③ 边界造数',
-    desc: 'quantity=99 边界值被错误拒绝（422），触发边界造数检出缺陷',
+    title: '数量上限错误',
+    desc: '购买 99 件时错误返回 422',
   },
   {
     key: 'contract_v2',
-    label: 'contract_v2',
-    capability: '⑥ 精准回归 · ⑤ API 自愈',
-    desc: 'OpenAPI 切为 v2（total_amount→totalAmount，新增必填 currency）',
+    title: '接口字段变更 (v2)',
+    desc: '切换至 v2，新增币种并调整金额字段名',
   },
   {
     key: 'ui_v2',
-    label: 'ui_v2',
-    capability: '⑤ UI 自愈',
-    desc: '结算页 DOM 改版（#submit-order→#btn-confirm-v2，优惠券输入框改名）',
+    title: '页面定位变化',
+    desc: '替换提交按钮和优惠券输入框的定位方式',
   },
 ];
 
-interface IframeDomInfo {
-  buttonId: string | null;
-  couponName: string | null;
-}
-
 export function TargetPage() {
   const { message } = AntdApp.useApp();
-  const { session, loading: sessionLoading, creating, createGuestSession } = useSession();
+  const { session, projectEpoch, loading: sessionLoading, creating, createGuestSession } = useSession();
 
   const [faults, setFaults] = useState<Faults>(DEFAULT_FAULTS);
   const [latencyDraft, setLatencyDraft] = useState(0);
-  const [loadingFaults, setLoadingFaults] = useState(false);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [iframeNonce, setIframeNonce] = useState(0);
-  const [domInfo, setDomInfo] = useState<IframeDomInfo>({
-    buttonId: null,
-    couponName: null,
-  });
-
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const faultsSeqRef = useRef(0);
 
   const pid = session?.project_id ?? null;
-  const publicTargetBase = session
+  const publicTargetBase = session?.settings
     ? session.settings.public_target_base.replace(/\/$/, '')
     : '';
 
   const loadFaults = useCallback(async (projectId: number) => {
-    setLoadingFaults(true);
-    try {
-      const { data, response } = await apiClient.GET(
-        '/api/v1/projects/{pid}/target/faults',
-        { params: { path: { pid: projectId } } },
-      );
-      if (response.ok && data) {
-        const normalized: Faults = {
-          order_500: Boolean(data.order_500),
-          boundary_bug: Boolean(data.boundary_bug),
-          latency_ms: data.latency_ms ?? 0,
-          contract_v2: Boolean(data.contract_v2),
-          ui_v2: Boolean(data.ui_v2),
-        };
-        setFaults(normalized);
-        setLatencyDraft(normalized.latency_ms ?? 0);
-      }
-    } finally {
-      setLoadingFaults(false);
+    const seq = ++faultsSeqRef.current;
+    const { data, response } = await apiClient.GET(
+      '/api/v1/projects/{pid}/target/faults',
+      { params: { path: { pid: projectId } } },
+    );
+    if (seq === faultsSeqRef.current && response.ok && data) {
+      const normalized: Faults = {
+        order_500: Boolean(data.order_500),
+        boundary_bug: Boolean(data.boundary_bug),
+        latency_ms: data.latency_ms ?? 0,
+        contract_v2: Boolean(data.contract_v2),
+        ui_v2: Boolean(data.ui_v2),
+      };
+      setFaults(normalized);
+      setLatencyDraft(normalized.latency_ms ?? 0);
     }
   }, []);
 
   useEffect(() => {
-    if (pid === null) {
-      return;
-    }
+    faultsSeqRef.current += 1;
+    setFaults(DEFAULT_FAULTS);
+    setLatencyDraft(0);
+    if (pid === null) return;
     void loadFaults(pid);
     setIframeNonce((prev) => prev + 1);
-  }, [pid, loadFaults]);
+  }, [pid, projectEpoch, loadFaults]);
 
   const saveFaults = useCallback(
     async (nextFaults: Faults) => {
-      if (pid === null) {
-        return;
-      }
+      if (pid === null) return;
       setSaving(true);
       try {
         const { data, response } = await apiClient.PUT(
           '/api/v1/projects/{pid}/target/faults',
-          {
-            params: { path: { pid } },
-            body: nextFaults,
-          },
+          { params: { path: { pid } }, body: nextFaults },
         );
         if (response.ok && data) {
           const normalized: Faults = {
@@ -151,7 +107,7 @@ export function TargetPage() {
           setFaults(normalized);
           setLatencyDraft(normalized.latency_ms ?? 0);
           setIframeNonce((prev) => prev + 1);
-          void message.success('故障开关已更新，预览已刷新');
+          void message.success('故障开关已更新，右侧预览已刷新');
         }
       } finally {
         setSaving(false);
@@ -160,26 +116,18 @@ export function TargetPage() {
     [pid, message],
   );
 
-  const handleToggleFault = (key: BooleanFaultKey, checked: boolean) => {
+  const handleEnableDemoFour = () => {
     void saveFaults({
-      ...faults,
-      [key]: checked,
-    });
-  };
-
-  const handleApplyLatency = (value: number) => {
-    const safeValue = Math.max(0, Math.round(value));
-    setLatencyDraft(safeValue);
-    void saveFaults({
-      ...faults,
-      latency_ms: safeValue,
+      order_500: true,
+      boundary_bug: true,
+      contract_v2: true,
+      ui_v2: true,
+      latency_ms: faults.latency_ms ?? 0,
     });
   };
 
   const handleReset = async () => {
-    if (pid === null) {
-      return;
-    }
+    if (pid === null) return;
     setResetting(true);
     try {
       const { response } = await apiClient.POST(
@@ -189,282 +137,191 @@ export function TargetPage() {
       if (response.ok) {
         await loadFaults(pid);
         setIframeNonce((prev) => prev + 1);
-        void message.success('靶场已复位');
+        void message.success('已恢复全部故障开关为正常状态');
       }
     } finally {
       setResetting(false);
     }
   };
 
-  const inspectIframeDom = useCallback(() => {
-    try {
-      const doc = iframeRef.current?.contentDocument;
-      if (!doc) {
-        setDomInfo({ buttonId: null, couponName: null });
-        return;
-      }
-      const buttonId =
-        doc.querySelector('form button[type="submit"]')?.getAttribute('id') ?? null;
-      const couponName =
-        doc.querySelector('input[placeholder*="优惠券"]')?.getAttribute('name') ?? null;
-      setDomInfo({ buttonId, couponName });
-    } catch {
-      setDomInfo({ buttonId: null, couponName: null });
-    }
-  }, []);
-
   if (sessionLoading) {
     return (
-      <PageShell
-        title="靶场控制台"
-        milestone="D2 实时联调"
-        description="按游客沙箱隔离的故障注入控制台，用于实时切换订单 API 与结算页故障开关。"
-      >
-        <Card>
-          <Skeleton active paragraph={{ rows: 6 }} />
-        </Card>
-      </PageShell>
+      <>
+        <div className="intro"><div><h1>故障模拟</h1></div></div>
+        <div className="empty">正在加载...</div>
+      </>
     );
   }
 
   if (!session) {
     return (
-      <PageShell
-        title="靶场控制台"
-        milestone="D2 实时联调"
-        description="按游客沙箱隔离的故障注入控制台，用于实时切换订单 API 与结算页故障开关。"
-      >
-        <Card>
-          <Empty
-            description="请先创建体验沙箱以启用专属隔离靶场与故障开关控制台。"
-            style={{ padding: '40px 0' }}
-          >
-            <Button
-              type="primary"
-              size="large"
-              icon={<RocketOutlined />}
-              loading={creating}
-              onClick={() => void createGuestSession()}
-            >
-              一键体验
-            </Button>
-          </Empty>
-        </Card>
-      </PageShell>
+      <>
+        <div className="intro">
+          <div>
+            <h1>故障模拟</h1>
+            <div className="lead">在示例被测应用中模拟异常，验证精准回归与 AI 自愈</div>
+          </div>
+        </div>
+        <div className="empty">
+          <div className="mb">正在加载示例被测应用...</div>
+          <button type="button" className="btn primary" disabled={creating} onClick={() => void createGuestSession()}>
+            <StudioIcon name="play" size={15} />
+            初始化示例数据
+          </button>
+        </div>
+      </>
     );
   }
 
   const checkoutUrl = `${publicTargetBase}/checkout?_t=${iframeNonce}`;
   const openapiUrl = `${publicTargetBase}/openapi.json`;
   const currentLatency = faults.latency_ms ?? 0;
+  const activeCount =
+    BOOLEAN_FAULT_ITEMS.filter((item) => Boolean(faults[item.key])).length +
+    (currentLatency > 0 ? 1 : 0);
 
   return (
-    <PageShell
-      title="靶场控制台"
-      milestone="D2 实时联调"
-      description={`当前隔离沙箱 ${session.sandbox_id}（项目 #${session.project_id}）：切换开关后自动同步靶场并刷新右侧结算页预览。`}
-      extra={
-        <Space>
-          <Button
-            icon={<ReloadOutlined />}
-            loading={loadingFaults}
+    <>
+      <div className="intro">
+        <div>
+          <h1>故障模拟</h1>
+          <div className="lead">
+            示例被测应用　·　已开启 {activeCount} / 5 项故障
+          </div>
+        </div>
+        <div className="group">
+          <button
+            type="button"
+            className="btn"
             disabled={saving || resetting}
-            onClick={() => void loadFaults(session.project_id)}
-          >
-            同步状态
-          </Button>
-          <Button
-            danger
-            icon={<SyncOutlined />}
-            loading={resetting}
-            disabled={saving || loadingFaults}
             onClick={() => void handleReset()}
           >
-            一键复位
-          </Button>
-        </Space>
-      }
-    >
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={10}>
-          <Card
-            title="故障注入开关面板"
-            extra={<Tag color="blue">GET/PUT /target/faults</Tag>}
-            loading={loadingFaults && !saving}
+            <StudioIcon name="refresh" size={15} />
+            恢复正常
+          </button>
+          <button
+            type="button"
+            className="btn strong"
+            disabled={saving || resetting}
+            onClick={handleEnableDemoFour}
           >
-            <List
-              dataSource={BOOLEAN_FAULT_ITEMS}
-              renderItem={(item) => (
-                <List.Item
-                  extra={
-                    <Switch
-                      checked={Boolean(faults[item.key])}
-                      loading={saving}
-                      disabled={resetting}
-                      onChange={(checked) => handleToggleFault(item.key, checked)}
-                    />
-                  }
-                >
-                  <List.Item.Meta
-                    title={
-                      <Space size={8} wrap>
-                        <Typography.Text code>{item.label}</Typography.Text>
-                        <Tag color="cyan" style={{ margin: 0 }}>
-                          {item.capability}
-                        </Tag>
-                      </Space>
-                    }
-                    description={item.desc}
-                  />
-                </List.Item>
-              )}
-            />
+            <StudioIcon name="zap" size={15} />
+            一键开启演示 4 故障
+          </button>
+        </div>
+      </div>
 
-            <div
-              style={{
-                borderTop: '1px solid #f0f0f0',
-                paddingTop: 16,
-                marginTop: 8,
-              }}
-            >
-              <Space
-                style={{ width: '100%', justifyContent: 'space-between', marginBottom: 4 }}
-                wrap
-              >
-                <Space size={8}>
-                  <Typography.Text code>latency_ms</Typography.Text>
-                  <Tag color="cyan" style={{ margin: 0 }}>
-                    ⑦ 环境超时
-                  </Tag>
-                </Space>
-                <Tag color={currentLatency > 0 ? 'orange' : 'default'}>
-                  当前：{currentLatency} ms
-                </Tag>
-              </Space>
+      <div className="cols faults">
+        <section>
+          <div className="head">
+            <h2>
+              <StudioIcon name="zap" size={18} />
+              故障开关
+            </h2>
+            <div className="meta">仅影响当前沙箱</div>
+          </div>
 
-              <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
-                为靶场 API 注入响应延迟，触发环境超时识别，避免将超时误报为代码 Bug。
-              </Typography.Paragraph>
-
-              <Row gutter={12} align="middle">
-                <Col flex="auto">
-                  <Slider
-                    min={0}
-                    max={6000}
-                    step={500}
-                    value={Math.min(latencyDraft, 6000)}
-                    disabled={saving || resetting}
-                    onChange={(value) => setLatencyDraft(value)}
-                  />
-                </Col>
-                <Col>
-                  <InputNumber
-                    min={0}
-                    max={30000}
-                    step={500}
-                    addonAfter="ms"
-                    value={latencyDraft}
-                    disabled={saving || resetting}
-                    style={{ width: 130 }}
-                    onChange={(value) => setLatencyDraft(typeof value === 'number' ? value : 0)}
-                  />
-                </Col>
-              </Row>
-
-              <Space style={{ marginTop: 12 }} wrap>
-                <Button
-                  type="primary"
-                  size="small"
-                  loading={saving}
-                  disabled={resetting}
-                  onClick={() => handleApplyLatency(latencyDraft)}
-                >
-                  应用延迟
-                </Button>
-                <Button
-                  size="small"
+          {BOOLEAN_FAULT_ITEMS.map((item, i) => {
+            const enabled = Boolean(faults[item.key]);
+            return (
+              <div key={item.key} className="listrow flag">
+                <span className="mono muted">0{i + 1}</span>
+                <div className="grow">
+                  <h3>{item.title}</h3>
+                  <p>{item.desc}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label={item.title}
+                  aria-checked={enabled}
+                  className="switch"
                   disabled={saving || resetting}
-                  onClick={() => handleApplyLatency(0)}
-                >
-                  设为 0ms
-                </Button>
-                <Button
-                  size="small"
+                  onClick={() => void saveFaults({ ...faults, [item.key]: !enabled })}
+                />
+              </div>
+            );
+          })}
+
+          <div className="listrow flag">
+            <span className="mono muted">05</span>
+            <div className="grow">
+              <div className="between">
+                <h3>响应延迟</h3>
+                <span className="mono muted">{currentLatency} ms</span>
+              </div>
+              <p>模拟接口等待耗时，观察超时处理</p>
+              <div className="row mt8" style={{ gap: 10 }}>
+                <input
+                  type="range"
+                  className="cx-range"
+                  min="0"
+                  max="6000"
+                  step="500"
+                  aria-label="响应延迟"
+                  value={Math.min(latencyDraft, 6000)}
+                  onChange={(e) => setLatencyDraft(Number(e.target.value))}
+                />
+                <button
+                  type="button"
+                  className="btn mini"
                   disabled={saving || resetting}
-                  onClick={() => handleApplyLatency(4000)}
+                  onClick={() => void saveFaults({ ...faults, latency_ms: latencyDraft })}
                 >
-                  设为 4000ms
-                </Button>
-              </Space>
+                  应用
+                </button>
+              </div>
             </div>
-          </Card>
-        </Col>
+          </div>
 
-        <Col xs={24} lg={14}>
-          <Card
-            title="靶场结算页实时预览（iframe）"
-            extra={
-              <Space>
-                <Button
-                  size="small"
-                  icon={<ExportOutlined />}
-                  href={openapiUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  查看实时 OpenAPI
-                </Button>
-                <Button
-                  size="small"
-                  icon={<ReloadOutlined />}
-                  onClick={() => setIframeNonce((prev) => prev + 1)}
-                >
-                  刷新预览
-                </Button>
-              </Space>
-            }
-          >
-            <Space size={8} wrap style={{ marginBottom: 12 }}>
-              <Tag
-                color={
-                  domInfo.buttonId === 'submit-order'
-                    ? 'green'
-                    : domInfo.buttonId
-                      ? 'orange'
-                      : 'default'
-                }
-                style={{ margin: 0 }}
-              >
-                当前按钮 ID：{domInfo.buttonId ? `#${domInfo.buttonId}` : '检测中...'}
-              </Tag>
-              <Tag color={domInfo.couponName ? 'blue' : 'default'} style={{ margin: 0 }}>
-                优惠券字段：{domInfo.couponName ?? '检测中...'}
-              </Tag>
-              <Tag
-                color={faults.contract_v2 ? 'orange' : 'green'}
-                style={{ margin: 0 }}
-              >
-                契约版本：{faults.contract_v2 ? 'v2.0' : 'v1.0'}
-              </Tag>
-            </Space>
+          <div className="quote">
+            切换开关后，可在右侧结算页试下单。数量上限故障可用 99 件复现。
+          </div>
+        </section>
 
+        <section>
+          <div className="head">
+            <h2>
+              <StudioIcon name="monitor" size={18} />
+              结算页预览
+            </h2>
+            <div className="meta">
+              <span className="mono">
+                API {faults.contract_v2 ? 'v2.0' : 'v1.0'} · UI {faults.ui_v2 ? 'v2' : 'v1'}
+              </span>
+              <a className="link" href={openapiUrl} target="_blank" rel="noreferrer">
+                接口文档
+                <StudioIcon name="out" size={13} />
+              </a>
+            </div>
+          </div>
+
+          <div className="browser">
+            <div className="address row">
+              <i />
+              <i />
+              <i />
+              <code>{publicTargetBase}/checkout</code>
+              <button
+                type="button"
+                className="icon"
+                aria-label="刷新预览"
+                style={{ marginLeft: 'auto', width: 24, height: 24 }}
+                onClick={() => setIframeNonce((prev) => prev + 1)}
+              >
+                <StudioIcon name="refresh" size={13} />
+              </button>
+            </div>
             <iframe
               ref={iframeRef}
               key={iframeNonce}
               src={checkoutUrl}
-              title="靶场结算页实时预览"
-              onLoad={inspectIframeDom}
-              style={{
-                width: '100%',
-                height: 540,
-                border: '1px solid #f0f0f0',
-                borderRadius: 8,
-                background: '#f5f6f3',
-              }}
+              title="模拟商店结算页实时预览"
+              className="aitp-browser-iframe"
             />
-          </Card>
-        </Col>
-      </Row>
-    </PageShell>
+          </div>
+        </section>
+      </div>
+    </>
   );
 }

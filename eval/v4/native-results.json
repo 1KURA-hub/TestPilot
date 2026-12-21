@@ -1,0 +1,260 @@
+{
+  "mode": "local trusted CI, simulated GitHub identity, reviewed inputs, no live LLM",
+  "results": [
+    {
+      "sample": "devflow",
+      "commit_sha": "807ab2b1de4a09ae58ef6485e75537b7221c6163",
+      "target": "tests/test_reviewed.py",
+      "status": "verified",
+      "diff": {
+        "fixture": "anonymous_client",
+        "method": "create",
+        "parameters": [
+          "title",
+          "content"
+        ],
+        "expected_status": 401,
+        "selection": "reviewed"
+      },
+      "candidate_sha256": "4a647830dcf92b60b0635d189d93474eb452cdfc3f8350af812d48a55405784b",
+      "artifact_sha256": "b05a89ce4ee4797d991e55ee8ea1e41f1cde3798280f8c771e0147946a955c35",
+      "added_lines": 5,
+      "collection": {
+        "exit_code": 0,
+        "collected": 1,
+        "passed": 0,
+        "skipped": 0,
+        "retries": 0,
+        "failure": null
+      },
+      "project_exit_code": 0,
+      "targets": [
+        {
+          "exit_code": 0,
+          "collected": 1,
+          "passed": 1,
+          "skipped": 0,
+          "retries": 0,
+          "failure": null
+        },
+        {
+          "exit_code": 0,
+          "collected": 1,
+          "passed": 1,
+          "skipped": 0,
+          "retries": 0,
+          "failure": null
+        },
+        {
+          "exit_code": 0,
+          "collected": 1,
+          "passed": 1,
+          "skipped": 0,
+          "retries": 0,
+          "failure": null
+        }
+      ],
+      "regression": {
+        "exit_code": 0,
+        "collected": 1,
+        "passed": 1,
+        "skipped": 0,
+        "retries": 0,
+        "failure": null
+      },
+      "counterexample": {
+        "exit_code": 1,
+        "collected": 1,
+        "passed": 0,
+        "skipped": 0,
+        "retries": 0,
+        "failure": "assertion"
+      },
+      "interruption": null,
+      "registered_count": 10,
+      "cleanup": [
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "01e0b0cbcd8df6d2f78abfdc2322f720d64991eb8a3acb6e9ab0f1526905640e"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "8062cd039862b7c40716fe9af23ecd3e772c9596d1d53d8c73a03b5836553023"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "1bb00abfb448d47c7266d7bb1a506bf96b62463e08aa3ffd723c33a24cf9db53"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "1860d4daecae0befd00bca8254f22295b1d56cba15b9807dd710a6850d921a75"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "35f651c284c4456849283773e0d5dfff706d91fd1a981a87a8329256f0fb2950"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "72900c47ba575b2c424a215ed2b4488148686209248a6a3758777a1c661a6a39"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "66b74699bf0ef480ea95f78de64dbd628ee99cbc58c61996e8a0a4c6656ec87a"
+        },
+        {
+          "kind": "server",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "166e1a0287b75b2138b176395e651d27c3cb597ba41bc95f7f1c53862a030d8c"
+        },
+        {
+          "kind": "database",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "e545913b59d1caa7e0ffdb9bbb62f80c4785db09f7559acd1254e85a381abd7f"
+        },
+        {
+          "kind": "environment",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "63bd216d9b6e2d24f5b4b664601401dc9f4a7eb767e35b497edd8be222060eb1"
+        }
+      ]
+    },
+    {
+      "sample": "sample-b-api",
+      "commit_sha": "de5bd83b1a0e6b40d7534a3417030069f3c35254",
+      "target": "checks/check_reviewed.py",
+      "status": "verified",
+      "diff": {
+        "fixture": "anonymous_client",
+        "method": "lookup",
+        "parameters": [
+          "material"
+        ],
+        "expected_status": 404,
+        "selection": "reviewed"
+      },
+      "candidate_sha256": "5d7a2c8ae9af45ac402e7e89d20d906f6e94d6039617cdb8cb5d6b7819cc4b1b",
+      "artifact_sha256": "1f46490e7ccbe9b8c4594b57237c1a1b85eb7a3898c0efc27349256cc0eda7cb",
+      "added_lines": 3,
+      "collection": {
+        "exit_code": 0,
+        "collected": 1,
+        "passed": 0,
+        "skipped": 0,
+        "retries": 0,
+        "failure": null
+      },
+      "project_exit_code": 0,
+      "targets": [
+        {
+          "exit_code": 0,
+          "collected": 1,
+          "passed": 1,
+          "skipped": 0,
+          "retries": 0,
+          "failure": null
+        },
+        {
+          "exit_code": 0,
+          "collected": 1,
+          "passed": 1,
+          "skipped": 0,
+          "retries": 0,
+          "failure": null
+        },
+        {
+          "exit_code": 0,
+          "collected": 1,
+          "passed": 1,
+          "skipped": 0,
+          "retries": 0,
+          "failure": null
+        }
+      ],
+      "regression": {
+        "exit_code": 0,
+        "collected": 1,
+        "passed": 1,
+        "skipped": 0,
+        "retries": 0,
+        "failure": null
+      },
+      "counterexample": {
+        "exit_code": 1,
+        "collected": 1,
+        "passed": 0,
+        "skipped": 0,
+        "retries": 0,
+        "failure": "assertion"
+      },
+      "interruption": null,
+      "registered_count": 8,
+      "cleanup": [
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "56535e876090216116d3d000234911d7ae55798f58840a9e61f6e0f573093639"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "e2ca6c70e2a7ab45acd1dd599053f0de3d16696e00fd10481ac4c675398441d3"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "f37f14b316345cfbab1449f303dc07dd3eaea8bc75a37936c3587e3c13cc1ade"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "22291bc961af32b5f06614358182261f1b65661f07bc2dd7c86711713cb2c9a3"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "d1a87029b10bd45fc9e56c50032492fe3b30226e7842b1570fc6cf5d0e1e65d4"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "bae987b502132a752412b316ced678c78762cf561e6bc564612d9a60114044b5"
+        },
+        {
+          "kind": "probe",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "48b9c9b6126df74e81c9080f9bbea587fe9fb3b2c6af8d63c765f60d1b057833"
+        },
+        {
+          "kind": "environment",
+          "removed": true,
+          "residue": "absent",
+          "resource_hash": "d24aed6c12719b81bb8ac28042b71f533408c8020484075e5f48ed6b75ff5433"
+        }
+      ]
+    }
+  ]
+}

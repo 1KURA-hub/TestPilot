@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aitp-ci"
+version = "4.0.0"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.28,<1", "pydantic>=2.10,<3", "mcp>=1.12,<2", "PyYAML>=6,<7",
+    "tree-sitter>=0.25,<0.26", "tree-sitter-typescript>=0.23,<0.24",
+]
+
+[project.scripts]
+aitp-ci = "aitp_ci.cli:main"
+
+[tool.setuptools.package-data]
+aitp_ci = ["*.cjs"]
+
+[tool.setuptools]
+packages = ["aitp_ci","aitp_protocol"]
+package-dir = {aitp_protocol = "../aitp_protocol"}
+
+[tool.pytest.ini_options]
+pythonpath = [".."]

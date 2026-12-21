@@ -30,9 +30,12 @@ async def baseline():
             for x in cases
         )
         assert {x["version"] for x in (await c.get(root + "/specs")).json()} == {"1.0", "2.0"}
-        (history,) = (await c.get(root + "/runs")).raise_for_status().json()
+        demo, history = (await c.get(root + "/runs")).raise_for_status().json()
         assert history["stats"]["passed"] == 24
-        (previous,) = (await other.get(f"projects/{second.project_id}/runs")).raise_for_status().json()
+        other_demo, previous = (await other.get(f"projects/{second.project_id}/runs")).raise_for_status().json()
+        assert demo["trigger"] == other_demo["trigger"] == "regression"
+        assert demo["stats"]["healed"] and demo["stats"]["failed"]
+        assert demo["report_token"] != other_demo["report_token"]
         assert previous["report_token"] != history["report_token"]
         results = (await c.get(f"runs/{history['id']}/results")).raise_for_status().json()
         ids = [x["id"] for x in cases]

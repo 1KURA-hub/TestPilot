@@ -1,5 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch';
-import { notifyApiError, notifyApiWarning } from './notifier';
+import { notifyApiError, notifyRateLimit } from './notifier';
 import type { components, paths } from './schema';
 
 export type ApiPaths = paths;
@@ -10,6 +10,7 @@ export type ErrorDetail = ApiSchemas['ErrorDetail'];
 export interface ApiClientOptions {
   baseUrl?: string;
   silentStatuses?: number[];
+  credentials?: RequestCredentials;
 }
 
 export function isErrorResponse(payload: unknown): payload is ErrorResponse {
@@ -28,30 +29,24 @@ export function isErrorResponse(payload: unknown): payload is ErrorResponse {
   );
 }
 
-function formatRateLimitMessage(response: Response, detail?: ErrorDetail): string {
-  const retryAfter = response.headers.get('Retry-After');
-  const remaining = response.headers.get('X-RateLimit-Remaining');
-  const parts: string[] = [];
-
-  if (detail?.message) {
-    parts.push(detail.message);
-  } else {
-    parts.push('请求过于频繁，已触发限流');
+function parseRetryAfterSeconds(raw: string | null): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    return Number.isFinite(secs) && secs >= 0 ? secs : null;
   }
-
-  if (retryAfter) {
-    parts.push(`请在 ${retryAfter} 秒后重试`);
+  const parsedDate = Date.parse(trimmed);
+  if (!Number.isNaN(parsedDate)) {
+    return Math.max(0, Math.ceil((parsedDate - Date.now()) / 1000));
   }
+  return null;
+}
 
-  if (remaining !== null && remaining !== '') {
-    parts.push(`剩余配额: ${remaining}`);
-  }
-
-  if (detail?.request_id) {
-    parts.push(`请求ID: ${detail.request_id}`);
-  }
-
-  return parts.join('，');
+function parseRemaining(raw: string | null): number | null {
+  if (raw === null || raw.trim() === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? Math.max(0, Math.floor(num)) : null;
 }
 
 export function createErrorHandlingMiddleware(
@@ -79,7 +74,15 @@ export function createErrorHandlingMiddleware(
       }
 
       if (response.status === 429) {
-        notifyApiWarning(formatRateLimitMessage(response, detail));
+        notifyRateLimit({
+          message: detail?.message || '请求过于频繁，已触发限流保护',
+          retryAfterSeconds: parseRetryAfterSeconds(response.headers.get('Retry-After')),
+          remaining: parseRemaining(response.headers.get('X-RateLimit-Remaining')),
+          requestId: detail?.request_id,
+        });
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('aitp:quota-refresh'));
+        }
         return response;
       }
 
@@ -113,7 +116,7 @@ export function createErrorHandlingMiddleware(
 export function createApiClient(options: ApiClientOptions = {}) {
   const client = createClient<paths>({
     baseUrl: options.baseUrl ?? import.meta.env.VITE_API_BASE_URL ?? '',
-    credentials: 'include',
+    credentials: options.credentials ?? 'include',
   });
   client.use(createErrorHandlingMiddleware({ silentStatuses: options.silentStatuses }));
   return client;
@@ -121,3 +124,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
 export const apiClient = createApiClient();
 export const silentApiClient = createApiClient({ silentStatuses: [401, 503] });
+export const publicApiClient = createApiClient({
+  credentials: 'omit',
+  silentStatuses: [401, 403, 404, 422],
+});

@@ -1,0 +1,145 @@
+{
+  "complete": false,
+  "shared_component": {
+    "baseline": "b706807401a210a60e12c36b9e57be3202cee2ad",
+    "commit_sha": "08a32ce995077d44799fa0d05933436dce20c03e",
+    "paths": [
+      "portal/support/StockCard.ts"
+    ],
+    "selected": [
+      {
+        "name": "expanding a stock card reveals available units",
+        "reasons": [
+          "dependency:StockCard.open → git:portal/support/StockCard.ts"
+        ]
+      },
+      {
+        "name": "collapsing a stock card hides its quantity again",
+        "reasons": [
+          "dependency:StockCard.open → git:portal/support/StockCard.ts"
+        ]
+      }
+    ],
+    "before": {
+      "exit_code": 0,
+      "report_sha256": "7c05bd277014a23402a5dddb0d8f50e7a4971c5d2ce35ce51d7944efa2c5e08d",
+      "results": [
+        {
+          "title": "expanding a stock card reveals available units",
+          "status": "passed",
+          "assertion": false
+        },
+        {
+          "title": "collapsing a stock card hides its quantity again",
+          "status": "passed",
+          "assertion": false
+        }
+      ]
+    },
+    "after": {
+      "exit_code": 1,
+      "report_sha256": "28ddb4ccd9c9fd551d1e7dc2cdd49094dd46a6acdfdcebd9d6ae4d010bc31769",
+      "results": [
+        {
+          "title": "expanding a stock card reveals available units",
+          "status": "passed",
+          "assertion": false
+        },
+        {
+          "title": "collapsing a stock card hides its quantity again",
+          "status": "failed",
+          "assertion": true
+        }
+      ],
+      "task_id": 7,
+      "group_id": 390,
+      "run_id": 4688,
+      "triage": {
+        "category": "code_bug",
+        "repairable": false
+      },
+      "status": "failed"
+    }
+  },
+  "triage": {
+    "n": 19,
+    "correct": 19,
+    "evidence": "../repair-report.json"
+  },
+  "generation": {
+    "n": 8,
+    "verified": 4,
+    "samples": [
+      {
+        "sample": "devflow",
+        "status": "verified",
+        "commit_sha": "807ab2b1de4a09ae58ef6485e75537b7221c6163",
+        "evidence": "native-results.json",
+        "reason": null
+      },
+      {
+        "sample": "sample-b-api",
+        "status": "verified",
+        "commit_sha": "de5bd83b1a0e6b40d7534a3417030069f3c35254",
+        "evidence": "native-results.json",
+        "reason": null
+      },
+      {
+        "sample": "dynamic",
+        "status": "blocked",
+        "commit_sha": "7d5f3721826a1edc8506fb89031e0782f5516d3c",
+        "evidence": "ui-results.json",
+        "reason": "binding"
+      },
+      {
+        "sample": "startup",
+        "status": "failed",
+        "commit_sha": "18bc285f504e8a56aa8ef628fc80f9e19c513b5c",
+        "evidence": "ui-results.json",
+        "reason": "preview"
+      },
+      {
+        "sample": "residue",
+        "status": "cleanup_blocked",
+        "commit_sha": "5293bf5132016f38744154ff06597e13271f2e95",
+        "evidence": "ui-results.json",
+        "reason": "present"
+      },
+      {
+        "sample": "regression",
+        "status": "failed",
+        "commit_sha": "c8d6362e6977280d8588da38bdbc917f3a83f756",
+        "evidence": "ui-results.json",
+        "reason": "action"
+      },
+      {
+        "sample": "flow",
+        "status": "verified",
+        "commit_sha": "7352458b360abc36960d7748ddab7df9df2f090c",
+        "evidence": "ui-results.json",
+        "reason": null
+      },
+      {
+        "sample": "stock",
+        "status": "verified",
+        "commit_sha": "1a5ba51ca3f3abad0469a589739783e587e9a688",
+        "evidence": "ui-results.json",
+        "reason": null
+      }
+    ]
+  },
+  "repair": {
+    "n": 14,
+    "resolved": 14,
+    "verified": true
+  },
+  "admission": {
+    "n": 0,
+    "verified": false
+  },
+  "unverified": [
+    "external Draft PR",
+    "human merge",
+    "default branch regression"
+  ]
+}

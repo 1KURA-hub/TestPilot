@@ -18,6 +18,13 @@ return 1
 
 def allowed(url, project):
     base = settings.internal_target_base.rstrip("/") + "/s/" + project.sandbox_id
+    if getattr(project, "external", False):
+        u = urlsplit(url)
+        return (
+            u.scheme in ("http", "https")
+            and u.hostname in project.settings["allowed_hosts"]
+            and not u.username
+        )
     return (
         url.startswith(base + "/")
         and urlsplit(url).scheme in ("http", "https")
@@ -63,6 +70,32 @@ class BrowserPool:
         async def guard(route):
             if not allowed(route.request.url, project):
                 return await route.abort()
+            if getattr(project, "external", False):
+                import httpx
+                from app.core.environments import pinned
+
+                req = route.request
+                try:
+                    async with httpx.AsyncClient(trust_env=False, timeout=10) as client:
+                        response = await pinned(
+                            client,
+                            req.method,
+                            req.url,
+                            headers=await req.all_headers(),
+                            content=req.post_data_buffer,
+                        )
+                    if 300 <= response.status_code < 400:
+                        return await route.abort()
+                    headers = {
+                        k: v
+                        for k, v in response.headers.items()
+                        if k not in ("content-encoding", "content-length", "transfer-encoding")
+                    }
+                    return await route.fulfill(
+                        status=response.status_code, headers=headers, body=response.content
+                    )
+                except Exception:
+                    return await route.abort()
             # Never let Chromium follow unchecked redirects.
             response = await route.fetch(max_redirects=0, timeout=10000)
             if 300 <= response.status < 400:

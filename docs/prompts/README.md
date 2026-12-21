@@ -1,4 +1,4 @@
-# AITP 任务卡总表（D1–D14）
+# AITP 任务卡总表（[V2](#总排期与推荐模型) · [V3](#v3) · [V4](#v4)）
 
 > 不用 Orca 也能零复制粘贴推进：每天只需在 **Codex App** 与 **AGY App** 中打开同一个仓库目录 `/Users/1kura/.gemini/antigravity/scratch/aitp`，按顺序发一句：
 > - 给 Codex：`按 docs/prompts/D{n}-codex.md 执行`
@@ -41,3 +41,36 @@
 5. 报告页中的 echarts 图表（改为数字卡片）
 
 **不能砍**：靶场、SSE、UI 自愈、精准选集、根因聚类、报告页主体 + Markdown 导出、演示剧本、`make eval`。
+
+## V3
+
+D14 冻结后，按 D15–D21 联调。
+
+> 事实源：[`docs/PLAN_V3.md`](../PLAN_V3.md)（CI 集成 · 分层 AI 自修复 · Flaky 治理 · 项目管理精简版）。
+
+| 天 | 后端 | 前端 | 联调重点 |
+|---|---|---|---|
+| D15 | [V3-1 Codex](./V3-1-codex.md) | [V3-1 AGY](./V3-1-agy.md) | 登录、项目切换和环境 |
+| D16 | [V3-2 Codex](./V3-2-codex.md) | [V3-2 AGY](./V3-2-agy.md) | CI 运行与通知 |
+| D17 | [V3-3 Codex](./V3-3-codex.md) | [V3-3 AGY](./V3-3-agy.md) | 套件与定时 |
+| D18 | [V3-4 Codex](./V3-4-codex.md) | [V3-4 AGY](./V3-4-agy.md) | L1 修复证据 |
+| D19 | [V3-5 Codex](./V3-5-codex.md) | [V3-5 AGY](./V3-5-agy.md) | L2 探索与用量 |
+| D20 | [V3-6 Codex](./V3-6-codex.md) | [V3-6 AGY](./V3-6-agy.md) | Flaky 隔离与全链路验收 |
+| D21 | 联调与回归 | 双主题与 E2E | 核对真实运行和评测证据 |
+
+## V4
+
+[总计划与验收口径](../PLAN_V4.md) · 多项目原生测试接入。先做 V4-1 起的只读接入，V4-5 起受 CI 生成边界约束，见总计划 §3。每个阶段按对应任务卡推进，保留 AGY 的界面设计自由。
+
+| 阶段 | 联调目标 | 后端与 CI | 前端与 E2E |
+|---|---|---|---|
+| V4-1 · P0 | 仓库接入与工程识别 | [Codex](./V4-1-codex.md) | [AGY](./V4-1-agy.md) |
+| V4-2 · P0 | 工程知识库与 Git 用例同步 | [Codex](./V4-2-codex.md) | [AGY](./V4-2-agy.md) |
+| V4-3 · P0 | Allure 接入与多任务构建报告 | [Codex](./V4-3-codex.md) | [AGY](./V4-3-agy.md) |
+| V4-4 · P0 | 基于项目知识的增量测试设计 | [Codex](./V4-4-codex.md) | [AGY](./V4-4-agy.md) |
+| V4-5 · P0 | pytest 原生测试与隔离验证 | [Codex](./V4-5-codex.md) | [AGY](./V4-5-agy.md) |
+| V4-6 · P0 | Playwright 原生测试与 PO 复用 | [Codex](./V4-6-codex.md) | [AGY](./V4-6-agy.md) |
+| V4-7 · P0 | Draft PR 与回归入库 | [Codex](./V4-7-codex.md) | [AGY](./V4-7-agy.md) |
+| V4-8 · P1 | PO 自修复与 Git 变更回归 | [Codex](./V4-8-codex.md) | [AGY](./V4-8-agy.md) |
+
+从第一组开始，分别交给 Codex 和 AGY 执行 `docs/prompts/V4-1-codex.md` 与 `docs/prompts/V4-1-agy.md`。后续按编号递进。每次实际联调使用当前阶段已导出的契约。

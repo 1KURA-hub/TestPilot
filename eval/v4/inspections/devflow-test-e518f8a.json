@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "root": "tests/api",
+      "framework": "pytest",
+      "workdir": "tests/api",
+      "case_paths": [
+        "tests/api/tests"
+      ],
+      "helper_paths": [
+        "tests/api/conftest.py",
+        "tests/api/clients"
+      ],
+      "discovery": [
+        "test_*.py"
+      ],
+      "reports": [
+        {
+          "format": "allure",
+          "path": "tests/api/allure-results"
+        }
+      ],
+      "preview_environment": null,
+      "cleanup": "unknown",
+      "source": "detected",
+      "issues": []
+    },
+    {
+      "root": "tests/e2e",
+      "framework": "playwright",
+      "workdir": "tests/e2e",
+      "case_paths": [
+        "tests/e2e/tests"
+      ],
+      "helper_paths": [
+        "tests/e2e/src"
+      ],
+      "discovery": [
+        "*.spec.ts",
+        "*.test.ts"
+      ],
+      "reports": [
+        {
+          "format": "html",
+          "path": "tests/e2e/playwright-report"
+        },
+        {
+          "format": "allure",
+          "path": "tests/e2e/allure-results"
+        }
+      ],
+      "preview_environment": null,
+      "cleanup": "unknown",
+      "source": "detected",
+      "issues": [
+        "missing_report"
+      ]
+    }
+  ],
+  "workflows": [
+    ".github/workflows/quality.yml"
+  ],
+  "issues": []
+}

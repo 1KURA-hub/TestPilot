@@ -1,0 +1,100 @@
+# Sample B as an independent repository. The ephemeral trusted runner has
+# aitp-ci, Python, Node and Chromium installed. Keep existing report publishing steps.
+name: Quality
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  AITP_URL: ${{ vars.AITP_URL }}
+jobs:
+  register:
+    runs-on: [self-hosted, aitp-ephemeral]
+    outputs:
+      group: ${{ steps.open.outputs.group_id }}
+    steps:
+      - id: open
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_REPORT_TOKEN }}
+          REPO_ID: ${{ vars.AITP_REPOSITORY_ID }}
+        run: aitp-ci open-group --meta-from-github --repository-id "$REPO_ID"
+
+  tests:
+    needs: register
+    runs-on: [self-hosted, aitp-ephemeral]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: api
+            format: allure
+          - job: ui
+            format: playwright-json
+    env:
+      GROUP: ${{ needs.register.outputs.group }}
+      JOB: ${{ matrix.job }}
+      FORMAT: ${{ matrix.format }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare a fresh directory
+        run: |
+          dir="$RUNNER_TEMP/aitp-$GROUP-$JOB"
+          aitp-ci prepare --group-id "$GROUP" --job "$JOB" --results-dir "$dir"
+          echo "RESULT_DIR=$dir" >> "$GITHUB_ENV"
+      - name: Install project dependencies
+        run: |
+          if [ "$JOB" = api ]; then
+            python -m pip install -r ledger/requirements.txt
+          else
+            npm ci --prefix portal
+          fi
+      - id: test
+        shell: bash
+        run: |
+          code=0
+          if [ "$JOB" = api ]; then
+            (cd ledger && python -m pytest --alluredir="$RESULT_DIR") || code=$?
+          else
+            (cd portal && node_modules/.bin/playwright test) || code=$?
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Report available results even if tests failed
+        if: always() && steps.test.outputs.code != ''
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_REPORT_TOKEN }}
+          CODE: ${{ steps.test.outputs.code }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          aitp-ci report --meta-from-github --group-id "$GROUP" --job "$JOB" \
+            --exit-code "$CODE" --results-dir "$RESULT_DIR" --format "$FORMAT" \
+            --execution-url "$url" --original-report-url "$url"
+      - name: Keep original reports in the private workflow
+        if: always() && env.RESULT_DIR != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-${{ matrix.job }}-${{ github.run_attempt }}
+          path: ${{ env.RESULT_DIR }}
+          retention-days: 7
+
+  finalize:
+    needs: [register, tests]
+    if: always() && needs.register.result == 'success'
+    runs-on: [self-hosted, aitp-ephemeral]
+    steps:
+      - env:
+          GROUP: ${{ needs.register.outputs.group }}
+          RESULT: ${{ needs.tests.result }}
+          AITP_TOKEN: ${{ secrets.AITP_REPORT_TOKEN }}
+        shell: bash
+        run: |
+          flags=()
+          case "$RESULT" in
+            cancelled) flags+=(--interrupted) ;;
+            success) ;;
+            *) flags+=(--runner-failed) ;;
+          esac
+          aitp-ci finalize --group-id "$GROUP" "${flags[@]}"

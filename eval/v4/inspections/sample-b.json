@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "root": "ledger",
+      "framework": "pytest",
+      "workdir": "ledger",
+      "case_paths": [
+        "ledger/checks"
+      ],
+      "helper_paths": [
+        "ledger/conftest.py",
+        "ledger/lib"
+      ],
+      "discovery": [
+        "check_*.py"
+      ],
+      "reports": [
+        {
+          "format": "allure",
+          "path": "ledger/results/raw"
+        }
+      ],
+      "preview_environment": null,
+      "cleanup": "fixture",
+      "source": "config",
+      "issues": []
+    },
+    {
+      "root": "portal",
+      "framework": "playwright",
+      "workdir": "portal",
+      "case_paths": [
+        "portal/specimens"
+      ],
+      "helper_paths": [
+        "portal/support"
+      ],
+      "discovery": [
+        "*.check.ts"
+      ],
+      "reports": [
+        {
+          "format": "playwright-json",
+          "path": "portal/results/stock.json"
+        }
+      ],
+      "preview_environment": null,
+      "cleanup": "unknown",
+      "source": "detected",
+      "issues": []
+    }
+  ],
+  "workflows": [
+    ".github/workflows/inventory.yml"
+  ],
+  "issues": []
+}

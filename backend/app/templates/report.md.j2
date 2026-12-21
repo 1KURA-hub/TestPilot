@@ -1,0 +1,73 @@
+# 测试报告 · Run #{{ run.id }}（{{ run.trigger }}）
+> {{ run.started_at.isoformat(timespec="seconds") if run.started_at else "尚未开始" }} · 耗时 {{ "%.2fs"|format(run.duration_ms / 1000) if run.duration_ms is not none else "—" }} · 契约 v{{ run.env_snapshot.spec_version|md }} · 故障注入：{{ faults }}
+
+## 1. 概览
+
+| 总数 | 通过 | 自愈通过 | 失败 | 通过率 | 自愈后通过率 | P95 耗时 |
+|---|---|---|---|---|---|---|
+| {{ o.total }} | {{ o.passed }} | {{ o.healed }} | {{ o.failed }} | {{ "%.1f%%"|format(o.pass_rate * 100) }} | {{ "%.1f%%"|format(o.pass_rate_after_heal * 100) }} | {{ o.p95_case_ms }} ms |
+
+{% if run.trigger == "ci" or o.quarantined_failed %}
+重试通过 {{ o.flaky }} · 隔离失败 {{ o.quarantined_failed }}
+
+{% endif %}
+## 2. 精准选集
+
+{% if selection %}
+选中 {{ selection.selected_count }} / {{ selection.total_count }}（压缩 {{ "%.1f%%"|format(selection.compression_ratio * 100) }}），Breaking 变更 {{ selection.breaking_changes }} 处
+
+{% for change in selection.top_changes %}
+- {{ change|md }}
+{% endfor %}
+{% else %}
+本次运行未使用精准选集。
+{% endif %}
+
+## 3. 失败根因聚类
+
+{% if analysis.summary %}
+{{ analysis.summary.failed_total }} 条失败 → {{ analysis.summary.cluster_count }} 个根因，降噪 {{ "%.1f%%"|format(analysis.summary.noise_reduction * 100) }}
+{% else %}
+分析状态：{{ analysis.status }}
+{% endif %}
+{% for c in analysis.clusters %}
+
+### {{ labels[c.category] }} · {{ c.cluster_id|md }} · 置信度 {{ "%.2f"|format(c.confidence) }} · 影响 {{ c.result_ids|length + c.downstream_result_ids|length }} 条（含下游 {{ c.downstream_result_ids|length }} 条）
+
+- 根因：{{ c.root_cause|md }}
+- 建议：{{ c.suggestion|md }}
+- 关联缺陷：{{ (c.related_chunks|map(attribute="title")|join("、") or "无")|md }}
+{% endfor %}
+
+## 4. 自愈记录
+{% for h in heals %}
+
+### 用例 #{{ h.case_id }} {{ h.case_title|md }} 第 {{ h.step_index }} 步（{{ h.heal_type }}，{{ "已验证" if h.verify_status == "passed" else "验证失败" }}）
+
+```diff
+- {{ h.before|diff }}
++ {{ h.after|diff }}
+```
+{% else %}
+
+暂无自愈记录。
+{% endfor %}
+
+## 5. 失败用例明细
+
+| 用例 | 类型 | 数据行 | 错误类型 | 信息 | 截图 |
+|---|---|---|---|---|---|
+{% for x in failures %}
+| {{ x.title|md }} | {{ x.case_type or "外部" }} | {{ (x.data_row or "—")|md }} | {{ (x.triage.category if x.triage else x.error_type or "—")|md }} | {{ (x.error_message or "—")|md }} | {{ "[查看截图](" ~ base ~ x.screenshot ~ ")" if x.screenshot else "—" }} |
+{% endfor %}
+
+## 6. AI 用量
+
+调用 {{ usage.calls }} 次 · Token {{ usage.prompt_tokens + usage.completion_tokens }}（输入 {{ usage.prompt_tokens }}，输出 {{ usage.completion_tokens }}） · 缓存命中 {{ "%.1f%%"|format(usage.cache_hit_rate * 100) }}
+
+---
+在线报告：[{{ base }}{{ share_url }}]({{ base }}{{ share_url }})
+{% if not base %}
+
+未配置 PUBLIC_BASE_URL，截图和报告链接使用站内相对路径。
+{% endif %}

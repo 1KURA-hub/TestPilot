@@ -27,10 +27,10 @@ class ProjectSettings(BaseModel):
 
 class Guest(BaseModel):
     user: User
-    project_id: int
-    sandbox_id: str
-    expires_at: datetime
-    settings: ProjectSettings
+    project_id: int | None
+    sandbox_id: str | None
+    expires_at: datetime | None
+    settings: ProjectSettings | None
 
 
 class Quota(BaseModel):
@@ -39,10 +39,10 @@ class Quota(BaseModel):
 
 
 class Me(BaseModel):
-    project_id: int
-    sandbox_id: str
+    project_id: int | None
+    sandbox_id: str | None
     expires_at: datetime | None
-    settings: ProjectSettings
+    settings: ProjectSettings | None
     user: User
     quota: Quota
     llm_mode: Literal["live", "cache_only"]
@@ -204,10 +204,11 @@ class DataRow(BaseModel):
 
 
 class DatasetUpdate(BaseModel):
+    rows: list[DataRow] = Field(min_length=1)
+
+
+class Dataset(BaseModel):
     rows: list[DataRow]
-
-
-class Dataset(DatasetUpdate):
     id: int
     case_id: int
     name: str

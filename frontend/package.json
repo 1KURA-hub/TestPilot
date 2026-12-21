@@ -8,17 +8,21 @@
     "dev:mock": "VITE_USE_MSW=true vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "gen:api": "openapi-typescript ../docs/contract/openapi.json -o src/api/schema.d.ts"
+    "gen:api": "openapi-typescript ../docs/contract/openapi.json -o src/api/schema.d.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@ant-design/icons": "^5.5.0",
     "antd": "^5.22.0",
+    "echarts": "^6.1.0",
     "openapi-fetch": "^0.13.4",
     "react": "^18.3.1",
+    "react-diff-viewer-continued": "^4.4.0",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.0.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

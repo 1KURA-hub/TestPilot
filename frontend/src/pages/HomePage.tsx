@@ -1,230 +1,364 @@
-import {
-  ArrowRightOutlined,
-  BugOutlined,
-  CheckCircleOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  RocketOutlined,
-} from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  List,
-  Popconfirm,
-  Row,
-  Skeleton,
-  Space,
-  Tag,
-  Typography,
-} from 'antd';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageShell } from '../components/PageShell';
+import { silentApiClient, type ApiSchemas } from '../api/client';
+import { QuickStartDrawer } from '../components/QuickStartDrawer';
+import { RunQualityTrendChart } from '../components/RunQualityTrendChart';
+import { StudioIcon } from '../components/StudioIcon';
 import { useSession } from '../contexts/SessionContext';
 
-const DEMO_SCRIPT_STEPS = [
-  { step: 1, title: '一键体验', detail: '克隆模板项目：文档、种子用例与独立隔离沙箱', module: '游客', path: '/' },
-  { step: 2, title: '知识库搜索「订单数量上限」', detail: '命中业务规则和 BUG-0312，显示相似度分数', module: '①', path: '/knowledge' },
-  { step: 3, title: '为 POST /orders 生成用例', detail: '四类草稿带引用，人工修改一处后确认入库', module: '②', path: '/cases' },
-  { step: 4, title: '生成测试数据', detail: '覆盖 qty 边界与异常值，每行带期望状态码', module: '③', path: '/cases' },
-  { step: 5, title: '运行基线', detail: 'SSE 实时日志推送，基线用例全部通过', module: '④', path: '/runs' },
-  { step: 6, title: '靶场打开 4 个故障开关', detail: 'iframe 中结算页按钮 ID 实时变化', module: '靶场', path: '/target' },
-  { step: 7, title: '精准回归', detail: '契约 Diff 选集压缩回归集，每条附选集理由', module: '⑥', path: '/regression' },
-  { step: 8, title: '运行选集与自愈', detail: 'UI / API 自愈成功（healed），真实缺陷仍失败', module: '④⑤', path: '/runs' },
-  { step: 9, title: '打开在线测试报告', detail: '查看指标、根因簇、自愈 Diff、截图与导出 Markdown', module: '报告 ⑦⑤', path: '/runs/1/report' },
-];
+type Case = ApiSchemas['Case'];
+type Run = ApiSchemas['Run'];
+type RunReport = ApiSchemas['RunReport'];
 
-const VALUE_HIGHLIGHTS = [
-  { label: '执行真实', detail: 'ARQ 异步队列 + Redis Streams SSE 断点续传 + 受限 DSL 沙箱隔离' },
-  { label: '故障可控', detail: '5 个故障注入开关按 sandbox_id 隔离，自带订单 API 与结算页靶场' },
-  { label: 'AI 闭环', detail: 'RAG 知识库 → 用例/造数 → 精准回归 → 自愈 → 根因聚类 → 在线报告' },
-];
+const WORKFLOW_STEPS = [
+  { no: '01', label: 'RAG 知识库', path: '/knowledge' },
+  { no: '02', label: '测试用例', path: '/cases' },
+  { no: '03', label: '变更回归', path: '/regression' },
+  { no: '04', label: '执行自愈', path: '/runs' },
+  { no: '05', label: '测试报告', path: '/runs/latest/report' },
+] as const;
 
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return '--';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString('zh-CN', { hour12: false });
+function getTriggerLabel(trigger: Run['trigger']): string {
+  if (trigger === 'regression') return '精准回归';
+  if (trigger === 'eval') return '自动评测';
+  if (trigger === 'ci') return 'CI 触发';
+  if (trigger === 'schedule') return '定时任务';
+  return '手动运行';
+}
+
+function formatDurationShort(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined) return '--';
+  if (ms < 1000) return `${ms} ms`;
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+function formatTimeShort(value: string | null | undefined): string {
+  if (!value) return '--';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '--';
+  return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { session, loading, creating, createGuestSession } = useSession();
+  const { session, currentProject, projectEpoch, loading, creating, createGuestSession } = useSession();
+
+  const [cases, setCases] = useState<Case[]>([]);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [latestReport, setLatestReport] = useState<RunReport | null>(null);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const pid = session?.project_id ?? null;
+
+  useEffect(() => {
+    if (pid === null) {
+      setCases([]);
+      setRuns([]);
+      setLatestReport(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setDataLoading(true);
+    void (async () => {
+      try {
+        const [casesRes, runsRes] = await Promise.all([
+          silentApiClient.GET('/api/v1/projects/{pid}/cases', {
+            params: { path: { pid } },
+          }),
+          silentApiClient.GET('/api/v1/projects/{pid}/runs', {
+            params: { path: { pid } },
+          }),
+        ]);
+        if (cancelled) return;
+        if (casesRes.response.ok && casesRes.data) setCases(casesRes.data);
+        if (runsRes.response.ok && runsRes.data) setRuns(runsRes.data);
+      } finally {
+        if (!cancelled) setDataLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pid, projectEpoch]);
+
+  const runsWithStats = useMemo(
+    () => runs.filter((item) => item.stats !== null && item.stats.total > 0),
+    [runs],
+  );
+
+  const preferredReportRun = useMemo(() => {
+    const regressionRun = runsWithStats.find((item) => item.trigger === 'regression');
+    return regressionRun ?? runsWithStats[0] ?? runs[0] ?? null;
+  }, [runs, runsWithStats]);
+
+  useEffect(() => {
+    const reportRunId = preferredReportRun?.id ?? null;
+    if (reportRunId === null) {
+      setLatestReport(null);
+      return undefined;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data, response } = await silentApiClient.GET('/api/v1/runs/{id}/report', {
+          params: { path: { id: reportRunId } },
+        });
+        if (!cancelled && response.ok && data) {
+          setLatestReport(data);
+        }
+      } catch {
+        // Silent summary fetch
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [preferredReportRun?.id]);
+
+  const latestRun = runsWithStats[0] ?? null;
+  const prevRun = runsWithStats[1] ?? null;
+  const latestPct = latestRun?.stats
+    ? ((latestRun.stats.passed + latestRun.stats.healed) / Math.max(1, latestRun.stats.total)) * 100
+    : null;
+  const prevPct = prevRun?.stats
+    ? ((prevRun.stats.passed + prevRun.stats.healed) / Math.max(1, prevRun.stats.total)) * 100
+    : null;
+  const delta = latestPct !== null && prevPct !== null ? latestPct - prevPct : null;
+
+  const clusters = latestReport?.analysis?.clusters ?? [];
+  const heals = latestReport?.heals ?? [];
+  const pendingHeals = heals.filter((h) => h.decision === 'pending').length;
+  const pendingCount = clusters.length + (pendingHeals > 0 ? 1 : 0);
+
+  const reportPath = preferredReportRun
+    ? `/runs/${preferredReportRun.id}/report`
+    : '/runs/latest/report';
+
+  const todayLabel = new Date().toLocaleDateString('zh-CN', {
+    month: 'long',
+    day: 'numeric',
+  });
 
   return (
-    <PageShell
-      title="首页 · 演示剧本与一键体验"
-      milestone="D2 体验入口 · D11 交互步骤条"
-      description="用故障注入给 AI 测试能力做自动标注：点击「一键体验」创建专属隔离沙箱，快速体验靶场控制台与 SSE 实时执行链路。"
-    >
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={10}>
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Card title="平台核心价值" extra={<Tag color="blue">全链路演示</Tag>}>
-              <List
-                size="small"
-                dataSource={VALUE_HIGHLIGHTS}
-                renderItem={(item) => (
-                  <List.Item style={{ paddingInline: 0 }}>
-                    <Space align="start" size={8}>
-                      <CheckCircleOutlined style={{ color: '#52c41a', marginTop: 4 }} />
-                      <div>
-                        <Typography.Text strong>{item.label}：</Typography.Text>
-                        <Typography.Text type="secondary">{item.detail}</Typography.Text>
-                      </div>
-                    </Space>
-                  </List.Item>
-                )}
-              />
-            </Card>
-
-            <Card
-              title="一键体验 · 游客隔离沙箱"
-              extra={
-                session ? (
-                  <Tag color="green">会话已激活</Tag>
-                ) : (
-                  <Tag color="orange">待初始化</Tag>
-                )
-              }
+    <>
+      <div className="intro">
+        <div>
+          <div className="row wrap">
+            <h1>项目总览</h1>
+          </div>
+          <div className="lead row wrap">
+            {currentProject?.name ?? '示例项目'}　/　{todayLabel}
+            {session ? `　/　${cases.length} 条用例` : '　/　AI 自动化测试、精准回归与脚本自愈平台'}
+          </div>
+        </div>
+        <div className="group">
+          <button type="button" className="btn" onClick={() => setGuideOpen(true)}>
+            <StudioIcon name="layers" size={16} />
+            操作引导
+          </button>
+          {!session ? (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={creating}
+              onClick={() => void createGuestSession()}
             >
-              {loading ? (
-                <Skeleton active paragraph={{ rows: 4 }} />
-              ) : session ? (
-                <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                  <Alert
-                    type="success"
-                    showIcon
-                    message={`当前体验沙箱已就绪：${session.sandbox_id}`}
-                    description="刷新页面会自动通过 HttpOnly Cookie 恢复会话。"
-                  />
+              <StudioIcon name="play" size={15} />
+              进入示例项目
+            </button>
+          ) : (
+            <button type="button" className="btn strong" onClick={() => navigate(reportPath)}>
+              <StudioIcon name="report" size={16} />
+              查看最新报告
+            </button>
+          )}
+        </div>
+      </div>
 
-                  <Descriptions size="small" column={1} bordered>
-                    <Descriptions.Item label="项目 ID">
-                      #{session.project_id}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="游客账号">
-                      <Typography.Text code>{session.user.username}</Typography.Text>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="过期时间">
-                      {formatDateTime(session.expires_at)}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="剩余配额">
-                      AI: {session.quota.ai_remaining} · 运行: {session.quota.runs_remaining}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="LLM 模式">
-                      <Tag
-                        color={session.llm_mode === 'live' ? 'green' : 'gold'}
-                        style={{ margin: 0 }}
-                      >
-                        {session.llm_mode}
-                      </Tag>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="靶场入口">
-                      <Typography.Text code>
-                        {session.settings.public_target_base}
-                      </Typography.Text>
-                    </Descriptions.Item>
-                  </Descriptions>
+      {/* Compact single-row workflow entry strip (replaces fault injection bar on HomePage) */}
+      <div className="cx-flowbar" aria-label="测试流程入口">
+        <div className="cx-flow-steps">
+          {WORKFLOW_STEPS.map((step, i) => (
+            <span key={step.no} className="row" style={{ gap: 4 }}>
+              <button
+                type="button"
+                className="cx-flow-step"
+                onClick={() => navigate(step.path)}
+              >
+                <span className="cx-flow-no">{step.no}</span>
+                <span>{step.label}</span>
+              </button>
+              {i < WORKFLOW_STEPS.length - 1 ? (
+                <span className="muted tiny" aria-hidden="true">→</span>
+              ) : null}
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="link accent"
+          onClick={() => setGuideOpen(true)}
+        >
+          查看完整测试流程
+          <StudioIcon name="arrow" size={14} />
+        </button>
+      </div>
 
-                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                    <Button
-                      type="primary"
-                      size="large"
-                      icon={<PlayCircleOutlined />}
-                      block
-                      onClick={() => navigate('/runs')}
-                    >
-                      前往执行中心运行基线
-                    </Button>
-                    <Button
-                      size="large"
-                      icon={<BugOutlined />}
-                      block
-                      onClick={() => navigate('/target')}
-                    >
-                      前往靶场控制台
-                    </Button>
-                    <Popconfirm
-                      title="新建体验沙箱？"
-                      description="将创建全新的隔离沙箱，原有故障开关与运行记录不会保留。"
-                      okText="确认新建"
-                      cancelText="取消"
-                      onConfirm={() => void createGuestSession()}
-                    >
-                      <Button icon={<PlusOutlined />} loading={creating} block>
-                        新建体验沙箱
-                      </Button>
-                    </Popconfirm>
-                  </Space>
-                </Space>
+      <div className="cols overview">
+        <div className="grow">
+          <div className="between">
+            <h2>最近通过率</h2>
+            <span className="hint">
+              {runsWithStats.length > 0 ? `最近 ${Math.min(7, runsWithStats.length)} 次运行` : '等待首次运行'}
+            </span>
+          </div>
+          <div className="row">
+            <div className="num">
+              {latestPct !== null ? (
+                <>
+                  {latestPct.toFixed(1)}
+                  <span>%</span>
+                </>
               ) : (
-                <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                  <Typography.Paragraph style={{ marginBottom: 0 }}>
-                    点击下方按钮将调用 <code>POST /api/v1/auth/guest</code>，通过数据库克隆模板项目生成专属隔离沙箱与靶场环境（无需注册，克隆过程零 LLM 调用）。
-                  </Typography.Paragraph>
-                  <Button
-                    type="primary"
-                    size="large"
-                    icon={<RocketOutlined />}
-                    loading={creating}
-                    block
-                    onClick={() => void createGuestSession()}
-                  >
-                    一键体验
-                  </Button>
-                </Space>
+                '--'
               )}
-            </Card>
-          </Space>
-        </Col>
+            </div>
+            {delta !== null ? (
+              <span className={`pill ${delta >= 0 ? 'ok' : 'bad'}`}>
+                {delta >= 0 ? '↑' : '↓'} {Math.abs(delta).toFixed(1)} 个百分点
+              </span>
+            ) : null}
+          </div>
+          <RunQualityTrendChart
+            runs={runs}
+            loading={loading || (pid !== null && dataLoading && runs.length === 0)}
+            hasSession={Boolean(session)}
+            onStartRun={() => navigate('/runs')}
+            onSelectRun={(runId) => navigate(`/runs/${runId}/report`)}
+          />
+        </div>
 
-        <Col xs={24} lg={14}>
-          <Card
-            title="面试官 3 分钟演示剧本（9 步链路）"
-            extra={<Tag color="blue">D11 升级为可交互步骤条</Tag>}
-          >
-            <List
-              size="small"
-              dataSource={DEMO_SCRIPT_STEPS}
-              renderItem={(item) => (
-                <List.Item
-                  actions={[
-                    <Button
-                      key="go"
-                      type="link"
-                      size="small"
-                      icon={<ArrowRightOutlined />}
-                      onClick={() => navigate(item.path)}
-                    >
-                      前往页面
-                    </Button>,
-                  ]}
+        <div>
+          <div className="head">
+            <h2>
+              <StudioIcon name="alert" size={18} />
+              待处理
+            </h2>
+            <div className="meta">
+              {pendingCount > 0 ? <span className="pill warn">{pendingCount} 项</span> : null}
+            </div>
+          </div>
+
+          {!session ? (
+            <div className="empty">正在加载最新失败根因与脚本自愈汇总...</div>
+          ) : clusters.length === 0 && heals.length === 0 ? (
+            <div className="empty">
+              {preferredReportRun ? `Run #${preferredReportRun.id} 暂无待处理项` : '暂无运行记录'}
+            </div>
+          ) : (
+            <>
+              {clusters.slice(0, 3).map((cluster, i) => (
+                <button
+                  key={cluster.cluster_id}
+                  type="button"
+                  className="listrow"
+                  onClick={() => navigate(reportPath)}
                 >
-                  <List.Item.Meta
-                    title={
-                      <Space size={8}>
-                        <Tag style={{ margin: 0 }}>#{item.step}</Tag>
-                        <span>{item.title}</span>
-                        <Tag color="cyan" style={{ margin: 0 }}>
-                          {item.module}
-                        </Tag>
-                      </Space>
-                    }
-                    description={item.detail}
-                  />
-                </List.Item>
-              )}
-            />
-          </Card>
-        </Col>
-      </Row>
-    </PageShell>
+                  <span className="cid">C{i + 1}</span>
+                  <span className="grow truncate">
+                    {cluster.root_cause}
+                    <span className="hint block">
+                      影响 {cluster.result_ids.length} 条执行结果
+                    </span>
+                  </span>
+                  <StudioIcon name="right" size={15} />
+                </button>
+              ))}
+              {heals.length > 0 ? (
+                <button
+                  type="button"
+                  className="listrow"
+                  onClick={() => navigate(reportPath)}
+                >
+                  <span className="accent" style={{ width: 31, display: 'grid', placeItems: 'center' }}>
+                    <StudioIcon name="heal" size={20} />
+                  </span>
+                  <span className="grow">
+                    脚本自愈审阅
+                    <span className="block hint">
+                      {pendingHeals > 0 ? `${pendingHeals} 项待确认` : `${heals.length} 项已处理`}
+                    </span>
+                  </span>
+                  <StudioIcon name="right" size={15} />
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="mt">
+        <div className="head">
+          <h2>
+            <StudioIcon name="clock" size={18} />
+            近期运行
+          </h2>
+          <button type="button" className="link" onClick={() => navigate('/runs')}>
+            执行中心
+            <StudioIcon name="out" size={14} />
+          </button>
+        </div>
+
+        {runs.length === 0 ? (
+          <div className="empty">
+            {session ? '暂无运行记录，点击右上角「运行测试」发起首次运行。' : '正在同步最近运行记录...'}
+          </div>
+        ) : (
+          runs.slice(0, 6).map((run) => {
+            const total = run.stats?.total ?? run.case_ids.length;
+            const passed = run.stats ? run.stats.passed + run.stats.healed : 0;
+            const pass = run.stats && total > 0 ? (passed / total) * 100 : 0;
+            const hasFail =
+              (run.stats?.failed ?? 0) > 0 || run.status === 'failed' || run.status === 'error';
+            const isBusy = run.status === 'queued' || run.status === 'running';
+            return (
+              <button
+                key={run.id}
+                type="button"
+                className="history listrow"
+                onClick={() => navigate(`/runs/${run.id}/report`)}
+              >
+                <span className="mono muted">#{run.id}</span>
+                <b>{getTriggerLabel(run.trigger)}</b>
+                <span className={`pill ${isBusy ? 'accent' : hasFail ? 'bad' : 'ok'}`}>
+                  {isBusy ? '执行中' : hasFail ? '有失败' : '全部通过'}
+                </span>
+                <span className="grow miniTrack">
+                  <i style={{ width: `${run.stats ? pass : 0}%` }} />
+                </span>
+                <span className="right mono">{run.stats ? `${pass.toFixed(1)}%` : '--'}</span>
+                <span className="sm sub">{total} 条结果</span>
+                <span className="mono muted dur-col">{formatDurationShort(run.duration_ms)}</span>
+                <time>{formatTimeShort(run.created_at)}</time>
+                <StudioIcon name="right" size={14} />
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      <QuickStartDrawer
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        hasSession={Boolean(session)}
+        creatingSession={creating}
+        runs={runs}
+        preferredReportRun={preferredReportRun}
+        onCreateSession={createGuestSession}
+      />
+    </>
   );
 }

@@ -20,6 +20,8 @@ htmlcov/
 node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
 *.tsbuildinfo
 
 # Runtime & Eval outputs

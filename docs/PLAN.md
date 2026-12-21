@@ -415,7 +415,7 @@ llm_cache    (key char(64) PRIMARY KEY, purpose text, response jsonb, hit_count 
 
 - **定位器策略**：`testid | role | text | css`。
 - **变量优先级**：步骤 extract 的变量 > `data.*` > `expect.*` > `env.*` > 内置函数 `$uuid / $timestamp / $randint(a,b) / $faker.phone`。
-- 数据集有 N 行，就展开成 N 条 `run_results`。
+- 数据集有 N 行，就展开成 N 条 `run_results`。更新数据集至少提交一行，空数组返回 422。存量空数据集仍可读取和编辑，执行时按错误终止，避免静默漏测。
 
 ### 3.4 关键结构体
 
@@ -686,6 +686,76 @@ curl -N https://<domain>/api/v1/runs/<id>/events           # 1 秒内收到第�
 
 ---
 
+## 6. v3 扩展（D15–D21）
+
+D14 冻结之后的 **CI 集成 · 分层 AI 自修复（L0 分诊 → L1 LLM → L2 Agent + Playwright MCP）· Flaky 治理 · 项目管理精简版** 见 [`docs/PLAN_V3.md`](./PLAN_V3.md)。v3 将表数从 15 扩展到 23（迁移 `0002_v3_ci.py`），新增 `/ci/*` Token 接口与 `docs/contract/repair_ops.schema.json`；冲突时以 `PLAN_V3.md` 为准。
+
+V3-1 至 V3-6 按 PLAN_V3 §5 实施。新增 environments、api_tokens、test_suites、ci_builds、repair_attempts、test_flakiness、notification_channels、notification_deliveries。test_runs 增加环境、套件、排期时间、CI 构建和幂等键，支持 ci / schedule。run_results 增加外部测试标识、重试、分诊、隔离、外部元数据，外部结果允许无平台用例和版本。公开报告仅返回脱敏信息。
+
+Cookie 接口扩展登录、项目切换、环境、Token、套件、Webhook、附件与 Flaky 管理。Bearer 限定 CI 上报、触发套件、查询修复上下文、提交修复记录及证据。具体字段见每卡导出的 OpenAPI。修复上下文的 previous 列表对已验证的尝试返回原 ops 和用量，以支持发布中断后重新验证和幂等回写。平台用例 DSL 不变，独立 RepairOps 仅允许定位器替换和有限等待，平台不执行补丁，验证和 PR 只在 CI 内完成。
+
+---
+
+## 7. V4 多项目原生测试接入（规划）
+
+见 [V4 总计划](PLAN_V4.md) 与[配对任务卡](prompts/README.md#v4)。接入不同项目时，从仓库同步工程知识，包括 Fixture、API Client、PO、组件、数据工厂、清理策略和存量测试。按项目、仓库、测试根和提交隔离检索并复核真实定义。DevFlow 仅作验收样板。
+
+正式项目的原生测试由 Git 维护。平台负责设计、证据、审批与治理，受信 CI 负责隔离验证。Draft PR 必须人工合并，默认分支常规回归实际执行后才确认入库。保留现有 DSL 和游客演示。本节未授权生成可执行脚本，AGENTS.md §4 仍生效。实施各卡前先说明并在此补齐具体数据和 API 变化，再导出契约。
+
+---
+
+### 7.1 V4-1 仓库接入与只读识别
+
+迁移 `0003` 新增 `repositories`。活动绑定按 project_id 与 github_id（GitHub 数字仓库 ID，字符串传输）唯一。保存展示名 full_name、default_branch、审核过的 workflow 路径、人工 roots 覆盖、最近一次版本化识别结果、同步时间和解绑时间。测试根按相对目录去重，记录框架、工作目录、用例与辅助目录、发现模式、报告位置、预览环境引用、清理策略、来源和待确认项。所有路径相对 checkout。只保存元数据，不接收命令。明确配置的根覆盖同路径识别结果。切换工作流或默认分支后重新等待同步。
+
+- Cookie 使用 `GET/POST /projects/{pid}/repositories` 列出和创建绑定，`GET/PATCH/DELETE /repositories/{rid}` 查询、校正和解绑。仅当前正式项目可管理。返回 waiting、partial、ready 或 failed 及最近 SHA。解绑停用并撤销关联令牌，保留历史，重新接入分配新 ID。
+- `api_tokens.repository_id` 可空，原有项目级 Token 保持原权限。项目 Token 创建和列表增加 repository_id，独立权限 `ci:sync` 必须绑定当前活动仓库，不与项目级权限混用。回滚移除该类新令牌，保留 V3 数据。
+- Bearer 使用 `POST /ci/repositories/{rid}/inspect`。受信 GitHub Actions 仅从默认分支 push 或 workflow_dispatch 上报。核对 Token、项目、绑定、GitHub ID、分支、工作流和完整提交 SHA。Runner 核对 checkout HEAD。按工作流 run_number 和 attempt 拒绝过期或冲突上报，重复上报幂等。描述版本为 1，包含测试根、工作流清单及待确认项。此阶段不执行仓库代码，不改 DSL。
+
+### 7.2 V4-2 工程知识与 Git 用例
+
+迁移 0004 增加 git_snapshots（仓库、测试根、框架、SHA、PR 编号、工作流序号和发布状态）、git_batches（分批摘要及版本化符号、依赖、生命周期、用例身份与收集实例）、git_notes（绑定快照和符号的追加说明、来源和可选本地词向量）。项目从仓库外键确定。保留 kb_documents 和 kb_chunks 原 doc_type 与 DSL，联合查询仅合并当前项目业务资料，不向模型发送工程源码。只对明确批准的脱敏说明或示例计算本地向量。
+
+仓库级 ci:sync 使用 POST /ci/repositories/{rid}/snapshots。每根每分支独立全量重建，按 run_number 与 attempt 排序，所有批次到齐才原子发布。PR 单独分区。测试按路径与限定名跨版本关联，删除后重建或疑似移动需复核。Cookie 在 /repositories/{rid} 下提供 GET /knowledge、/symbols/{sid}、/tests、/syncs 和 POST /knowledge/notes。支持 root、commit_sha 和 pr_number 过滤，保留历史和固定 SHA 链接，人工说明不更改静态事实。
+
+符号的可选 cleanup_check 由受信 CI 提供，包含提交、符号内容摘要、隔离检查结果、工作流运行号和证据文件摘要。仅接受与本次 SHA 和符号摘要匹配的证明，独立于静态推断和收集实例。
+
+### 7.3 V4-3 Allure 与多任务构建报告
+
+迁移 0005 在 repositories 增加 build_jobs。新增 build_groups，按项目、绑定、external_run_id 和 attempt 唯一，固定仓库名、分支、完整 SHA、PR、预期 Job 配置和结束信号。ci_builds 可选关联 group_id、job_key 和 job_meta，组内按 Job 名、矩阵和分片唯一。每个 Job 沿用一条 test_runs，汇总直接读取 Job 计数，不复制结果。回滚保留原运行与报告。DSL 不变。
+
+- Cookie 使用 GET/PUT /repositories/{rid}/build-config 配置当前项目仓库的预期 Job，每项指定 root、job、matrix、shard 和唯一 format（allure 或 playwright-json）。GET /projects/{pid}/build-groups 支持按仓库、分支和提交过滤，GET /build-groups/{id} 查看 Job、执行和原报告链接、汇总、缺失项与门禁原因。结果详情沿用外部元数据，按同仓同根同提交的唯一匹配引用 Git 测试。附件仍需项目会话，公开摘要不暴露私有链接。
+- 项目 ci:report 使用 POST /ci/build-groups 幂等登记运行，包括零上报场景。POST /ci/builds 保持 V3 multipart 兼容，分组时 meta 增加 group_id、job、matrix、shard、format、exit_code 和可选链接。只收配置的主来源，同键异内容返回 409。Allure 由 CI 从专用目录转换为脱敏 JSON，按用例实例合并重试，记录步骤、前后置和失败阶段。原报告由项目保留。
+- POST /ci/build-groups/{id}/finalize 接收中断和运行器失败信号。未结束为 collecting，缺报、无有效执行、清理异常、进程非零等均阻塞。结束后只允许相同内容重放，每组只投递一次最终通知。
+
+### 7.4 V4-4 增量测试设计
+
+迁移 0006 新增 scenarios（仓库、默认分支知识快照、需求输入）和 scenario_versions（场景内唯一递增版本、操作者、动作、状态、设计及证据快照）。项目由绑定确定，根、框架和目标 SHA 由快照确定。仅追加版本，编辑清除审批，知识过期或引用和清理依据不足禁止确认。保留历史，不写 DSL，不生成脚本。
+
+正式项目 Cookie 使用 POST /repositories/{rid}/scenarios 提交根、框架、SHA、需求或接口或变更，可附结构化设计。approved_refs 可显式授权本次模型使用已检索的脱敏纯文本摘要（note:id 或 chunk:id），默认不外发资料原文。GET /scenarios/{id} 返回当前设计、覆盖证据、缺口、过期标记与版本历史。POST /scenarios/{id}/review 按版本编辑、驳回、标记重复或确认。模型不可用时保留检索结果和人工草稿。
+
+### 7.5 V4-5 生成任务协议与隔离验证
+
+迁移 0007 增加 generations（每个确认版本唯一）与 generation_attempts（按任务及尝试序号唯一，保存短租约摘要、阶段、验证与回收证据）。沿场景版本关联项目、仓库、快照、SHA、目录、依赖与审批依据。api_tokens 增加仓库专属独立权限 ci:generate，回滚删除该权限令牌和新增表。DSL 不变。AGENTS.md §4 仅授权受信 CI Runner 通过白名单 AST 模板转换已审核结构化意图，平台不接收源码。POST /scenarios/{id}/review 的 confirm 可附 native，明确 Fixture、客户端类、方法、关键字字面量、HTTP 状态码、可选断言助手及相关回归测试 SID。确认时冻结符号内容摘要，编辑清空授权，缺失意图的既有确认保持只读。回报增加不含源码及实参的差异摘要。
+
+正式项目 Cookie 使用 POST /scenarios/{id}/generations 按确认版本创建或重放，GET /generations/{id} 查看尝试历史，POST /generations/{id}/retry 按原尝试序号重试可恢复失败。GET /scenarios/{id}/generations 提供可用性、原因与当前任务。仓库 Bearer 使用 POST /ci/repositories/{rid}/generations/claim 和 POST /ci/repositories/{rid}/generations/{id}/renew、/report。核对仓库、工作流、分支、SHA、审批与快照，过期租约拒绝新结果。收集、检查、三次无重试验证、相关回归、反例与独立清理证据共同决定验证状态，失败保留历史。
+
+### 7.6 V4-6 Playwright 原生测试
+
+复用 0007 的审批和尝试 JSON，无迁移，不改 DSL。POST /scenarios/{id}/review 的 native 另接受 PlaywrightIntent，指定自定义 test、Fixture、页面、可选组件字段和组件、公开动作、字面量参数、预期值和相关回归 SID。写操作须声明数据 Fixture 与跟踪方法。仍由受信 CI 核对固定提交和类型，单独新增一份测试。
+
+沿用 claim、renew、report 和 GET /generations/{id}。UI 差异摘要绑定审批意图，project_exit_code 为类型检查结果。按阶段记录 Playwright JSON 摘要、失败步骤和私有截图摘要，原件由受信工作流私有保管，通过已有 report_url 访问。要求精确收集、三次独立运行、完整相关回归、反例命中指定断言和清理无残留。写操作额外核对服务端记录。
+
+### 7.7 V4-7 Draft PR 与回归入库
+迁移 0008 在 generations 增加可空 publication JSONB，冻结项目、仓库、审批版本、验证尝试、基线、候选及制品摘要，按任务唯一保存分支、PR 事件、合并 SHA 与回归历史。新增独立仓库 Token ci:publish，回滚删除此类令牌和发布字段。DSL 不变。
+正式项目 Cookie 使用 POST /generations/{id}/publish 幂等申请。GET /generations/{id} 返回发布条件与关联记录，GET /repositories/{rid}/symbols/{sid} 反查 Git 测试对应记录。受信默认分支工作流通过 POST /ci/repositories/{rid}/generations/{id}/publication/claim 和 /publication/events 领取并回传 GitHub 核查结果。仅发布已验证的单文件制品，人工合并，按工作流序号拒绝乱序和冲突。合并后同步默认分支，核对提交祖先关系、同根快照、常规回归构建组及实际结果，跳过和试跑不计入库，保留失败和移除历史。
+
+### 7.8 V4-8 Git 变更回归与共享动作修复
+
+迁移 0009 增加 git_snapshots.changes（可空，受信同步携带基线 SHA 及变更路径）和 git_regressions（仓库、目标快照、选集、运行租约、构建组及结论）。平台 DSL 不变。正式项目 GET /repositories/{rid}/impact 按 root、commit_sha、baseline 查看依赖与业务备注引用、补测建议及全量原因。POST /repositories/{rid}/regressions 按相同范围追加 Git test_id，GET 同路径及 /{id} 查询。仓库 ci:sync 通过 POST /ci/repositories/{rid}/regressions/{id}/claim 和 /report 领取及关联同次默认分支构建组。缺少可信图或差异时按根全量。
+
+V3 repair-context 增加绑定根、动作和调用方信息，attempts 的受限操作扩展到已声明辅助目录中的 TypeScript 动作。沿用修复记录 JSON 保存符号、验证覆盖、清理和发布证据。分组修复通过仓库 ci:publish 的 POST /ci/repositories/{rid}/repairs/{id}/publication/claim 和 /events 发布单文件 Draft PR，关联人工合并和常规回归，不改变原构建。
+
 ## 附录 A · 仓库结构
 
 ```text
@@ -732,3 +802,18 @@ UI_CONCURRENCY=2
 - 要点：只读聚合，不写库；一次查询 + 内存组装（避免 N+1 查询）；指标口径严格按 §3.4；公开路由不返回写操作入口
 - 验收：pytest tests/test_report.py -q；对种子历史运行生成的 report.md 与 tests/golden/report.md 一致
 ```
+
+### 7.9 正式项目仅使用 Git 原生测试
+
+正式项目的测试源码唯一来源为绑定仓库的默认分支。只通过 Git 快照、regressions 任务和受信 CI 构建组执行与回报。API 和 Worker 均不执行仓库代码。游客与种子模板继续使用受限 DSL。
+正式项目拒绝 from_template=true、平台用例、数据集、选集、靶场操作、DSL 自愈和 POST /projects/{pid}/runs（403）。停用原 DSL 套件及其定时任务和 CI 触发器。保留运行历史、报告、知识库及原生 CI。迁移 0010 删除非模板正式项目的 DSL 用例及其版本、数据集、套件与选集，先保留历史结果标题，遇到未完成运行停止迁移。迁移前需备份。
+
+本机受信 Runner 使用绑定仓库的 ci:sync 调用 GET /ci/repositories/{rid}/regressions/pending?commit_sha=...，只返回指定 SHA 待领取任务 ID。claim/report 增加 local 事件，构建号使用本机生成的独立运行号。仅在操作者明确准备并信任的本机 checkout 跑固定测试命令，不接收平台下发的 shell 命令。
+
+### 7.10 AWS 公网 DevFlow Test 试跑
+
+首页公开 GET /api/v1/devflow 与 POST /api/v1/devflow（固定任务，无脚本、分支或命令输入）。AWS 通过 Redis 单任务队列和专用部署密钥向 codex/aitp-cloud 生成同树空提交，拒绝未获部署者核对的树变更。仅 GitHub Actions 运行受审查的仓库测试，独立上报作业通过 POST /api/v1/devflow/report 提交精简明细。验证 GitHub OIDC 签名、仓库、工作流、分支、事件与等待中的 SHA，禁止回传日志及密钥。展示最近运行，运行时并发点击合并，设置冷却和超时。公网演示与私有项目数据隔离，不依赖本地 Runner。
+
+### 7.11 DevFlow Test 正式项目
+
+正式账号绑定 main 的 Git 快照。POST /repositories/{rid}/regressions 可选 exact=true，此时 extra 必须为同一已发布快照内非空的已收集测试 ID，只执行这些定义的所有参数实例。默认仍按变更影响扩大范围。领取后按同一仓库、提交和 Actions 运行号冻结该测试根的构建任务。完整构建仍需全部预期任务。独立云端 CI 同步、执行并回报，使用原有构建组、分析和受限共享动作修复协议，不自动合并。公开试跑不变。

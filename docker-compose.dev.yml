@@ -18,8 +18,16 @@ x-app: &app
     REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     INTERNAL_TARGET_BASE: ${INTERNAL_TARGET_BASE:-http://target:8001}
     PUBLIC_TARGET_BASE: ${PUBLIC_TARGET_BASE:-/target}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     UI_CONCURRENCY: ${UI_CONCURRENCY:-2}
     JWT_SECRET: ${JWT_SECRET:-}
+    APP_SECRET: ${APP_SECRET:-}
+    CI_TOKEN_RATE_PER_MIN: ${CI_TOKEN_RATE_PER_MIN:-60}
+    GUEST_RUNS_HOURLY_LIMIT: ${GUEST_RUNS_HOURLY_LIMIT:-10}
+    GUEST_RUN_CASE_LIMIT: ${GUEST_RUN_CASE_LIMIT:-30}
+    IP_GUEST_DAILY_LIMIT: ${IP_GUEST_DAILY_LIMIT:-5}
+    IP_AI_DAILY_LIMIT: ${IP_AI_DAILY_LIMIT:-60}
+    ONLINE_GUEST_LIMIT: ${ONLINE_GUEST_LIMIT:-200}
     GUEST_AI_DAILY_LIMIT: ${GUEST_AI_DAILY_LIMIT:-20}
     LLM_API_KEY: ${LLM_API_KEY:-}
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
@@ -63,6 +71,7 @@ services:
       - ./backend:/srv
       - ./docs/contract:/contract
       - artifacts:/artifacts:ro
+      - ci_artifacts:/ci-artifacts
     healthcheck:
       <<: *health
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/system/health', timeout=3)"]
@@ -75,6 +84,7 @@ services:
     volumes:
       - ./backend:/srv:ro
       - artifacts:/artifacts
+      - ci_artifacts:/ci-artifacts
     healthcheck:
       <<: *health
       test: ["CMD", "arq", "worker.main.WorkerSettings", "--check"]
@@ -112,3 +122,4 @@ services:
 volumes:
   pgdata:
   artifacts:
+  ci_artifacts:

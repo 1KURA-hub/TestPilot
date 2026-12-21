@@ -1,3 +1,4 @@
+from aitp_protocol import RepairOps
 import json
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ def export(directory: Path):
     directory.mkdir(parents=True, exist_ok=True)
     documents = {
         "openapi.json": app.openapi(),
+        "repair_ops.schema.json": RepairOps.model_json_schema(),
         "dsl.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             **CaseDSL.model_json_schema(by_alias=True),

@@ -1,0 +1,172 @@
+{
+  "$defs": {
+    "Op": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "pattern": "^tests/([A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(spec|test)\\.ts$",
+          "title": "File",
+          "type": "string"
+        },
+        "fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "replace_locator",
+            "wait_for_visible"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "strategy": {
+          "enum": [
+            "button",
+            "label",
+            "testid",
+            "text",
+            "placeholder",
+            "original"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 120,
+          "title": "Value",
+          "type": "string"
+        },
+        "within": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Within"
+        }
+      },
+      "required": [
+        "op",
+        "file",
+        "line",
+        "fingerprint",
+        "strategy",
+        "value",
+        "within"
+      ],
+      "title": "Op",
+      "type": "object"
+    },
+    "ScopedOp": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[\\w@./-]+$",
+          "title": "File",
+          "type": "string"
+        },
+        "fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "replace_locator",
+            "wait_for_visible"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "strategy": {
+          "enum": [
+            "button",
+            "label",
+            "testid",
+            "text",
+            "placeholder",
+            "original"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[0-9]+-[a-f0-9]{64}$",
+          "title": "Symbol",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 120,
+          "title": "Value",
+          "type": "string"
+        },
+        "within": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Within"
+        }
+      },
+      "required": [
+        "op",
+        "file",
+        "line",
+        "fingerprint",
+        "strategy",
+        "value",
+        "within",
+        "symbol"
+      ],
+      "title": "ScopedOp",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "ops": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Op"
+          },
+          {
+            "$ref": "#/$defs/ScopedOp"
+          }
+        ]
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Ops",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ops"
+  ],
+  "title": "RepairOps",
+  "type": "object"
+}

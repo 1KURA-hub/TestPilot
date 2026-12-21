@@ -1,161 +1,119 @@
-import {
-  ClearOutlined,
-  FileDoneOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  RocketOutlined,
-  VerticalAlignBottomOutlined,
-} from '@ant-design/icons';
-import {
-  App as AntdApp,
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  Col,
-  Empty,
-  List,
-  Row,
-  Select,
-  Skeleton,
-  Space,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App as AntdApp, Button, Checkbox } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { apiClient, type ApiSchemas } from '../api/client';
-import { PageShell } from '../components/PageShell';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { apiClient, createApiClient, type ApiSchemas } from '../api/client';
+import { AnalysisPanel } from '../components/AnalysisPanel';
+import { ChaosLabBar } from '../components/ChaosLabBar';
+import { FlakyPanel } from '../components/FlakyPanel';
+import { HealDiffList } from '../components/HealDiffList';
 import { ResultDetailDrawer } from '../components/ResultDetailDrawer';
+import { StudioIcon } from '../components/StudioIcon';
 import { useSession } from '../contexts/SessionContext';
-import {
-  useRunEvents,
-  type RunEventItem,
-  type RunStreamStatus,
-} from '../hooks/useRunEvents';
+import { useRunEvents, type RunEventItem } from '../hooks/useRunEvents';
 
 type Case = ApiSchemas['Case'];
 type Run = ApiSchemas['Run'];
-type Result = ApiSchemas['Result'];
-type ResultStatus = Result['status'];
+type Result = ApiSchemas['Result-Output'];
+type Heal = ApiSchemas['Heal'];
+type Analysis = ApiSchemas['Analysis'];
+type EnvView = ApiSchemas['EnvView'];
 
-const STREAM_STATUS_META: Record<
-  RunStreamStatus,
-  { color: 'default' | 'processing' | 'success' | 'error'; text: string }
-> = {
-  idle: { color: 'default', text: '未连接' },
-  connecting: { color: 'processing', text: '连接中' },
-  live: { color: 'processing', text: '实时接收' },
-  finished: { color: 'success', text: '已结束' },
-  disconnected: { color: 'error', text: '已断开' },
-};
+function formatRunTrigger(run: Pick<Run, 'trigger' | 'ci'>): string {
+  if (run.trigger === 'regression') return '精准回归';
+  if (run.trigger === 'eval') return '自动评测';
+  if (run.trigger === 'schedule') return '定时任务';
+  if (run.trigger === 'ci') return run.ci ? 'CI 上报' : 'CI 触发套件';
+  return '手动运行';
+}
 
-const RUN_STATUS_COLOR: Record<Run['status'], string> = {
-  queued: 'default',
-  running: 'processing',
-  passed: 'success',
-  failed: 'error',
-  error: 'volcano',
-};
-
-const RESULT_STATUS_COLOR: Record<ResultStatus, string> = {
-  passed: 'success',
-  failed: 'error',
-  healed: 'cyan',
-  error: 'volcano',
-  skipped: 'default',
-};
-
-const RESULT_STATUS_OPTIONS: Array<{ value: ResultStatus; label: string }> = [
-  { value: 'passed', label: 'passed' },
-  { value: 'failed', label: 'failed' },
-  { value: 'healed', label: 'healed' },
-  { value: 'error', label: 'error' },
-  { value: 'skipped', label: 'skipped' },
-];
-
-function formatTimeMs(ts: number): string {
-  const date = new Date(ts);
-  if (Number.isNaN(date.getTime())) {
-    return '--:--:--.---';
+function formatTriageLabel(category: NonNullable<Result['triage']>['category']): string {
+  switch (category) {
+    case 'flaky':
+      return '重试通过';
+    case 'code_bug':
+      return '代码缺陷';
+    case 'env_timeout':
+      return '环境超时';
+    case 'script_outdated':
+      return '脚本过时';
+    case 'unexpected':
+      return '非预期失败';
+    case 'skipped':
+      return '跳过';
+    case 'passed':
+      return '首次通过';
+    default:
+      return '待排查';
   }
+}
+
+const optionalApiClient = createApiClient({ silentStatuses: [404] });
+
+function statusTone(status: Result['status']): string {
+  if (status === 'failed' || status === 'error') return 'bad';
+  if (status === 'healed') return 'accent';
+  if (status === 'skipped') return 'muted';
+  return 'ok';
+}
+
+function statusLabel(status: Result['status']): string {
+  if (status === 'failed') return '失败';
+  if (status === 'error') return '出错';
+  if (status === 'healed') return '自愈';
+  if (status === 'skipped') return '跳过';
+  return '通过';
+}
+
+function formatTimeShort(ts: number): string {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return '--:--:--';
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   const ss = String(date.getSeconds()).padStart(2, '0');
-  const ms = String(date.getMilliseconds()).padStart(3, '0');
-  return `${hh}:${mm}:${ss}.${ms}`;
-}
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return '--';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString('zh-CN', { hour12: false });
+  return `${hh}:${mm}:${ss}`;
 }
 
 function formatDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) {
-    return '--';
-  }
-  if (ms < 1000) {
-    return `${ms} ms`;
-  }
-  return `${(ms / 1000).toFixed(2)} s`;
+  if (ms === null || ms === undefined) return '--';
+  if (ms < 1000) return `${ms} ms`;
+  return `${(ms / 1000).toFixed(1)} s`;
 }
 
-function eventLineColor(item: RunEventItem): string {
+function classifyLog(item: RunEventItem): { label: string; cls: string } {
   if (
     item.data.level === 'error' ||
     item.data.status === 'failed' ||
-    item.data.status === 'error'
+    item.data.status === 'error' ||
+    /->\s*5\d{2}\b/.test(item.data.msg)
   ) {
-    return '#ff7875';
-  }
-  if (item.data.level === 'warn' || item.event === 'heal_attempt') {
-    return '#ffc53d';
+    return { label: 'FAIL', cls: 'bad' };
   }
   if (
+    item.event === 'heal_attempt' ||
     item.event === 'heal_result' ||
-    (item.event === 'case_finished' && item.data.status === 'passed') ||
-    (item.event === 'run_finished' && item.data.status === 'passed')
+    item.data.status === 'healed' ||
+    item.data.level === 'warn'
   ) {
-    return '#73d13d';
+    return { label: 'HEAL', cls: 'accent' };
   }
   if (
-    item.event === 'run_started' ||
-    item.event === 'case_started' ||
-    item.event === 'analysis_ready'
+    ((item.event === 'case_finished' || item.event === 'run_finished') &&
+      item.data.status === 'passed') ||
+    (item.event === 'step_log' && /->\s*2\d{2}\b/.test(item.data.msg))
   ) {
-    return '#69c0ff';
+    return { label: 'PASS', cls: 'ok' };
   }
-  return '#d9e2ec';
-}
-
-function activeFaultNames(faults: ApiSchemas['Faults']): string[] {
-  const names: string[] = [];
-  if (faults.order_500) names.push('order_500');
-  if (faults.boundary_bug) names.push('boundary_bug');
-  if (faults.contract_v2) names.push('contract_v2');
-  if (faults.ui_v2) names.push('ui_v2');
-  if (faults.latency_ms && faults.latency_ms > 0) {
-    names.push(`latency_ms: ${faults.latency_ms}ms`);
-  }
-  return names;
+  return { label: 'INFO', cls: 'muted' };
 }
 
 export function RunsPage() {
   const navigate = useNavigate();
-  const { message } = AntdApp.useApp();
+  const [searchParams] = useSearchParams();
+  const { message, notification } = AntdApp.useApp();
   const {
     session,
+    isGuest,
+    projectEpoch,
     loading: sessionLoading,
     creating,
     createGuestSession,
@@ -164,731 +122,687 @@ export function RunsPage() {
 
   const [cases, setCases] = useState<Case[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
+  const [envs, setEnvs] = useState<EnvView[]>([]);
+  const [selectedEnvId, setSelectedEnvId] = useState<number | null>(null);
   const [results, setResults] = useState<Result[]>([]);
+  const [heals, setHeals] = useState<Heal[]>([]);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [tab, setTab] = useState<'history' | 'heals' | 'analysis' | 'flaky'>('history');
+
   const [selectedCaseIds, setSelectedCaseIds] = useState<number[]>([]);
   const [activeRunId, setActiveRunId] = useState<number | null>(null);
-  const [resultStatusFilter, setResultStatusFilter] = useState<ResultStatus | undefined>(
-    undefined,
-  );
   const [selectedResultId, setSelectedResultId] = useState<number | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectorOpen, setSelectorOpen] = useState(false);
 
-  const [loadingCases, setLoadingCases] = useState(false);
-  const [loadingRuns, setLoadingRuns] = useState(false);
   const [loadingResults, setLoadingResults] = useState(false);
+  const [loadingHeals, setLoadingHeals] = useState(false);
+  const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [autoScroll, setAutoScroll] = useState(true);
+  const [useDatasets, setUseDatasets] = useState(false);
+  const [healEnabled, setHealEnabled] = useState(true);
 
   const initialCaseSelectDoneRef = useRef(false);
   const initialRunSelectDoneRef = useRef(false);
   const resultsSeqRef = useRef(0);
+  const healsSeqRef = useRef(0);
+  const analysisSeqRef = useRef(0);
   const logContainerRef = useRef<HTMLDivElement | null>(null);
 
   const pid = session?.project_id ?? null;
 
-  const runnableCaseIds = useMemo(
-    () =>
-      cases
-        .filter((item) => item.status === 'active' && item.case_type === 'api')
-        .map((item) => item.id),
-    [cases],
-  );
+  const runnableCases = useMemo(() => cases.filter((c) => c.status === 'active'), [cases]);
+  const runnableIds = useMemo(() => runnableCases.map((c) => c.id), [runnableCases]);
 
   const loadCases = useCallback(async (projectId: number) => {
-    setLoadingCases(true);
-    try {
-      const { data, response } = await apiClient.GET(
-        '/api/v1/projects/{pid}/cases',
-        { params: { path: { pid: projectId } } },
-      );
-      if (response.ok && data) {
-        setCases(data);
-        if (!initialCaseSelectDoneRef.current) {
-          initialCaseSelectDoneRef.current = true;
-          const activeApiIds = data
-            .filter((item) => item.status === 'active' && item.case_type === 'api')
-            .map((item) => item.id);
-          setSelectedCaseIds(activeApiIds);
-        }
+    const { data, response } = await apiClient.GET('/api/v1/projects/{pid}/cases', {
+      params: { path: { pid: projectId } },
+    });
+    if (response.ok && data) {
+      setCases(data);
+      if (!initialCaseSelectDoneRef.current) {
+        initialCaseSelectDoneRef.current = true;
+        setSelectedCaseIds(data.filter((c) => c.status === 'active').map((c) => c.id));
       }
-    } finally {
-      setLoadingCases(false);
     }
   }, []);
 
   const loadRuns = useCallback(async (projectId: number) => {
-    setLoadingRuns(true);
-    try {
-      const { data, response } = await apiClient.GET(
-        '/api/v1/projects/{pid}/runs',
-        { params: { path: { pid: projectId } } },
-      );
-      if (response.ok && data) {
-        setRuns(data);
-        if (!initialRunSelectDoneRef.current && data.length > 0) {
-          initialRunSelectDoneRef.current = true;
-          setActiveRunId((prev) => (prev === null ? data[0].id : prev));
-        }
+    const { data, response } = await apiClient.GET('/api/v1/projects/{pid}/runs', {
+      params: { path: { pid: projectId } },
+    });
+    if (response.ok && data) {
+      setRuns(data);
+      if (!initialRunSelectDoneRef.current && data.length > 0) {
+        initialRunSelectDoneRef.current = true;
+        setActiveRunId((prev) => (prev === null ? data[0].id : prev));
       }
-    } finally {
-      setLoadingRuns(false);
     }
   }, []);
 
-  const loadResults = useCallback(
-    async (runId: number, statusFilter?: ResultStatus) => {
-      const seq = ++resultsSeqRef.current;
-      setLoadingResults(true);
-      try {
-        const { data, response } = await apiClient.GET(
-          '/api/v1/runs/{id}/results',
-          {
-            params: {
-              path: { id: runId },
-              query: statusFilter ? { status: statusFilter } : undefined,
-            },
-          },
-        );
-        if (seq === resultsSeqRef.current && response.ok && data) {
-          setResults(data);
-        }
-      } finally {
-        if (seq === resultsSeqRef.current) {
-          setLoadingResults(false);
-        }
-      }
-    },
-    [],
-  );
+  const loadResults = useCallback(async (runId: number) => {
+    const seq = ++resultsSeqRef.current;
+    setLoadingResults(true);
+    try {
+      const { data, response } = await apiClient.GET('/api/v1/runs/{id}/results', {
+        params: { path: { id: runId } },
+      });
+      if (seq === resultsSeqRef.current && response.ok && data) setResults(data);
+    } finally {
+      if (seq === resultsSeqRef.current) setLoadingResults(false);
+    }
+  }, []);
+
+  const loadHeals = useCallback(async (runId: number) => {
+    const seq = ++healsSeqRef.current;
+    setLoadingHeals(true);
+    try {
+      const { data, response } = await apiClient.GET('/api/v1/runs/{id}/heals', {
+        params: { path: { id: runId } },
+      });
+      if (seq === healsSeqRef.current && response.ok && data) setHeals(data);
+    } finally {
+      if (seq === healsSeqRef.current) setLoadingHeals(false);
+    }
+  }, []);
+
+  const loadAnalysis = useCallback(async (runId: number) => {
+    const seq = ++analysisSeqRef.current;
+    setLoadingAnalysis(true);
+    try {
+      const { data, response } = await optionalApiClient.GET('/api/v1/runs/{id}/analysis', {
+        params: { path: { id: runId } },
+      });
+      if (seq !== analysisSeqRef.current) return;
+      if (response.ok && data) setAnalysis(data);
+      else if (response.status === 404) setAnalysis(null);
+    } finally {
+      if (seq === analysisSeqRef.current) setLoadingAnalysis(false);
+    }
+  }, []);
+
+  const loadEnvs = useCallback(async (projectId: number) => {
+    const { data, response } = await apiClient.GET('/api/v1/projects/{pid}/environments', {
+      params: { path: { pid: projectId } },
+    });
+    if (response.ok && data) {
+      setEnvs(data);
+      const def = data.find((e) => e.is_default) ?? data[0] ?? null;
+      setSelectedEnvId(def ? def.id : null);
+    }
+  }, []);
 
   useEffect(() => {
     if (pid === null) {
+      setCases([]);
+      setRuns([]);
+      setEnvs([]);
+      setSelectedEnvId(null);
+      setActiveRunId(null);
+      setResults([]);
+      setHeals([]);
+      setAnalysis(null);
       return;
     }
+    const queryRunId = Number(searchParams.get('runId'));
+    const valid = Number.isInteger(queryRunId) && queryRunId > 0 ? queryRunId : null;
     initialCaseSelectDoneRef.current = false;
-    initialRunSelectDoneRef.current = false;
-    setActiveRunId(null);
+    initialRunSelectDoneRef.current = valid !== null;
+    resultsSeqRef.current += 1;
+    healsSeqRef.current += 1;
+    analysisSeqRef.current += 1;
+    setActiveRunId(valid);
     setResults([]);
-    setSelectedResultId(null);
-    setDrawerOpen(false);
+    setHeals([]);
+    setAnalysis(null);
+    setCases([]);
+    setRuns([]);
     void loadCases(pid);
     void loadRuns(pid);
-  }, [pid, loadCases, loadRuns]);
+    void loadEnvs(pid);
+  }, [pid, projectEpoch, loadCases, loadRuns, loadEnvs]);
+
+  useEffect(() => {
+    const queryRunId = Number(searchParams.get('runId'));
+    if (Number.isInteger(queryRunId) && queryRunId > 0 && queryRunId !== activeRunId) {
+      initialRunSelectDoneRef.current = true;
+      setActiveRunId(queryRunId);
+    }
+    const mode = searchParams.get('mode');
+    if (mode === 'baseline') {
+      setHealEnabled(true);
+      setUseDatasets(false);
+    } else if (mode === 'regression') {
+      setHealEnabled(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     if (activeRunId === null) {
       setResults([]);
+      setHeals([]);
+      setAnalysis(null);
       return;
     }
-    void loadResults(activeRunId, resultStatusFilter);
-  }, [activeRunId, resultStatusFilter, loadResults]);
+    void loadResults(activeRunId);
+    void loadHeals(activeRunId);
+    void loadAnalysis(activeRunId);
+  }, [activeRunId, loadResults, loadHeals, loadAnalysis]);
 
   const handleStreamEvent = useCallback(
     (item: RunEventItem) => {
-      if (item.event === 'case_finished' && activeRunId !== null) {
-        void loadResults(activeRunId, resultStatusFilter);
+      if (activeRunId === null) return;
+      if (item.event === 'case_finished') {
+        void loadResults(activeRunId);
+        void loadHeals(activeRunId);
+      } else if (item.event === 'heal_result') {
+        void loadHeals(activeRunId);
+      } else if (item.event === 'analysis_ready') {
+        void loadAnalysis(activeRunId);
       }
     },
-    [activeRunId, resultStatusFilter, loadResults],
+    [activeRunId, loadResults, loadHeals, loadAnalysis],
   );
 
   const handleStreamFinished = useCallback(() => {
-    if (pid !== null) {
-      void loadRuns(pid);
-    }
+    if (pid !== null) void loadRuns(pid);
     if (activeRunId !== null) {
-      void loadResults(activeRunId, resultStatusFilter);
+      void loadResults(activeRunId);
+      void loadHeals(activeRunId);
+      void loadAnalysis(activeRunId);
+      const rid = activeRunId;
+      notification.success({
+        key: `run-finished-${rid}`,
+        message: `运行 #${rid} 已完成`,
+        description: '可直接打开在线报告查看根因聚类与自愈 Diff。',
+        placement: 'bottomRight',
+        btn: (
+          <Button
+            type="primary"
+            size="small"
+            onClick={() => {
+              notification.destroy(`run-finished-${rid}`);
+              navigate(`/runs/${rid}/report`);
+            }}
+          >
+            查看在线报告
+          </Button>
+        ),
+      });
     }
     void refreshSession();
-  }, [pid, activeRunId, resultStatusFilter, loadRuns, loadResults, refreshSession]);
+  }, [pid, activeRunId, loadRuns, loadResults, loadHeals, loadAnalysis, refreshSession, notification, navigate]);
 
-  const { events, status, lastEventId, reconnectAttempt, clearEvents, reconnect } =
-    useRunEvents(activeRunId, {
-      onEvent: handleStreamEvent,
-      onFinished: handleStreamFinished,
-    });
+  const { events, status, clearEvents } = useRunEvents(activeRunId, {
+    onEvent: handleStreamEvent,
+    onFinished: handleStreamFinished,
+  });
 
   useEffect(() => {
-    if (!autoScroll || !logContainerRef.current) {
-      return;
+    if (logContainerRef.current) {
+      logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
     }
-    logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
-  }, [events, autoScroll]);
-
-  const handleSelectRun = (runId: number) => {
-    setActiveRunId(runId);
-    setDrawerOpen(false);
-    setSelectedResultId(null);
-  };
-
-  const handleOpenResult = (record: Result) => {
-    setSelectedResultId(record.id);
-    setDrawerOpen(true);
-  };
+  }, [events]);
 
   const handleStartRun = async () => {
-    if (pid === null || selectedCaseIds.length === 0) {
-      return;
-    }
+    if (pid === null || selectedCaseIds.length === 0) return;
     setStarting(true);
     try {
-      const { data, response } = await apiClient.POST(
-        '/api/v1/projects/{pid}/runs',
-        {
-          params: { path: { pid } },
-          body: {
-            case_ids: selectedCaseIds,
-            options: {
-              heal_enabled: false,
-              use_datasets: false,
-            },
-          },
+      const { data, response } = await apiClient.POST('/api/v1/projects/{pid}/runs', {
+        params: { path: { pid } },
+        body: {
+          case_ids: selectedCaseIds,
+          environment_id: selectedEnvId,
+          options: { heal_enabled: healEnabled, use_datasets: useDatasets },
         },
-      );
+      });
       if (response.ok && data) {
         initialRunSelectDoneRef.current = true;
-        handleSelectRun(data.run_id);
+        setActiveRunId(data.run_id);
         void loadRuns(pid);
         void refreshSession();
-        void message.success(`已提交运行 #${data.run_id}`);
+        void message.success(`已开始运行 #${data.run_id}`);
       }
     } finally {
       setStarting(false);
     }
   };
 
-  const resultColumns: ColumnsType<Result> = useMemo(
-    () => [
-      {
-        title: '用例标题',
-        dataIndex: 'title',
-        key: 'title',
-        render: (text: string, record) => (
-          <Space size={6} wrap>
-            <Typography.Text strong>{text}</Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              #{record.case_id}
-            </Typography.Text>
-          </Space>
-        ),
-      },
-      {
-        title: '类型',
-        dataIndex: 'case_type',
-        key: 'case_type',
-        width: 80,
-        render: (value: Result['case_type']) => (
-          <Tag color="blue" style={{ margin: 0 }}>
-            {value.toUpperCase()}
-          </Tag>
-        ),
-      },
-      {
-        title: '分类',
-        dataIndex: 'category',
-        key: 'category',
-        width: 96,
-        render: (value: Result['category']) => <Tag style={{ margin: 0 }}>{value}</Tag>,
-      },
-      {
-        title: '数据行',
-        dataIndex: 'data_row',
-        key: 'data_row',
-        width: 120,
-        render: (value: string | null) =>
-          value ? <Typography.Text code>{value}</Typography.Text> : '--',
-      },
-      {
-        title: '状态',
-        dataIndex: 'status',
-        key: 'status',
-        width: 96,
-        render: (value: ResultStatus) => (
-          <Tag color={RESULT_STATUS_COLOR[value]} style={{ margin: 0 }}>
-            {value}
-          </Tag>
-        ),
-      },
-      {
-        title: '耗时',
-        dataIndex: 'duration_ms',
-        key: 'duration_ms',
-        width: 96,
-        render: (value: number) => `${value} ms`,
-      },
-      {
-        title: '错误类型',
-        dataIndex: 'error_type',
-        key: 'error_type',
-        width: 140,
-        render: (value: string | null) =>
-          value ? (
-            <Tag color="volcano" style={{ margin: 0 }}>
-              {value}
-            </Tag>
-          ) : (
-            '--'
-          ),
-      },
-      {
-        title: '错误摘要',
-        dataIndex: 'error_message',
-        key: 'error_message',
-        ellipsis: { showTitle: false },
-        render: (value: string | null) =>
-          value ? (
-            <Tooltip title={value} placement="topLeft">
-              <Typography.Text type="danger">{value}</Typography.Text>
-            </Tooltip>
-          ) : (
-            '--'
-          ),
-      },
-      {
-        title: '操作',
-        key: 'action',
-        width: 96,
-        render: (_, record) => (
-          <Button
-            type="link"
-            size="small"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleOpenResult(record);
-            }}
-          >
-            查看详情
-          </Button>
-        ),
-      },
-    ],
-    [],
-  );
+  const handleCopyLogs = async () => {
+    const text = logContainerRef.current?.innerText ?? '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      void message.success('已复制日志');
+    } catch {
+      void message.warning('剪贴板不可用');
+    }
+  };
 
   if (sessionLoading) {
     return (
-      <PageShell
-        title="执行中心"
-        milestone="D3 结果明细 · HTTP Trace 抽屉"
-        description="基于 ARQ 任务队列与 Redis Streams SSE（支持 Last-Event-ID 断线续传）的实时测试执行监控中心。"
-      >
-        <Card>
-          <Skeleton active paragraph={{ rows: 6 }} />
-        </Card>
-      </PageShell>
+      <>
+        <div className="intro"><div><h1>执行中心</h1></div></div>
+        <div className="empty">正在加载...</div>
+      </>
     );
   }
 
   if (!session) {
     return (
-      <PageShell
-        title="执行中心"
-        milestone="D3 结果明细 · HTTP Trace 抽屉"
-        description="基于 ARQ 任务队列与 Redis Streams SSE（支持 Last-Event-ID 断线续传）的实时测试执行监控中心。"
-      >
-        <Card>
-          <Empty
-            description="请先创建体验沙箱以加载模板用例并发起实时执行。"
-            style={{ padding: '40px 0' }}
-          >
-            <Button
-              type="primary"
-              size="large"
-              icon={<RocketOutlined />}
-              loading={creating}
-              onClick={() => void createGuestSession()}
-            >
-              一键体验
-            </Button>
-          </Empty>
-        </Card>
-      </PageShell>
+      <>
+        <div className="intro">
+          <div>
+            <h1>执行中心</h1>
+            <div className="lead">选择测试用例并发起运行，实时查看 SSE 步骤日志</div>
+          </div>
+        </div>
+        <div className="empty">
+          <div className="mb">正在加载示例项目用例...</div>
+          <button type="button" className="btn primary" disabled={creating} onClick={() => void createGuestSession()}>
+            <StudioIcon name="play" size={15} />
+            初始化示例数据
+          </button>
+        </div>
+        <ChaosLabBar />
+      </>
     );
   }
 
-  const streamMeta = STREAM_STATUS_META[status];
+  const activeRun = runs.find((r) => r.id === activeRunId) ?? null;
+  const passCount = results.filter((r) => r.status === 'passed').length;
+  const healCount = results.filter((r) => r.status === 'healed').length;
+  const failCount = results.filter((r) => r.status === 'failed' || r.status === 'error').length;
+  const flakyCount = results.filter(
+    (r) => r.triage?.category === 'flaky' || (r.status === 'passed' && r.retry_count > 0),
+  ).length;
+  const quarantinedFailCount = results.filter(
+    (r) => r.quarantined && (r.status === 'failed' || r.status === 'error'),
+  ).length;
+  const statusText =
+    status === 'finished'
+      ? '运行完成'
+      : status === 'live'
+        ? '实时执行中'
+        : status === 'connecting'
+          ? '连接中'
+          : status === 'disconnected'
+            ? '已断开'
+            : '待运行';
 
   return (
-    <PageShell
-      title="执行中心"
-      milestone="D3 结果明细 · HTTP Trace 抽屉"
-      description="勾选项目用例发起真实异步执行，通过原生 EventSource 接收实时日志，并联动查看结果明细与 HTTP Trace 详情抽屉。"
-    >
-      <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <Card
-          title={`用例选择与发起执行（已选 ${selectedCaseIds.length} / ${runnableCaseIds.length}）`}
-          extra={
-            <Space wrap>
-              <Button
-                size="small"
-                disabled={runnableCaseIds.length === 0}
-                onClick={() => setSelectedCaseIds(runnableCaseIds)}
-              >
-                全选可用用例
-              </Button>
-              <Button
-                size="small"
-                disabled={selectedCaseIds.length === 0}
-                onClick={() => setSelectedCaseIds([])}
-              >
-                清空勾选
-              </Button>
-              <Button
-                type="primary"
-                icon={<PlayCircleOutlined />}
-                loading={starting}
-                disabled={selectedCaseIds.length === 0}
-                onClick={() => void handleStartRun()}
-              >
-                立即运行
-              </Button>
-            </Space>
-          }
-        >
-          {loadingCases ? (
-            <Skeleton active paragraph={{ rows: 2 }} />
-          ) : cases.length === 0 ? (
-            <Empty description="当前项目暂无可用用例" />
-          ) : (
-            <Checkbox.Group
-              value={selectedCaseIds}
-              onChange={(values) => setSelectedCaseIds(values as number[])}
-              style={{ width: '100%' }}
+    <>
+      <div className="intro">
+        <div>
+          <div className="row wrap">
+            <h1>执行中心</h1>
+          </div>
+          <div className="lead row wrap">
+            {activeRun ? (
+              <>
+                <code>Run #{activeRun.id}</code>
+                <span>
+                  {formatRunTrigger(activeRun)}
+                  　·　接口 v{activeRun.env_snapshot.spec_version}
+                </span>
+                {activeRun.ci ? (
+                  <>
+                    <span className={activeRun.ci.gate.should_fail ? 'pill bad' : 'pill ok'}>
+                      {activeRun.ci.gate.should_fail ? '门禁阻断' : '门禁放行'}
+                    </span>
+                    <span className="mono muted sm">
+                      {activeRun.ci.repo} · {activeRun.ci.branch}@{activeRun.ci.commit_sha.slice(0, 7)}
+                      {activeRun.ci.pr_number ? ` · PR #${activeRun.ci.pr_number}` : ''}
+                    </span>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <span>选择用例并发起实时执行</span>
+            )}
+          </div>
+        </div>
+        <div className="group">
+          {envs.length > 0 ? (
+            <select
+              className="select"
+              aria-label="运行环境"
+              value={selectedEnvId ?? ''}
+              onChange={(e) => setSelectedEnvId(e.target.value ? Number(e.target.value) : null)}
+              style={{ maxWidth: 180 }}
             >
-              <Row gutter={[12, 12]}>
-                {cases.map((item) => {
-                  const runnable = item.status === 'active' && item.case_type === 'api';
-                  const cardContent = (
-                    <div
-                      style={{
-                        border: '1px solid #f0f0f0',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        background: runnable ? '#fff' : '#fafafa',
-                        height: '100%',
-                      }}
-                    >
-                      <Checkbox value={item.id} disabled={!runnable}>
-                        <Space size={6} wrap>
-                          <Typography.Text strong={runnable}>{item.title}</Typography.Text>
-                          <Tag color="blue" style={{ margin: 0 }}>
-                            {item.case_type.toUpperCase()}
-                          </Tag>
-                          <Tag style={{ margin: 0 }}>{item.category}</Tag>
-                          <Tag color="gold" style={{ margin: 0 }}>
-                            P{item.priority}
-                          </Tag>
-                        </Space>
-                      </Checkbox>
-                      <div style={{ marginTop: 6, paddingLeft: 24 }}>
-                        <Space size={4} wrap>
-                          {item.endpoint_refs.map((ref) => (
-                            <Typography.Text
-                              key={ref}
-                              code
-                              style={{ fontSize: 11 }}
-                            >
-                              {ref}
-                            </Typography.Text>
-                          ))}
-                        </Space>
-                      </div>
-                    </div>
-                  );
+              {envs.map((env) => (
+                <option key={env.id} value={env.id}>
+                  {env.name}
+                  {env.is_default ? '（默认）' : ''}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setSelectorOpen((v) => !v)}
+          >
+            <StudioIcon name="cases" size={15} />
+            选择用例 ({selectedCaseIds.length}/{runnableIds.length})
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={starting || selectedCaseIds.length === 0}
+            onClick={() => void handleStartRun()}
+          >
+            <StudioIcon name="play" size={15} />
+            立即运行
+          </button>
+          {!isGuest ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => navigate('/build-groups')}
+            >
+              <StudioIcon name="layers" size={15} />
+              多任务构建报告
+            </button>
+          ) : null}
+          {activeRunId !== null ? (
+            <button
+              type="button"
+              className="btn strong"
+              onClick={() => navigate(`/runs/${activeRunId}/report`)}
+            >
+              <StudioIcon name="report" size={15} />
+              查看在线报告
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-                  return (
-                    <Col key={item.id} xs={24} md={12}>
-                      {runnable ? (
-                        cardContent
-                      ) : (
-                        <Tooltip title="D2–D3 仅支持运行 active API 用例">
-                          {cardContent}
-                        </Tooltip>
-                      )}
-                    </Col>
-                  );
-                })}
-              </Row>
-            </Checkbox.Group>
-          )}
-        </Card>
-
-        <Row gutter={[16, 16]}>
-          <Col xs={24} lg={14}>
-            <Card
-              title={
-                <Space size={10} wrap>
-                  <span>
-                    实时执行日志{activeRunId !== null ? ` · Run #${activeRunId}` : ''}
+      {selectorOpen ? (
+        <div className="mb" style={{ background: 'var(--inset)', border: '1px solid var(--rule)', borderRadius: 8, padding: 16 }}>
+          <div className="between wrap" style={{ marginBottom: 12, gap: 10 }}>
+            <div className="row gap16 wrap sm sub">
+              <span className="row gap6">
+                <span>数据驱动</span>
+                <button type="button" role="switch" aria-checked={useDatasets} className="switch" onClick={() => setUseDatasets((v) => !v)} />
+              </span>
+              <span className="row gap6">
+                <span>启用自愈</span>
+                <button type="button" role="switch" aria-checked={healEnabled} className="switch" onClick={() => setHealEnabled((v) => !v)} />
+              </span>
+            </div>
+            <div className="row gap6 wrap">
+              <button type="button" className="btn mini" onClick={() => setSelectedCaseIds(runnableIds)}>全选</button>
+              <button type="button" className="btn mini" onClick={() => setSelectedCaseIds(runnableCases.filter((c) => c.case_type === 'api').map((c) => c.id))}>仅接口</button>
+              <button type="button" className="btn mini" onClick={() => setSelectedCaseIds(runnableCases.filter((c) => c.case_type === 'ui').map((c) => c.id))}>仅页面</button>
+              <button type="button" className="btn mini" onClick={() => setSelectedCaseIds([])}>清空</button>
+            </div>
+          </div>
+          <Checkbox.Group
+            value={selectedCaseIds}
+            onChange={(vals) => setSelectedCaseIds(vals as number[])}
+            style={{ width: '100%' }}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8 }}>
+              {cases.map((item) => (
+                <Checkbox key={item.id} value={item.id} disabled={item.status !== 'active'}>
+                  <span style={{ color: 'var(--ink)' }}>{item.title}</span>
+                  <span className="mono muted" style={{ marginLeft: 6, fontSize: 11.5 }}>
+                    {item.case_type.toUpperCase()}
                   </span>
-                  <Badge
-                    status={streamMeta.color}
-                    text={
-                      status === 'disconnected' && reconnectAttempt > 0
-                        ? `${streamMeta.text}（重连 ${reconnectAttempt}/5）`
-                        : streamMeta.text
-                    }
-                  />
-                  {lastEventId ? (
-                    <Tag style={{ margin: 0, fontFamily: 'monospace', fontSize: 11 }}>
-                      Last-Event-ID: {lastEventId}
-                    </Tag>
-                  ) : null}
-                </Space>
-              }
-              extra={
-                <Space size={6} wrap>
-                  <Button
-                    size="small"
-                    icon={
-                      autoScroll ? <PauseCircleOutlined /> : <VerticalAlignBottomOutlined />
-                    }
-                    onClick={() => setAutoScroll((prev) => !prev)}
-                  >
-                    {autoScroll ? '暂停滚动' : '自动滚底'}
-                  </Button>
-                  <Button
-                    size="small"
-                    icon={<ClearOutlined />}
-                    disabled={events.length === 0}
-                    onClick={clearEvents}
-                  >
-                    清空
-                  </Button>
-                  {status === 'disconnected' && activeRunId !== null ? (
-                    <Button
-                      size="small"
-                      type="primary"
-                      icon={<ReloadOutlined />}
-                      onClick={reconnect}
-                    >
-                      重连
-                    </Button>
-                  ) : null}
-                </Space>
-              }
-            >
-              <div
-                ref={logContainerRef}
-                style={{
-                  height: 440,
-                  overflowY: 'auto',
-                  background: '#111827',
-                  color: '#d9e2ec',
-                  borderRadius: 8,
-                  padding: '12px 14px',
-                  fontFamily:
-                    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                  fontSize: 12,
-                  lineHeight: 1.65,
+                </Checkbox>
+              ))}
+            </div>
+          </Checkbox.Group>
+        </div>
+      ) : null}
+
+      <div className="between wrap">
+        <div className="row">
+          <h2 id="runlive">{statusText}</h2>
+          <span className="mono muted">{results.length} 条结果</span>
+        </div>
+        <div className="row gap16 wrap">
+          <span className="dotlabel sm ok">通过 {passCount}</span>
+          {flakyCount > 0 ? <span className="dotlabel sm warn">重试通过 {flakyCount}</span> : null}
+          <span className="dotlabel sm accent">自愈 {healCount}</span>
+          <span className="dotlabel sm bad">失败 {failCount}</span>
+          {quarantinedFailCount > 0 ? (
+            <span className="dotlabel sm warn">隔离失败 {quarantinedFailCount}</span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="runtrack">
+        {results.length > 0
+          ? results.map((item, i) => (
+              <button
+                key={item.id}
+                type="button"
+                className={statusTone(item.status)}
+                title={`${item.title} · ${statusLabel(item.status)}`}
+                onClick={() => {
+                  setSelectedResultId(item.id);
+                  setDrawerOpen(true);
                 }}
               >
-                {activeRunId === null ? (
-                  <div style={{ color: '#9aa5b1', paddingTop: 170, textAlign: 'center' }}>
-                    勾选上方用例点击「立即运行」，或点击右侧历史运行记录查看事件流
+                {String(i + 1).padStart(2, '0')}
+              </button>
+            ))
+          : Array.from({ length: 12 }, (_, i) => (
+              <button key={i} type="button" className="pending" disabled>
+                {String(i + 1).padStart(2, '0')}
+              </button>
+            ))}
+      </div>
+
+      <div className="cols execution">
+        <div>
+          <div className="head">
+            <h2>
+              <StudioIcon name="terminal" size={18} />
+              执行日志
+            </h2>
+            <div className="meta">
+              <button type="button" className="link" onClick={clearEvents}>
+                清空
+              </button>
+              <button type="button" className="link" onClick={() => void handleCopyLogs()}>
+                复制日志
+                <StudioIcon name="copy" size={14} />
+              </button>
+            </div>
+          </div>
+          <div ref={logContainerRef} className="console aitp-terminal">
+            {activeRunId === null ? (
+              <div className="empty">点击「立即运行」或选择下方历史记录</div>
+            ) : events.length === 0 ? (
+              <div className="empty">{status === 'connecting' ? '正在连接日志流...' : '暂无日志记录'}</div>
+            ) : (
+              events.map((item) => {
+                const { label, cls } = classifyLog(item);
+                return (
+                  <div key={item.key} className="consoleline">
+                    <time>{formatTimeShort(item.data.ts)}</time>
+                    <span className={cls}>{label}</span>
+                    <span className="truncate">
+                      {item.event}　{item.data.msg}
+                    </span>
+                    <span className="muted right">
+                      {item.data.duration_ms !== undefined ? `${item.data.duration_ms}ms` : ''}
+                    </span>
                   </div>
-                ) : events.length === 0 ? (
-                  <div style={{ color: '#9aa5b1', paddingTop: 170, textAlign: 'center' }}>
-                    {status === 'connecting' ? '正在建立 SSE 事件流...' : '暂无日志事件'}
-                  </div>
-                ) : (
-                  events.map((item) => (
-                    <div
-                      key={item.key}
-                      style={{
-                        color: eventLineColor(item),
-                        wordBreak: 'break-word',
-                        whiteSpace: 'pre-wrap',
-                      }}
-                    >
-                      <span style={{ color: '#64748b', marginRight: 8 }}>
-                        {formatTimeMs(item.data.ts)}
-                      </span>
-                      <span
-                        style={{
-                          color: '#93c5fd',
-                          marginRight: 8,
-                          display: 'inline-block',
-                          minWidth: 108,
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div>
+          <div className="head">
+            <h2>
+              <StudioIcon name="list" size={18} />
+              执行结果
+            </h2>
+            <div className="meta">
+              <span className="pill">{results.length} 条</span>
+            </div>
+          </div>
+          <div className="scrollResults">
+            {loadingResults && results.length === 0 ? (
+              <div className="empty">加载中...</div>
+            ) : results.length === 0 ? (
+              <div className="empty">等待执行结果</div>
+            ) : (
+              <table className="cx-grid-table">
+                <tbody className="ant-table-tbody">
+                  {results.map((item) => {
+                    const tone = statusTone(item.status);
+                    return (
+                      <tr
+                        key={item.id}
+                        className="listrow result"
+                        onClick={() => {
+                          setSelectedResultId(item.id);
+                          setDrawerOpen(true);
                         }}
                       >
-                        [{item.event}]
-                      </span>
-                      {item.data.case_id != null ? (
-                        <span style={{ color: '#94a3b8', marginRight: 6 }}>
-                          #case-{item.data.case_id}
-                        </span>
-                      ) : null}
-                      {item.data.step != null ? (
-                        <span style={{ color: '#94a3b8', marginRight: 6 }}>
-                          step:{item.data.step}
-                        </span>
-                      ) : null}
-                      <span>{item.data.msg}</span>
-                      {item.data.duration_ms !== undefined ? (
-                        <span style={{ color: '#64748b', marginLeft: 6 }}>
-                          ({item.data.duration_ms}ms)
-                        </span>
-                      ) : null}
-                      {item.event === 'run_finished' && item.data.stats ? (
-                        <span style={{ color: '#a5b4fc', marginLeft: 8 }}>
-                          passed={item.data.stats.passed}/{item.data.stats.total} failed=
-                          {item.data.stats.failed} duration={item.data.stats.duration_ms}ms
-                        </span>
-                      ) : null}
-                    </div>
-                  ))
-                )}
-              </div>
-            </Card>
-          </Col>
+                        <td className="grow row gap6 min" style={{ flexWrap: 'wrap' }}>
+                          <i className={`dot ${tone}`} />
+                          <span className="truncate">{item.title}</span>
+                          {item.status === 'passed' && item.retry_count > 0 ? (
+                            <span className="pill warn">重试通过 ×{item.retry_count}</span>
+                          ) : item.retry_count > 0 ? (
+                            <span className="pill">重试 ×{item.retry_count}</span>
+                          ) : null}
+                          {item.quarantined ? <span className="pill warn">已隔离</span> : null}
+                          {item.triage &&
+                          item.triage.category !== 'passed' &&
+                          item.triage.category !== 'flaky' &&
+                          item.triage.category !== 'skipped' ? (
+                            <span className={`pill ${item.triage.category === 'script_outdated' ? 'warn' : 'bad'}`}>
+                              {formatTriageLabel(item.triage.category)}
+                              {item.triage.repairable ? ' · 可修复' : ''}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className={`mono status-col ${tone}`}>
+                          {item.cluster_id ? `${item.cluster_id} · ${statusLabel(item.status)}` : statusLabel(item.status)}
+                        </td>
+                        <td>
+                          <StudioIcon name="right" size={14} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </div>
 
-          <Col xs={24} lg={10}>
-            <Card
-              title={`运行历史（${runs.length}）`}
-              extra={
-                <Button
-                  size="small"
-                  icon={<ReloadOutlined />}
-                  loading={loadingRuns}
-                  onClick={() => void loadRuns(session.project_id)}
-                >
-                  刷新
-                </Button>
-              }
-            >
-              <List
-                loading={loadingRuns}
-                dataSource={runs}
-                locale={{ emptyText: '暂无运行记录' }}
-                style={{ maxHeight: 440, overflowY: 'auto' }}
-                renderItem={(run) => {
-                  const selected = activeRunId === run.id;
-                  const faults = activeFaultNames(run.env_snapshot.faults);
-                  return (
-                    <List.Item
-                      onClick={() => handleSelectRun(run.id)}
-                      style={{
-                        cursor: 'pointer',
-                        padding: '10px 12px',
-                        marginBottom: 8,
-                        borderRadius: 8,
-                        border: selected ? '1px solid #1677ff' : '1px solid #f0f0f0',
-                        background: selected ? '#f0f7ff' : '#fff',
-                      }}
-                      actions={[
-                        <Button
-                          key="report"
-                          type="link"
-                          size="small"
-                          icon={<FileDoneOutlined />}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            navigate(`/runs/${run.id}/report`);
-                          }}
-                        >
-                          报告
-                        </Button>,
-                      ]}
-                    >
-                      <List.Item.Meta
-                        title={
-                          <Space size={6} wrap>
-                            <Typography.Text strong>Run #{run.id}</Typography.Text>
-                            <Tag
-                              color={RUN_STATUS_COLOR[run.status]}
-                              style={{ margin: 0 }}
-                            >
-                              {run.status}
-                            </Tag>
-                            <Tag style={{ margin: 0 }}>{run.trigger}</Tag>
-                            <Tag color="geekblue" style={{ margin: 0 }}>
-                              v{run.env_snapshot.spec_version}
-                            </Tag>
-                          </Space>
-                        }
-                        description={
-                          <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                              {run.stats
-                                ? `通过 ${run.stats.passed} / 失败 ${run.stats.failed} / 自愈 ${run.stats.healed} / 总计 ${run.stats.total} · ${formatDuration(run.stats.duration_ms)}`
-                                : `用例数 ${run.case_ids.length} · 等待或执行中 · 耗时 ${formatDuration(run.duration_ms)}`}
-                            </Typography.Text>
-                            <Space size={4} wrap>
-                              {faults.length > 0 ? (
-                                faults.map((fault) => (
-                                  <Tag key={fault} color="orange" style={{ margin: 0 }}>
-                                    {fault}
-                                  </Tag>
-                                ))
-                              ) : (
-                                <Tag color="green" style={{ margin: 0 }}>
-                                  基线无故障
-                                </Tag>
-                              )}
-                            </Space>
-                            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                              {formatDateTime(run.created_at)}
-                            </Typography.Text>
-                          </Space>
-                        }
-                      />
-                    </List.Item>
-                  );
-                }}
-              />
-            </Card>
-          </Col>
-        </Row>
+      <section className="mt">
+        <div className="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
+            运行历史 ({runs.length})
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'heals'} className={tab === 'heals' ? 'active' : ''} onClick={() => setTab('heals')}>
+            自愈记录 ({heals.length})
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'analysis'} className={tab === 'analysis' ? 'active' : ''} onClick={() => setTab('analysis')}>
+            智能分析 ({analysis?.status === 'done' ? analysis.clusters.length : 0})
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'flaky'} className={tab === 'flaky' ? 'active' : ''} onClick={() => setTab('flaky')}>
+            Flaky 治理
+          </button>
+        </div>
 
-        <Card
-          title={`结果明细${activeRunId !== null ? ` · Run #${activeRunId}` : ''}`}
-          extra={
-            <Space size={8} wrap>
-              <Select<ResultStatus>
-                allowClear
-                placeholder="按状态筛选"
-                style={{ width: 140 }}
-                value={resultStatusFilter}
-                options={RESULT_STATUS_OPTIONS}
-                onChange={(value) => setResultStatusFilter(value)}
-              />
-              <Button
-                size="small"
-                icon={<ReloadOutlined />}
-                loading={loadingResults}
-                disabled={activeRunId === null}
-                onClick={() => {
-                  if (activeRunId !== null) {
-                    void loadResults(activeRunId, resultStatusFilter);
-                  }
-                }}
-              >
-                刷新明细
-              </Button>
-            </Space>
-          }
-        >
-          {activeRunId === null ? (
-            <Empty description="请先发起运行或从上方历史列表中选择一次运行" />
+        {tab === 'history' ? (
+          runs.length === 0 ? (
+            <div className="empty">暂无历史运行记录</div>
           ) : (
-            <Table<Result>
-              rowKey="id"
-              size="small"
-              loading={loadingResults}
-              columns={resultColumns}
-              dataSource={results}
-              pagination={{ pageSize: 10, hideOnSinglePage: true }}
-              scroll={{ x: 960 }}
-              locale={{ emptyText: '当前筛选条件下暂无结果明细' }}
-              onRow={(record) => ({
-                onClick: () => handleOpenResult(record),
-                style: { cursor: 'pointer' },
-              })}
-            />
-          )}
-        </Card>
-      </Space>
+            runs.map((run) => {
+              const total = run.stats?.total ?? run.case_ids.length;
+              const passed = run.stats ? run.stats.passed + run.stats.healed : 0;
+              const pass = run.stats && total > 0 ? (passed / total) * 100 : 0;
+              const hasFail = run.ci
+                ? run.ci.gate.should_fail
+                : (run.stats?.failed ?? 0) > 0 || run.status === 'failed' || run.status === 'error';
+              const runFlaky = run.stats?.flaky ?? 0;
+              const runIsoFail = run.stats?.quarantined_failed ?? 0;
+              return (
+                <button
+                  key={run.id}
+                  type="button"
+                  className="history listrow"
+                  style={{ flexWrap: 'wrap' }}
+                  onClick={() => setActiveRunId(run.id)}
+                >
+                  <span className="mono muted">#{run.id}</span>
+                  <b>{formatRunTrigger(run)}</b>
+                  <span className={`pill ${hasFail ? 'bad' : 'ok'}`}>
+                    {run.ci ? (hasFail ? '门禁阻断' : '门禁放行') : hasFail ? '有失败' : '通过'}
+                  </span>
+                  {run.ci ? (
+                    <span className="mono muted sm" style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {run.ci.repo} · {run.ci.branch}@{run.ci.commit_sha.slice(0, 7)}
+                      {run.ci.pr_number ? ` · PR #${run.ci.pr_number}` : ''}
+                    </span>
+                  ) : null}
+                  <span className="grow miniTrack">
+                    <i style={{ width: `${run.stats ? pass : 0}%` }} />
+                  </span>
+                  <span className="right mono">{run.stats ? `${pass.toFixed(1)}%` : '--'}</span>
+                  <span className="sm sub">{total} 条</span>
+                  {runFlaky > 0 ? <span className="pill warn">Flaky {runFlaky}</span> : null}
+                  {runIsoFail > 0 ? <span className="pill warn">隔离失败 {runIsoFail}</span> : null}
+                  <span className="mono muted dur-col">{formatDuration(run.duration_ms)}</span>
+                  <span
+                    className="link accent"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/runs/${run.id}/report`);
+                    }}
+                  >
+                    报告
+                  </span>
+                  <StudioIcon name="right" size={14} />
+                </button>
+              );
+            })
+          )
+        ) : tab === 'heals' ? (
+          <HealDiffList
+            heals={heals}
+            loading={loadingHeals}
+            onDecision={(updated) => {
+              setHeals((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
+              if (updated.decision === 'applied' && pid !== null) void loadCases(pid);
+            }}
+          />
+        ) : tab === 'flaky' ? (
+          <FlakyPanel />
+        ) : activeRunId !== null ? (
+          <AnalysisPanel
+            runId={activeRunId}
+            analysis={analysis}
+            results={results}
+            loading={loadingAnalysis}
+            onUpdated={setAnalysis}
+            onSelectResult={(rid) => {
+              setSelectedResultId(rid);
+              setDrawerOpen(true);
+            }}
+          />
+        ) : (
+          <div className="empty">请先选择一次运行</div>
+        )}
+      </section>
+
+      <ChaosLabBar />
 
       <ResultDetailDrawer
         runId={activeRunId}
@@ -896,6 +810,6 @@ export function RunsPage() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
       />
-    </PageShell>
+    </>
   );
 }

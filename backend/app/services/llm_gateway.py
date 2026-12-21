@@ -1,10 +1,13 @@
+from aitp_protocol import strict_schema
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 from time import monotonic
 
+import async_timeout
 import httpx
+from app.core import ratelimit
 from app.core.config import settings
 from app.core.redis import redis
 from app.models import LLMCache, LLMCall
@@ -23,7 +26,7 @@ Session = async_sessionmaker(
 
 
 def keys(owner):
-    today = datetime.now(UTC).strftime("%Y%m%d")
+    today = datetime.now(timezone.utc).strftime("%Y%m%d")
     return f"rl:ai:{owner.user.id}:{today}", f"llm:budget:{today}"
 
 
@@ -31,23 +34,6 @@ async def quota(owner):
     used, tokens = await redis.mget(*keys(owner))
     live = settings.llm_api_key and int(tokens or 0) < settings.llm_daily_token_budget
     return max(0, settings.guest_ai_daily_limit - int(used or 0)), "live" if live else "cache_only"
-
-
-def strict_schema(model):
-    def visit(node):
-        if isinstance(node, list):
-            return [visit(x) for x in node]
-        if not isinstance(node, dict):
-            return node
-        if node.get("type") == "object":
-            if "properties" not in node:
-                raise ValueError("Free-form objects are unsupported")
-            node.update(required=list(node["properties"]), additionalProperties=False)
-        return {
-            k: visit(v) for k, v in node.items() if k not in ("default", "title") or isinstance(v, dict)
-        }
-
-    return visit(model.model_json_schema())
 
 
 def canonical(data):
@@ -67,6 +53,7 @@ async def invoke(owner, purpose, payload, output=None):
     key = sha256(canonical([model, purpose, payload]).encode()).hexdigest()
     audit = LLMCall(
         project_id=owner.project_id,
+        run_id=getattr(owner, "run_id", None),
         user_id=owner.user.id,
         model=model,
         purpose=purpose,
@@ -80,6 +67,8 @@ async def invoke(owner, purpose, payload, output=None):
     counter, budget = keys(owner)
 
     async def request(url, body):
+        if int(await redis.get(budget) or 0) >= settings.llm_daily_token_budget:
+            raise ratelimit.exhausted("cache_only", ratelimit.day()[1])
         data = await post(url, secret, {"model": model, **body})
         usage = data.get("usage", {})
         for field in ("prompt_tokens", "completion_tokens", "prompt_cache_hit_tokens"):
@@ -155,20 +144,10 @@ async def invoke(owner, purpose, payload, output=None):
             value = cached["value"]
             audit.mode = cached["mode"]
         else:
-            if not secret or int(await redis.get(budget) or 0) >= settings.llm_daily_token_budget:
+            if not secret:
                 raise HTTPException(503, "cache_only")
-            if owner.user.is_guest:
-                used = await redis.pipeline().incr(counter).expire(counter, 172800).execute()
-                if used[0] > settings.guest_ai_daily_limit:
-                    raise HTTPException(
-                        429,
-                        "AI quota exhausted",
-                        headers={
-                            "X-RateLimit-Remaining": "0",
-                            "Retry-After": str(86400 - int(datetime.now(UTC).timestamp()) % 86400),
-                        },
-                    )
-            async with asyncio.timeout(60):
+            await ratelimit.admit_ai(owner, counter, budget)
+            async with async_timeout.timeout(60):
                 value = await complete()
             async with Session.begin() as db:
                 await db.execute(
@@ -180,7 +159,7 @@ async def invoke(owner, purpose, payload, output=None):
     except HTTPException as exc:
         audit.error = exc.detail
         raise
-    except (httpx.HTTPError, TimeoutError, KeyError, IndexError, ValueError, TypeError) as exc:
+    except (httpx.HTTPError, asyncio.TimeoutError, KeyError, IndexError, ValueError, TypeError) as exc:
         audit.error = type(exc).__name__
         raise HTTPException(502, "Invalid model response or provider unavailable") from exc
     finally:

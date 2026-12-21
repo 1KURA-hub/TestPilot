@@ -1,0 +1,60 @@
+# Overlay for the existing HTTPS edge. The default production stack stays unchanged.
+x-budget: &budget
+  cgroup_parent: aitp.slice
+  cpu_shares: 512
+  pids_limit: 80
+services:
+  postgres:
+    <<: *budget
+    mem_limit: 200m
+    memswap_limit: 264m
+    command: postgres -c shared_buffers=64MB -c work_mem=2MB -c maintenance_work_mem=32MB -c max_connections=24 -c max_parallel_workers_per_gather=0
+  redis:
+    <<: *budget
+    mem_limit: 96m
+    memswap_limit: 120m
+    command: redis-server --maxmemory 64mb --maxmemory-policy noeviction --appendonly yes
+  api:
+    <<: *budget
+    mem_limit: 416m
+    memswap_limit: 544m
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      OPENBLAS_NUM_THREADS: "1"
+  worker:
+    <<: *budget
+    pids_limit: 224
+    mem_limit: 650m
+    memswap_limit: 970m
+    cpus: 1.1
+    environment:
+      WORKER_MAX_JOBS: "2"
+      UI_CONCURRENCY: "2"
+      MALLOC_ARENA_MAX: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    healthcheck:
+      interval: 30s
+      start_interval: 5s
+      start_period: 45s
+      timeout: 12s
+  target:
+    <<: *budget
+    mem_limit: 96m
+    memswap_limit: 128m
+  nginx:
+    <<: *budget
+    mem_limit: 32m
+    memswap_limit: 48m
+    ports: !override
+      - "127.0.0.1:18780:80"
+    volumes: !override
+      - artifacts:/artifacts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /usr/share/nginx/html/index.html && wget -qO- http://127.0.0.1/api/v1/system/health"]
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.48.0/24
+          gateway: 172.30.48.1

@@ -1,0 +1,562 @@
+{
+  "metrics": {
+    "tp": 1,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "samples": [
+    {
+      "step": 1,
+      "isolated": [],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 1,
+          "isolated": false
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "isolated": [],
+      "blocked": true,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "failed",
+          "retries": 2,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "isolated": [],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 1,
+          "isolated": false
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "isolated": [],
+      "blocked": true,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "failed",
+          "retries": 2,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 1,
+          "isolated": false
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "failed",
+          "retries": 2,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": true,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "failed",
+          "retries": 2,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "failed",
+          "retries": 2,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 9,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 10,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 11,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 12,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 13,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 14,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 15,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 16,
+      "isolated": [
+        "unstable"
+      ],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    },
+    {
+      "step": 17,
+      "isolated": [],
+      "blocked": false,
+      "results": [
+        {
+          "title": "unstable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": true
+        },
+        {
+          "title": "stable",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "defect",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        },
+        {
+          "title": "commit dependent",
+          "status": "passed",
+          "retries": 0,
+          "isolated": false
+        }
+      ]
+    }
+  ]
+}

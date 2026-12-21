@@ -29,6 +29,10 @@
 <main>
   <small>AITP 商店 · 演示结算</small>
   <h1>确认订单</h1>
+  {% if variant == 7 %}
+  <section aria-label="历史订单"><button type="button" disabled>确认下单</button></section>
+  <section aria-label="当前订单">
+  {% endif %}
   <form>
     <label for="sku">商品</label>
     <select name="sku_id" id="sku">
@@ -47,6 +51,7 @@
     <button type="submit" id="{{ button }}">确认下单</button>
     <p class="result-msg" role="status" aria-live="polite"></p>
   </form>
+  {% if variant == 7 %}</section>{% endif %}
 </main>
 <script>
   const form = document.querySelector("form");
@@ -54,6 +59,10 @@
   const qty = form.elements.quantity;
   const coupon = document.getElementById({{ coupon | tojson }});
   const button = form.querySelector("button");
+  {% if variant == 8 %}
+  button.hidden = true;
+  setTimeout(() => { button.hidden = false; }, 1200);
+  {% endif %}
   const message = form.querySelector(".result-msg");
   function preview() {
     const amount = Number(sku.selectedOptions[0].dataset.price) * qty.value;

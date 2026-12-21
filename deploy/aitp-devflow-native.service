@@ -1,0 +1,19 @@
+[Unit]
+Description=AITP DevFlow native regression dispatch
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/aitp/devflow
+ExecStart=/usr/bin/python3 -u /opt/aitp/devflow/devflow-native.py
+Restart=always
+RestartSec=15
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aitp/devflow/repo.git
+
+[Install]
+WantedBy=multi-user.target

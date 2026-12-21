@@ -1,0 +1,12 @@
+[
+  {
+    "root": "ledger",
+    "framework": "pytest",
+    "workdir": "ledger",
+    "case_paths": ["ledger/checks"],
+    "helper_paths": ["ledger/conftest.py", "ledger/lib"],
+    "discovery": ["check_*.py"],
+    "reports": [{"format": "allure", "path": "ledger/results/raw"}],
+    "cleanup": "fixture"
+  }
+]

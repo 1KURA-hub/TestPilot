@@ -1,0 +1,131 @@
+name: AITP native
+on:
+  push:
+    branches: [main, codex/aitp-dispatch]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: AITP regression ID (empty to refresh discovery)
+        required: false
+permissions:
+  contents: read
+jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/codex/aitp-dispatch' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          [[ "$MESSAGE" =~ ^AITP-task-([0-9]+)$ ]] || exit 0
+          gh workflow run aitp.yml --repo "$GITHUB_REPOSITORY" --ref main -f "task=${BASH_REMATCH[1]}"
+  native:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: aitp-native
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: devflow
+          MYSQL_USER: devflow
+          MYSQL_PASSWORD: devflow
+        ports:
+          - 3307:3306
+        options: --health-cmd="mysqladmin ping -uroot -proot" --health-interval=5s --health-retries=20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-retries=20
+    env:
+      DRILL_TASK: ${{ vars.AITP_LOGIN_DRILL_TASK }}
+      TASK: ${{ inputs.task }}
+      AITP_REPOSITORY_ID: ${{ vars.AITP_REPOSITORY_ID }}
+      AITP_URL: https://1kura.xyz
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install runner
+        env:
+          KIT_A: ${{ secrets.KIT_A }}
+          KIT_B: ${{ secrets.KIT_B }}
+        run: |
+          mkdir "$RUNNER_TEMP/kit"
+          printf '%s%s' "$KIT_A" "$KIT_B" | base64 -d | tar xz -C "$RUNNER_TEMP/kit"
+          unset KIT_A KIT_B
+          python -m pip install httpx==0.28.1 'pydantic>=2.10,<3' pyyaml tree-sitter==0.25.2 tree-sitter-typescript==0.23.2
+      - name: Resolve selected definitions
+        if: env.TASK != ''
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_SYNC }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" claim
+      - uses: actions/setup-go@v5
+        if: env.TASK != ''
+        with:
+          go-version-file: go.mod
+      - if: env.TASK == '' || env.ROOT == 'tests/api'
+        run: python -m pip install -r tests/api/requirements.txt
+      - if: env.TASK == '' || env.ROOT == 'tests/e2e'
+        run: npm ci --prefix tests/e2e
+      - if: env.ROOT == 'tests/e2e'
+        run: |
+          npm ci --prefix web
+          tests/e2e/node_modules/.bin/playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/tools" typescript@5.8.3
+      - name: Collect definitions
+        if: env.TASK == ''
+        run: |
+          (cd tests/api && python -m pytest --collect-only -q -o addopts= > "$RUNNER_TEMP/pytest")
+          (cd tests/e2e && node_modules/.bin/playwright test --list --reporter=json > "$RUNNER_TEMP/playwright")
+      - name: Publish Git snapshots
+        if: env.TASK == ''
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_SYNC }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" sync
+      - name: Run selected tests without credentials
+        if: env.TASK != ''
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" run
+      - name: Submit results
+        if: always() && env.ROOT != ''
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_REPORT }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" upload
+      - name: Close regression
+        if: always() && env.ROOT != ''
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_SYNC }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" close
+      - name: Evaluate UI repair
+        if: always() && env.ROOT == 'tests/e2e' && env.BUILD != ''
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_REPORT }}
+          AITP_LLM_API_KEY: ${{ secrets.AITP_LLM_API_KEY }}
+          AITP_LLM_MODEL: deepseek-flash
+          AITP_NODE_MODULES: ${{ runner.temp }}/tools/node_modules
+        run: python "$RUNNER_TEMP/kit/cloud.py" repair
+      - name: Verify candidate without credentials
+        if: always() && env.CANDIDATE == 'yes'
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" verify
+      - name: Review repair evidence
+        if: always() && env.CANDIDATE == 'yes'
+        env:
+          AITP_TOKEN: ${{ secrets.AITP_REPORT }}
+        run: python "$RUNNER_TEMP/kit/cloud.py" review

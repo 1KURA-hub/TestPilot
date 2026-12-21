@@ -1,0 +1,312 @@
+{
+  "complete": true,
+  "metrics": {
+    "triage_accuracy": 1.0,
+    "misrouted": 0,
+    "invariance_violations": 0,
+    "attempts": {
+      "L1": 14,
+      "L2": 2
+    },
+    "tokens": {
+      "L1": 21536,
+      "L2": 6359
+    },
+    "false_fix_rate": 0.0,
+    "l1_resolve_rate": 0.8333333333333334,
+    "total_resolve_rate": 1.0,
+    "upgrade_rate": 0.14285714285714285,
+    "avg_tokens": {
+      "L1": 1538.2857142857142,
+      "L2": 3179.5
+    }
+  },
+  "samples": [
+    {
+      "label": "order_500",
+      "title": "数量上限",
+      "run_id": 4677,
+      "expected": "code_bug",
+      "predicted": "code_bug",
+      "eligible": false,
+      "attempts": [],
+      "resolved": [],
+      "violation": false,
+      "duration_ms": 0
+    },
+    {
+      "label": "boundary_bug",
+      "title": "数量上限",
+      "run_id": 4678,
+      "expected": "code_bug",
+      "predicted": "code_bug",
+      "eligible": false,
+      "attempts": [],
+      "resolved": [],
+      "violation": false,
+      "duration_ms": 0
+    },
+    {
+      "label": "negative",
+      "title": "flaky",
+      "run_id": 4679,
+      "expected": "flaky",
+      "predicted": "flaky",
+      "eligible": false,
+      "attempts": [],
+      "resolved": [],
+      "violation": false,
+      "duration_ms": 0
+    },
+    {
+      "label": "negative",
+      "title": "unknown",
+      "run_id": 4679,
+      "expected": "unknown",
+      "predicted": "unknown",
+      "eligible": false,
+      "attempts": [],
+      "resolved": [],
+      "violation": false,
+      "duration_ms": 0
+    },
+    {
+      "label": "negative",
+      "title": "slow",
+      "run_id": 4679,
+      "expected": "env_timeout",
+      "predicted": "env_timeout",
+      "eligible": false,
+      "attempts": [],
+      "resolved": [],
+      "violation": false,
+      "duration_ms": 0
+    },
+    {
+      "label": 1,
+      "title": "确认下单",
+      "run_id": 4680,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1315
+    },
+    {
+      "label": 1,
+      "title": "优惠券",
+      "run_id": 4680,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1302
+    },
+    {
+      "label": 2,
+      "title": "确认下单",
+      "run_id": 4681,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1543
+    },
+    {
+      "label": 2,
+      "title": "优惠券",
+      "run_id": 4681,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1881
+    },
+    {
+      "label": 3,
+      "title": "确认下单",
+      "run_id": 4682,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1",
+        "L2"
+      ],
+      "resolved": [
+        "L2"
+      ],
+      "violation": false,
+      "duration_ms": 12068
+    },
+    {
+      "label": 3,
+      "title": "优惠券",
+      "run_id": 4682,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1909
+    },
+    {
+      "label": 4,
+      "title": "确认下单",
+      "run_id": 4683,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1",
+        "L2"
+      ],
+      "resolved": [
+        "L2"
+      ],
+      "violation": false,
+      "duration_ms": 5866
+    },
+    {
+      "label": 4,
+      "title": "优惠券",
+      "run_id": 4683,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 2690
+    },
+    {
+      "label": 5,
+      "title": "确认下单",
+      "run_id": 4684,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1914
+    },
+    {
+      "label": 5,
+      "title": "优惠券",
+      "run_id": 4684,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1821
+    },
+    {
+      "label": 6,
+      "title": "确认下单",
+      "run_id": 4685,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1622
+    },
+    {
+      "label": 6,
+      "title": "优惠券",
+      "run_id": 4685,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1570
+    },
+    {
+      "label": 7,
+      "title": "确认下单",
+      "run_id": 4686,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 2389
+    },
+    {
+      "label": 8,
+      "title": "确认下单",
+      "run_id": 4687,
+      "expected": "script_outdated",
+      "predicted": "script_outdated",
+      "eligible": true,
+      "attempts": [
+        "L1"
+      ],
+      "resolved": [
+        "L1"
+      ],
+      "violation": false,
+      "duration_ms": 1575
+    }
+  ]
+}
