@@ -9,8 +9,9 @@ import {
   isAbortError,
   type GenerationDetail,
 } from '../components/generations/generationUtils';
-import { StudioIcon } from '../components/StudioIcon';
+import { DesignSteps } from '../components/scenarios/DesignSteps';
 import { SymbolDetailDrawer } from '../components/SymbolDetailDrawer';
+import { PageHeader } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
 
 type RepositoryView = ApiSchemas['RepositoryView'];
@@ -22,7 +23,6 @@ export function GenerationDetailPage() {
   const navigate = useNavigate();
   const {
     session,
-    isGuest,
     needsProject,
     projectEpoch,
     loading: sessionLoading,
@@ -92,7 +92,7 @@ export function GenerationDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const { data, response } = await scopedClient.GET('/api/v1/generations/{id}', {
+      const { data, error: apiError, response } = await scopedClient.GET('/api/v1/generations/{id}', {
         params: { path: { id: genId } },
         signal: controller.signal,
       });
@@ -104,10 +104,10 @@ export function GenerationDetailPage() {
         setDetail(null);
         setError({
           status: response.status,
-          message: await extractScenarioApiError(
-            response,
+          message: extractScenarioApiError(
+            apiError,
             response.status === 404
-              ? `未找到 Generation #${genId}（可能不存在或不属于当前项目）`
+              ? `未找到生成任务 #${genId}`
               : response.status === 403
                 ? '无权限查看该生成任务，请确认使用正式账号且具备项目权限。'
                 : response.status === 401
@@ -154,23 +154,23 @@ export function GenerationDetailPage() {
       return () => cancelAll();
     }
 
-    if (pid === null || isGuest) return undefined;
+    if (pid === null) return undefined;
     void loadRepos(pid);
     return () => cancelAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pid, isGuest, projectEpoch, loadRepos, cancelAll]);
+  }, [pid, projectEpoch, loadRepos, cancelAll]);
 
   useEffect(() => {
     detailSeqRef.current += 1;
     detailAbortRef.current?.abort();
-    if (pid === null || isGuest) return;
+    if (pid === null) return;
     if (routeGenId === 'invalid') {
       setDetail(null);
       setError({ status: 'invalid', message: '无效的生成任务 ID 参数' });
       return;
     }
     void loadDetail(routeGenId);
-  }, [routeGenId, pid, isGuest, projectEpoch, loadDetail]);
+  }, [routeGenId, pid, projectEpoch, loadDetail]);
 
   const repoNameMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -184,58 +184,15 @@ export function GenerationDetailPage() {
     setDrawerOpen(true);
   };
 
+  const header = (
+    <PageHeader title="AI 用例设计" description="查看测试生成、验证结果和 Draft PR 状态。" />
+  );
+
   if (sessionLoading) {
     return (
       <>
-        <div className="intro">
-          <div>
-            <h1>原生测试生成与隔离验证</h1>
-          </div>
-        </div>
+        {header}
         <div className="empty">正在加载...</div>
-      </>
-    );
-  }
-
-  if (!session) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>原生测试生成与隔离验证</h1>
-            <div className="lead">追踪受信 CI Runner 的生成、收集、验证、回归、反例与清理证据</div>
-          </div>
-        </div>
-        <div className="empty">请先登录正式账号以查看原生测试生成任务</div>
-      </>
-    );
-  }
-
-  if (isGuest) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>原生测试生成与隔离验证</h1>
-            <div className="lead">追踪受信 CI Runner 的生成、收集、验证、回归、反例与清理证据</div>
-          </div>
-        </div>
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="免登录演示模式不支持外部仓库的原生测试生成与隔离验证"
-          description="请使用正式账号登录并接入 GitHub 仓库后，在 AI 用例设计中完成审核授权并下发生成任务。"
-        />
-        <div className="row wrap gap8">
-          <button type="button" className="btn primary" onClick={() => navigate('/settings')}>
-            <StudioIcon name="user" size={15} />
-            前往项目设置登录
-          </button>
-          <button type="button" className="btn" onClick={() => navigate(DESIGN_PATH)}>
-            返回 AI 用例设计
-          </button>
-        </div>
       </>
     );
   }
@@ -243,11 +200,7 @@ export function GenerationDetailPage() {
   if (needsProject || pid === null) {
     return (
       <>
-        <div className="intro">
-          <div>
-            <h1>原生测试生成与隔离验证</h1>
-          </div>
-        </div>
+        {header}
         <div className="empty">请先创建或选择一个项目</div>
       </>
     );
@@ -255,34 +208,18 @@ export function GenerationDetailPage() {
 
   return (
     <>
-      <div className="intro">
-        <div>
-          <h1>原生测试生成与隔离验证</h1>
-          <div className="lead">
-            查看受信 CI Runner 的类型检查、收集、验证、清理证据，以及 Draft PR 发布与默认分支常规回归入库状态。
-          </div>
-        </div>
-        <div className="row wrap gap6">
-          {detail ? (
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => navigate(`${DESIGN_PATH}/${detail.scenario_id}`)}
-            >
-              <StudioIcon name="back" size={14} />
-              返回 Scenario #{detail.scenario_id}
-            </button>
-          ) : (
-            <button type="button" className="btn sm" onClick={() => navigate(DESIGN_PATH)}>
-              <StudioIcon name="back" size={14} />
-              返回 AI 用例设计
-            </button>
-          )}
-        </div>
-      </div>
+      {header}
+      <DesignSteps
+        current="verify"
+        onSelect={
+          detail
+            ? { review: () => navigate(`${DESIGN_PATH}/${detail.scenario_id}?step=review`) }
+            : undefined
+        }
+      />
 
       {loading && !detail ? (
-        <div className="empty">正在加载 Generation #{String(routeGenId)}...</div>
+        <div className="empty">正在加载生成任务...</div>
       ) : error ? (
         <Alert
           type="error"

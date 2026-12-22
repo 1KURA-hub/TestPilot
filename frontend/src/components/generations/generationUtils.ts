@@ -1,4 +1,5 @@
 import type { ApiSchemas } from '../../api/client';
+import { extractScenarioApiError, readApiErrorMessage } from '../scenarios/scenarioUtils';
 
 export type GenerationAvailability = ApiSchemas['Availability'];
 export type GenerationDetail = ApiSchemas['app__api__v1__generations__Detail'];
@@ -54,45 +55,49 @@ export interface ReasonMeta {
 
 export const AVAILABILITY_REASON_META: Record<string, { label: string; detail: string }> = {
   native_generation_not_authorized: {
-    label: '未授权 pytest 原生生成意图',
-    detail:
-      '需在确认场景时附带经审核的 Fixture、客户端类、方法、关联回归测试与预期状态码意图。若当前版本已无意图确认，请编辑修订后点击「确认并授权生成」重新确认。',
+    label: '确认时没有授权生成测试代码',
+    detail: '请编辑场景产生新版本，再点击「确认并授权生成」。',
   },
   approval_required: {
-    label: '场景尚未确认或存在未解决阻塞项',
-    detail: '仅已确认且无阻塞项的场景版本可发起生成任务，请先完成审核确认。',
+    label: '场景还没有确认',
+    detail: '请先在「审核场景」中处理问题并确认。',
   },
   unsupported_framework: {
-    label: '当前框架暂不支持',
-    detail: '目前仅支持 pytest（API）与 Playwright TS（UI）的原生测试生成与隔离验证。',
+    label: '暂不支持这种测试框架',
+    detail: '目前支持 pytest 接口测试和 Playwright UI 测试。',
   },
   stale: {
-    label: '知识快照或场景版本已过期',
-    detail: '底层工程知识快照、备注或仓库配置已变更，或场景已产生新版本。请基于最新快照重新设计与确认。',
+    label: '知识版本已更新',
+    detail: '仓库代码或场景在确认后发生了变化，请用最新版本重新设计。',
   },
 };
 
-export function describeAvailabilityReason(
-  code: string,
-  framework?: 'pytest' | 'playwright',
-): ReasonMeta {
-  if (code === 'native_generation_not_authorized' && framework === 'playwright') {
-    return {
-      code,
-      label: '未授权 Playwright 原生生成意图',
-      detail:
-        '需在确认场景时附带经审核的自定义 test 入口、Fixture、页面对象 PO（及可选组件）、页面动作、数据清理助手（写入场景必填）与关联流程回归测试。请点击「确认并授权生成」完成授权。',
-    };
-  }
+export function describeAvailabilityReason(code: string): ReasonMeta {
   const known = AVAILABILITY_REASON_META[code];
-  if (known) {
-    return { code, ...known };
-  }
-  return {
-    code,
-    label: code,
-    detail: '当前场景不满足原生测试生成条件，请刷新状态后核查。',
-  };
+  return known
+    ? { code, ...known }
+    : { code, label: '暂时不能生成测试', detail: '有一项条件不满足，详细信息见「技术信息」。' };
+}
+
+/** 生成与发布接口用逗号分隔的条件码说明拒绝原因，逐个转换为界面文案。 */
+export function extractGenerationApiError(
+  payload: unknown,
+  fallback: string,
+  reasons: Record<string, { label: string }> = AVAILABILITY_REASON_META,
+): string {
+  const codes = (readApiErrorMessage(payload) ?? '').split(',').map((item) => item.trim());
+  return codes.every((code) => code in reasons)
+    ? codes.map((code) => reasons[code].label).join('；')
+    : extractScenarioApiError(payload, fallback);
+}
+
+/** 面向测试人员的四种验证状态，内部阶段收进「执行详情」。 */
+export type VerifyState = 'waiting' | 'running' | 'passed' | 'failed';
+
+export function getVerifyState(status: AttemptStatus): VerifyState {
+  if (status === 'waiting') return 'waiting';
+  if (status === 'verified') return 'passed';
+  return ATTEMPT_STATUS_META[status].active ? 'running' : 'failed';
 }
 
 export const UI_BLOCKER_META: Record<UIBlocker, { label: string; detail: string }> = {
@@ -388,16 +393,10 @@ export interface PlaywrightCapabilityGap {
 }
 
 export interface PlaywrightCapabilitySummary {
-  entries: PlaywrightSymbolLike[];
   fixtures: PlaywrightSymbolLike[];
   pages: PlaywrightSymbolLike[];
-  locators: PlaywrightSymbolLike[];
   components: PlaywrightSymbolLike[];
   methods: PlaywrightSymbolLike[];
-  dataFixtures: PlaywrightSymbolLike[];
-  trackMethods: PlaywrightSymbolLike[];
-  pageActionsBySid: Map<string, PlaywrightSymbolLike[]>;
-  ambiguousPageNames: string[];
   gaps: PlaywrightCapabilityGap[];
 }
 
@@ -413,7 +412,6 @@ export function analyzePlaywrightSymbols(
   const entries = scoped.filter((s) => s.kind === 'custom_test');
   const fixtures = scoped.filter((s) => s.kind === 'fixture');
   const pages = scoped.filter((s) => s.kind === 'page' || s.kind === 'class');
-  const locators = scoped.filter((s) => s.kind === 'locator');
   const components = scoped.filter((s) => s.kind === 'component' || s.kind === 'class');
   const methods = scoped.filter((s) => s.kind === 'method');
 
@@ -467,30 +465,32 @@ export function analyzePlaywrightSymbols(
   if (entries.length === 0) {
     gaps.push({
       code: 'missing_entry',
-      title: '缺少自定义 test 入口 (custom_test)',
-      detail: '未识别到或未在当前场景中选用 Playwright 自定义 test 入口。请检查测试根 helper_paths 并重新同步，不要在前端手写导入配置。',
+      title: '缺少测试入口',
+      detail: selectedSet
+        ? '场景没有选用 Playwright 测试入口。请点击「编辑设计」补充；如果列表中没有，请检查项目设置中的辅助代码目录并重新同步。'
+        : '这个目录没有识别到 Playwright 测试入口。请检查项目设置中的辅助代码目录并重新同步。',
     });
   }
   if (fixtures.length === 0) {
     gaps.push({
       code: 'missing_fixture',
-      title: '缺少自定义 Fixture',
-      detail: '未找到可供页面对象绑定的自定义 Fixture。',
+      title: '缺少页面夹具',
+      detail: '没有找到可以提供页面对象的测试夹具。',
     });
   }
   if (pages.length === 0) {
     gaps.push({
       code: 'missing_page',
-      title: '缺少页面对象 (Page Object)',
-      detail: '未识别到可用的 Page Object（page/class）。首版不自动新增公共 PO，请先在仓库封装并同步快照。',
+      title: '缺少页面对象',
+      detail: '没有可用的页面对象。请先在仓库中封装，然后重新同步。',
     });
   }
   for (const dupName of ambiguousPageNames) {
     const dupPages = pages.filter((p) => p.name === dupName);
     gaps.push({
       code: 'ambiguous_page',
-      title: `页面对象 PO 存在同名歧义：${dupName}`,
-      detail: `在当前作用域下检测到 ${dupPages.length} 个同名对象（${dupPages.map((p) => p.path).join('、')}），请人工确认唯一来源，禁止猜测或拼装定位器。`,
+      title: `有多个同名的页面对象：${dupName}`,
+      detail: `它们位于 ${dupPages.map((p) => p.path).join('、')}，无法确定使用哪一个。请先在仓库中改名并重新同步。`,
       sourcePath: dupPages[0]?.path,
       sid: dupPages[0]?.sid,
       sourceUrl: dupPages[0]?.source_url,
@@ -500,8 +500,8 @@ export function analyzePlaywrightSymbols(
     if (p.unresolved && p.unresolved.length > 0) {
       gaps.push({
         code: 'unresolved_page',
-        title: `页面对象存在未解析动态引用：${p.name}`,
-        detail: `${p.path} 中存在动态封装或未解析字段（${p.unresolved.slice(0, 3).join('、')}），需人工核查后再授权。`,
+        title: `「${p.name}」有无法识别的内容`,
+        detail: `${p.path} 中的 ${p.unresolved.slice(0, 3).join('、')} 是动态写法，请人工核对后再授权。`,
         sourcePath: p.path,
         sid: p.sid,
         sourceUrl: p.source_url,
@@ -514,11 +514,11 @@ export function analyzePlaywrightSymbols(
       );
       gaps.push({
         code: 'missing_action',
-        title: `没有可用页面动作：${p.name}`,
+        title: `「${p.name}」没有可用的页面操作`,
         detail:
           selectedSet && allActionsForPage.length > 0
-            ? `来源 ${p.path} 已存在 ${allActionsForPage.length} 个公开方法，但未选入当前场景设计的 symbol_ids。请点击「编辑设计」补充选用对应方法。`
-            : `来源 ${p.path} 及其组合组件未暴露可用的公开页面动作（method）。首版不绕过 PO 手写定位器，也不自动新增公共 PO。`,
+            ? `${p.path} 中有 ${allActionsForPage.length} 个方法，但场景没有选用。请点击「编辑设计」补充。`
+            : `${p.path} 没有公开方法。请先在仓库中补充，然后重新同步。`,
         sourcePath: p.path,
         sid: p.sid,
         sourceUrl: p.source_url,
@@ -528,31 +528,17 @@ export function analyzePlaywrightSymbols(
   if (rootCleanup && rootCleanup !== 'read_only' && trackMethods.length === 0) {
     gaps.push({
       code: 'missing_cleanup_helper',
-      title: '缺少数据跟踪与清理助手 (data_fixture → track)',
-      detail: `当前测试根清理策略为 ${rootCleanup}（非只读），必须绑定可跟踪并清理测试数据的 Fixture 及 track 方法，否则禁止授权与发布。`,
+      title: '缺少数据清理方法',
+      detail: '这个测试目录会写入数据，需要选用能记录并清理测试数据的夹具和方法，否则不能授权生成。',
     });
   }
 
-  return {
-    entries,
-    fixtures,
-    pages,
-    locators,
-    components,
-    methods,
-    dataFixtures,
-    trackMethods,
-    pageActionsBySid,
-    ambiguousPageNames,
-    gaps,
-  };
+  return { fixtures, pages, components, methods, gaps };
 }
 
 export interface AttemptStatusMeta {
   label: string;
   cls: string;
-  dot: string;
-  desc: string;
   active: boolean;
   terminal: boolean;
 }
@@ -561,112 +547,84 @@ export const ATTEMPT_STATUS_META: Record<AttemptStatus, AttemptStatusMeta> = {
   waiting: {
     label: '等候 Runner',
     cls: 'pill',
-    dot: 'warn',
-    desc: '任务已入队，等待受信 CI Runner 领取。平台不代跑仓库代码。',
     active: true,
     terminal: false,
   },
   generating: {
     label: '生成中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '受信 CI Runner 已领取租约，正通过白名单 AST 模板生成 pytest 测试文件。',
     active: true,
     terminal: false,
   },
   collecting: {
     label: '测试收集中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '正在执行 pytest --collect-only 校验新测试是否被准确收集。',
     active: true,
     terminal: false,
   },
   checking: {
     label: '项目检查中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '正在运行项目静态/规范检查。',
     active: true,
     terminal: false,
   },
   validating: {
     label: '三次验证中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '正在关闭重试的情况下连续执行目标测试 3 次。',
     active: true,
     terminal: false,
   },
   regression: {
     label: '相关回归中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '正在运行与所用 Fixture 关联的存量回归测试。',
     active: true,
     terminal: false,
   },
   counterexample: {
     label: '反例验证中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '正在注入可控故障验证新断言确实能够检出失败。',
     active: true,
     terminal: false,
   },
   cleanup: {
     label: '数据清理中',
     cls: 'pill',
-    dot: 'warn',
-    desc: '正在逆序回收已登记资源并核验环境残留。',
     active: true,
     terminal: false,
   },
   verified: {
     label: '已验证通过',
     cls: 'pill ok',
-    dot: 'ok',
-    desc: '隔离验证、反例检查与数据清理全部通过，候选保留在受控 CI 私有制品中。',
     active: false,
     terminal: true,
   },
   assertion_failed: {
     label: '断言失败（产品缺陷）',
     cls: 'pill bad',
-    dot: 'bad',
-    desc: '目标或回归测试触发断言失败，已保留现场证据供排查，不可重试绕过或跳过。',
     active: false,
     terminal: true,
   },
   cleanup_blocked: {
     label: '清理阻断（不可跳过）',
     cls: 'pill bad',
-    dot: 'bad',
-    desc: '资源未完整回收、残留状态为 present/unknown 或缺少环境回收证明，严禁发布或从前端跳过清理。',
     active: false,
     terminal: true,
   },
   blocked: {
     label: '门禁阻断',
     cls: 'pill warn',
-    dot: 'warn',
-    desc: '收集数不符、存在跳过/重试、项目检查非零或反例未如期失败，已阻断发布。',
     active: false,
     terminal: true,
   },
   failed: {
     label: '执行失败（可重试）',
     cls: 'pill bad',
-    dot: 'bad',
-    desc: '执行器中断、超时或前置 setup 异常，属可恢复问题，可发起重试。',
     active: false,
     terminal: true,
   },
   expired: {
     label: '租约过期（可重试）',
     cls: 'pill warn',
-    dot: 'warn',
-    desc: 'Runner 租约超时未续租或未回报，旧租约结果已被拒绝，可发起重试。',
     active: false,
     terminal: true,
   },
@@ -823,6 +781,32 @@ const EXPECTED_UI_PHASES = [
   'regression',
   'counterexample',
 ] as const;
+
+/** 主界面说明哪些检查没有通过；带退出码和原始字段的说明在「执行详情」中。 */
+export function describeGateIssues(
+  analysis: EvidenceAnalysis,
+  evidence: GenerationEvidence | null,
+): string[] {
+  if (evidence?.ui_blocker === 'binding') {
+    return ['没有找到唯一匹配的页面封装或已有测试。请核对仓库代码是否有改动或重名。'];
+  }
+  if (evidence?.ui_blocker === 'missing_residue_probe') {
+    return ['CI 没有提供检查残留数据的方法，无法确认测试数据已清理。'];
+  }
+  const checks: Array<[boolean, string]> = [
+    [analysis.collectionPassed, '没有准确识别到新增的测试'],
+    [
+      analysis.projectCheckPassed,
+      analysis.isPlaywright ? '类型检查没有通过，或没有结果' : '代码检查没有通过，或没有结果',
+    ],
+    [analysis.targetsAllPassed, `新测试只通过了 ${analysis.targetsPassedCount}/3 次`],
+    [analysis.regressionPassed, '相关测试没有通过，或没有结果'],
+    [analysis.counterexamplePassed, '没有证明新测试能发现故障'],
+    [analysis.cleanupPassed, '没有确认测试数据已清理'],
+  ];
+  const failed = checks.filter(([passed]) => !passed).map(([, text]) => text);
+  return failed.length > 0 ? failed : ['验证记录不完整，详细情况见「执行详情」。'];
+}
 
 export function analyzeEvidence(
   detail: GenerationDetail,

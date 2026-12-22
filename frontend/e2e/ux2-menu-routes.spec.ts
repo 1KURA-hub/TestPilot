@@ -334,8 +334,8 @@ test.describe('UX-2 菜单与术语', () => {
     await setupMocks(page);
     for (const [path, label, detail] of [
       ['/tasks/77', '测试任务', '#77'],
-      ['/design/41', 'AI 用例设计', 'Scenario #41'],
-      ['/generations/701', 'AI 用例设计', 'Generation #701'],
+      ['/design/41', 'AI 用例设计', '场景 #41'],
+      ['/generations/701', 'AI 用例设计', '生成任务 #701'],
       ['/runs/901/report', '测试报告', 'Run #901'],
       // 末尾斜杠同样匹配到页面，面包屑不能误报「页面不存在」
       ['/tasks/77/', '测试任务', '#77'],

@@ -63,6 +63,18 @@ export const CLEANUP_STRATEGY_TERMS: TermDict = {
     label: '共享环境',
     description: '复用已有测试环境，需注意数据清理与并发影响。',
   },
+  fixture: {
+    label: '由测试夹具清理',
+    description: '测试夹具在用例结束后删除创建的数据。',
+  },
+  tracked: {
+    label: '跟踪并清理',
+    description: '记录用例创建的数据，结束后逐项删除并核对残留。',
+  },
+  read_only: {
+    label: '只读，不产生数据',
+    description: '用例只读取数据，不需要清理。',
+  },
   unknown: {
     label: '未指定清理方式',
   },
@@ -260,8 +272,111 @@ export const SCENARIO_STATUS_TERMS: TermDict = {
   draft: { label: '草稿' },
   pending: { label: '待审核' },
   confirmed: { label: '已确认' },
-  rejected: { label: '已驳回' },
-  duplicate: { label: '重复场景' },
+  rejected: { label: '已退回' },
+  duplicate: { label: '已标记重复' },
+};
+
+/** 场景设计：与已有用例的重复程度 */
+export const SCENARIO_COVERAGE_TERMS: TermDict = {
+  equivalent: { label: '已有等价用例', description: '已有用例与本场景完全一致，建议标记重复。' },
+  partial: { label: '部分覆盖', description: '已有用例覆盖了其中一部分，请核对差异。' },
+  candidate: { label: '未发现重复用例', description: '没有找到相同条件的用例，仍需人工复核。' },
+  insufficient: { label: '依据不足', description: '资料不完整，暂时无法判断是否重复。' },
+};
+
+/** 场景设计：内容来源 */
+export const SCENARIO_MODEL_TERMS: TermDict = {
+  generated: { label: 'AI 生成' },
+  cache: { label: 'AI 生成（使用缓存结果）' },
+  manual: { label: '人工编写' },
+  unavailable: { label: 'AI 暂不可用' },
+};
+
+/**
+ * 场景设计：确认前需要处理的问题。
+ * `前缀:目标` 形式的问题码以前缀收录，文案中的 {target} 由界面替换为可读名称。
+ */
+export const SCENARIO_BLOCKER_TERMS: TermDict = {
+  incomplete_snapshot: {
+    label: '知识版本不完整',
+    description: '该版本有内容解析失败，请重新同步仓库后再设计。',
+  },
+  missing_design: {
+    label: '还没有场景内容',
+    description: 'AI 没有返回场景，请手工补充后再审核。',
+  },
+  missing_symbols: {
+    label: '没有选择可复用的测试封装',
+    description: '请编辑场景，至少选择一个测试夹具、接口客户端或页面对象。',
+  },
+  missing_cleanup: {
+    label: '缺少数据清理方案',
+    description: '当前目录要求清理效果经过验证。请选用已验证的测试夹具，或在项目设置中调整清理策略。',
+  },
+  open_gaps: {
+    label: '还有内容待补充',
+    description: '请处理「还缺少」中的内容后再确认。',
+  },
+  missing_expectation: {
+    label: '缺少预期结果',
+    description: '请至少写一条预期结果，并注明依据来自哪里。',
+  },
+  conflicting_requirements: {
+    label: '需求或期望存在冲突',
+    description: '需求、参考资料或预期结果互相矛盾，请核对后修改。',
+  },
+  already_covered: {
+    label: '已有相似用例',
+    description: '操作、条件、输入和预期都与已有用例一致，建议标记重复。',
+  },
+  test_identity_unverified: {
+    label: '相似用例需要人工核对',
+    description: '匹配到的用例可能被移动或改名，请先确认它是否仍然有效。',
+  },
+  insufficient_evidence: {
+    label: '无法判断是否已有覆盖',
+    description: '已有用例缺少说明，暂时无法比较。请在知识库中为相关用例补充团队约定。',
+  },
+  dependency_limit: {
+    label: '选用的测试封装过多',
+    description: '展开后的依赖超过上限，请减少选用数量。',
+  },
+  invalid_symbol: {
+    label: '「{target}」不能在这里使用',
+    description: '它不在当前测试目录的可用范围内，请更换。',
+  },
+  dependency_cycle: {
+    label: '「{target}」存在循环依赖',
+    description: '请检查仓库代码，或更换其他测试封装。',
+  },
+  ambiguous_symbol: {
+    label: '「{target}」有多个同名定义',
+    description: '无法确定该用哪一个，请更换其他测试封装。',
+  },
+  unresolved_symbol: {
+    label: '「{target}」的用法无法识别',
+    description: '它的参数或依赖无法确认，请更换其他测试封装。',
+  },
+  cleanup_failed: {
+    label: '「{target}」清理数据失败',
+    description: '最近一次运行后仍有数据残留，请先修复。',
+  },
+  cleanup_unverified: {
+    label: '「{target}」的数据清理未验证',
+    description: '它会写入数据，但没有证据表明能清理干净。',
+  },
+  invalid_source: {
+    label: '预期结果找不到依据',
+    description: '在「{target}」中没有找到对应的原文，请修改预期或更换依据。',
+  },
+};
+
+/** AI 用例设计第三步：验证状态 */
+export const VERIFY_STATE_TERMS: TermDict = {
+  waiting: { label: '等待 CI' },
+  running: { label: '验证中' },
+  passed: { label: '通过' },
+  failed: { label: '失败' },
 };
 
 /** 回归任务状态 */

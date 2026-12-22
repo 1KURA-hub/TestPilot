@@ -1408,7 +1408,7 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
 
     // 1. pytest API generation: cleanup residue blocks Draft PR
     await page.goto('/generations/701');
-    await expect(page.getByText('尚未通过完整隔离验证').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('还没有通过验证').first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: '申请创建 Draft PR' })).toBeDisabled();
 
     // 2. pytest merged with skipped regression is NOT admitted

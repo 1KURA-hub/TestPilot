@@ -727,39 +727,50 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
     // 1. Unauthorized confirmed scenario shows disabled reason & default dark theme
     await page.goto('/scenarios/1');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByText('未授权 pytest 原生生成意图')).toBeVisible();
+    await expect(page.getByText('确认时没有授权生成测试代码')).toBeVisible();
+    await expect(page.getByRole('button', { name: '生成并验证' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '编辑场景' })).toBeVisible();
+    await page.getByRole('button', { name: '生成条件' }).click();
     await expect(page.getByText('acme/devflow-v45 · 快照 #7')).toBeVisible();
-    await expect(page.getByRole('button', { name: '发起 pytest 原生生成' })).toBeDisabled();
+    await expect(page.getByText('native_generation_not_authorized')).toBeVisible();
 
     // 2. Playwright scenario shows unsupported_framework
     await page.goto('/scenarios/2');
-    await expect(page.getByText('当前框架暂不支持')).toBeVisible();
+    await expect(page.getByText('暂不支持这种测试框架')).toBeVisible();
+    await page.getByRole('button', { name: '生成条件' }).click();
     await expect(page.getByText('unsupported_framework')).toBeVisible();
 
     // 3. Draft scenario shows approval_required
     await page.goto('/scenarios/3');
-    await expect(page.getByText('场景尚未确认或存在未解决阻塞项')).toBeVisible();
+    await expect(page.getByText('缺少数据清理方案')).toBeVisible();
+    await page.getByRole('button', { name: '验证与提交' }).click();
+    await expect(page.getByText('场景还没有确认')).toBeVisible();
+    await expect(page.getByRole('button', { name: '生成并验证' })).toHaveCount(0);
+    await page.getByRole('button', { name: '返回审核场景' }).click();
+    await expect(page.getByText('缺少数据清理方案')).toBeVisible();
 
     // 4. Authorize pytest native intent -> start generation (waiting) -> idempotent replay
     await page.goto('/scenarios/4');
     await page.getByRole('button', { name: '确认并授权生成' }).first().click();
-    const modal = page.locator('.ant-modal').filter({ hasText: '确认并授权 pytest 原生生成' });
+    const modal = page.locator('.ant-modal').filter({ hasText: '确认并授权生成接口测试' });
     await expect(modal).toBeVisible();
     await expect(modal.locator('#native-status')).toHaveValue('404');
     await modal.getByRole('button', { name: '添加参数' }).click();
     await modal.getByLabel('参数名').fill('material');
     await modal.getByLabel('参数值').fill('silver');
     await expect(modal.getByText('test_lookup')).toBeVisible();
-    await modal.getByRole('button', { name: '确认并冻结生成意图' }).click();
-    await expect(page.getByText('已就绪')).toBeVisible();
+    await modal.getByRole('button', { name: '确认并授权' }).click();
+    await expect(page.getByText('可以生成测试了')).toBeVisible();
 
-    await page.getByRole('button', { name: '发起 pytest 原生生成' }).click();
-    await expect(page.getByRole('heading', { name: 'Generation #501' })).toBeVisible();
-    await expect(page.getByText('等候受信 CI Runner 领取任务（Runner 未启动或排队中）')).toBeVisible();
-    await expect(page.getByText('暂无回报证据')).toBeVisible();
+    await page.getByRole('button', { name: '生成并验证' }).click();
+    await expect(page.getByRole('heading', { name: '生成任务 #501' })).toBeVisible();
+    await expect(page.getByTestId('verify-state')).toHaveText('等待 CI');
+    await expect(page.getByText('等待仓库 CI 开始执行')).toBeVisible();
+    await expect(page.getByText('还没有验证结果')).toBeVisible();
 
-    await page.getByRole('button', { name: '重放生成任务（幂等）' }).click();
-    await expect(page.getByText('已幂等重放现有生成任务 #501')).toBeVisible();
+    await page.getByRole('button', { name: '生成条件' }).click();
+    await page.getByRole('button', { name: '重新提交生成请求' }).click();
+    await expect(page.getByText('已返回现有的生成任务 #501，同一版本不会重复创建')).toBeVisible();
     expect(startCalls).toBe(2);
 
     // 5. Zero collection blocked
@@ -770,16 +781,17 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
 
     // 6. Assertion failed (product bug)
     await page.goto('/generations/602');
-    await expect(page.getByText('断言失败（产品缺陷）· 已保留失败证据')).toBeVisible();
+    await expect(page.getByTestId('verify-state')).toHaveText('失败');
+    await expect(page.getByText('测试没有通过，可能是产品缺陷')).toBeVisible();
     await expect(page.getByText('首次失败：第 1 次验证')).toBeVisible();
     await expect(page.getByRole('button', { name: '重试生成任务' })).toBeDisabled();
 
     // 7. Targets passed 3/3 but cleanup blocked (no skip cleanup control)
     await page.goto('/generations/603');
     await expect(
-      page.getByText('目标用例 3 次验证已通过，但数据清理失败或存在残留 —— 发布已阻断'),
+      page.getByText('测试已通过，但测试数据没有清理干净，不能提交'),
     ).toBeVisible();
-    await expect(page.getByText('3/3 通过').first()).toBeVisible();
+    await expect(page.getByTestId('verify-summary').getByText('3/3 次通过')).toBeVisible();
     await expect(page.getByText('清理阻断 · 不可跳过')).toBeVisible();
     await expect(page.getByText('存在残留 (present)')).toBeVisible();
     await expect(page.getByText('残留未知 (unknown)')).toBeVisible();
@@ -788,26 +800,31 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
 
     // 8. Expired lease -> retry creates attempt #2 waiting
     await page.goto('/generations/604');
-    await expect(page.getByText('Runner 租约已超时过期')).toBeVisible();
+    await expect(page.getByText('CI 没有在规定时间内返回结果')).toBeVisible();
     await expect(page.getByRole('button', { name: '重试生成任务' })).toBeEnabled();
     await page.getByRole('button', { name: '重试生成任务' }).click();
     expect(retryCalls).toBe(1);
     await expect(page.getByRole('tab', { name: /#2/ })).toBeVisible();
-    await expect(page.getByText('等候受信 CI Runner 领取任务（Runner 未启动或排队中）')).toBeVisible();
+    await expect(page.getByText('等待仓库 CI 开始执行')).toBeVisible();
     await page.getByRole('tab', { name: /#1/ }).click();
-    await expect(page.getByText('Runner 租约已超时过期')).toBeVisible();
+    await expect(page.getByText('CI 没有在规定时间内返回结果')).toBeVisible();
 
     // 9. Stale generation locks retry
     await page.goto('/generations/605');
-    await expect(page.getByText('生成任务已过期（stale）')).toBeVisible();
+    await expect(page.getByText('场景或知识版本已更新，这次验证不再有效')).toBeVisible();
     await expect(page.getByRole('button', { name: '重试生成任务' })).toBeDisabled();
 
     // 10. Verified pass & switch to light theme
     await page.goto('/generations/606');
-    await expect(page.getByText('隔离验证与数据清理全部通过（verified）')).toBeVisible();
+    await expect(page.getByTestId('verify-state')).toHaveText('通过');
+    await expect(page.getByText('验证通过', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('verify-summary').getByText('已清理')).toBeVisible();
+    // 通过时技术证据默认收起
+    await expect(page.getByText('清理通过 · 无残留')).toHaveCount(0);
+    await page.getByRole('button', { name: '执行详情' }).click();
     await expect(page.getByText('清理通过 · 无残留')).toBeVisible();
     await expect(page.getByText('已检出断言失败')).toBeVisible();
-    await expect(page.getByRole('link', { name: '查看 GitHub Actions 运行报告' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: '查看 CI 运行报告' })).toHaveAttribute(
       'href',
       'https://github.com/acme/devflow-v45/actions/runs/706',
     );
@@ -815,7 +832,7 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
     await expect(page.getByText('silver')).toHaveCount(0);
     await page.getByRole('button', { name: '切换浅色主题' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.getByRole('heading', { name: 'Generation #606' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '生成任务 #606' })).toBeVisible();
 
     // 11. 403 / 404 / 500 retry
     await page.goto('/generations/403');
@@ -825,7 +842,7 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
     await page.goto('/generations/500');
     await expect(page.getByText('加载生成任务失败', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByRole('heading', { name: 'Generation #606' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '生成任务 #606' })).toBeVisible();
 
     // 12. Project settings ci:generate dedicated token validation
     await page.goto('/settings');
@@ -847,7 +864,7 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
     await page.getByRole('button', { name: 'V45-Project-B' }).click();
     await expect(page).toHaveURL(/\/design$/);
     await expect(page.getByText('当前项目尚未接入任何 GitHub 仓库')).toBeVisible();
-    await expect(page.getByText('Generation #606')).toHaveCount(0);
+    await expect(page.getByText('生成任务 #606')).toHaveCount(0);
   });
 
   test('guest mode shows guidance on /generations/:id', async ({ page }) => {
@@ -882,10 +899,10 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await page.goto('/generations/501');
-    await expect(
-      page.getByText('免登录演示模式不支持外部仓库的原生测试生成与隔离验证'),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: '前往项目设置登录' })).toBeVisible();
+    // 免登录演示账号已停用，按未登录处理：由应用框架统一引导登录
+    await expect(page.getByText('欢迎使用 TestPilot AI')).toBeVisible();
+    await expect(page.getByRole('button', { name: '登录账号' })).toBeVisible();
+    await expect(page.getByTestId('verify-state')).toHaveCount(0);
   });
 
   test('live backend smoke test (requires E2E_USERNAME and E2E_PASSWORD)', async ({ page }) => {

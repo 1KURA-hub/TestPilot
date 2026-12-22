@@ -1,39 +1,41 @@
-import { Alert, Input } from 'antd';
+import { Alert, Button, Input, Space } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DESIGN_PATH } from '../config/routes';
 import { createApiClient } from '../api/client';
+import { LoginModal } from '../components/AuthProjectModals';
+import { DesignSteps } from '../components/scenarios/DesignSteps';
+import { ScenarioCaseList } from '../components/scenarios/ScenarioCaseList';
 import {
   ScenarioDesignForm,
   type ScenarioPrefill,
 } from '../components/scenarios/ScenarioDesignForm';
 import { ScenarioReviewPanel } from '../components/scenarios/ScenarioReviewPanel';
 import {
-  COVERAGE_META,
+  describeSource,
   extractScenarioApiError,
-  formatShortSha,
+  findSiblingScenarios,
   isAbortError,
   loadRecentScenarios,
   removeRecentScenario,
   saveRecentScenario,
-  STATUS_META,
   type RecentScenarioEntry,
   type RepositoryView,
   type ScenarioDetail,
 } from '../components/scenarios/scenarioUtils';
 import { StudioIcon } from '../components/StudioIcon';
 import { SymbolDetailDrawer } from '../components/SymbolDetailDrawer';
+import { ActionButton, EmptyState, PageHeader } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
 
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404] });
 
 export function ScenariosPage() {
   const { id } = useParams<{ id?: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
     session,
-    isGuest,
     isReadOnly,
     needsProject,
     projectEpoch,
@@ -48,6 +50,7 @@ export function ScenariosPage() {
     return Number.isInteger(num) && num > 0 ? num : 'invalid';
   }, [id]);
 
+  const [loginOpen, setLoginOpen] = useState(false);
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [reposError, setReposError] = useState<{ status?: number; message: string } | null>(null);
@@ -86,7 +89,7 @@ export function ScenariosPage() {
     setLoadingRepos(true);
     setReposError(null);
     try {
-      const { data, response } = await scopedClient.GET(
+      const { data, error: apiError, response } = await scopedClient.GET(
         '/api/v1/projects/{pid}/repositories',
         {
           params: { path: { pid: projectId } },
@@ -101,8 +104,8 @@ export function ScenariosPage() {
         setRepos([]);
         setReposError({
           status: response.status,
-          message: await extractScenarioApiError(
-            response,
+          message: extractScenarioApiError(
+            apiError,
             response.status === 403
               ? '无权限访问当前项目的仓库列表，请确认使用正式账号并具备项目权限。'
               : response.status === 401
@@ -131,7 +134,7 @@ export function ScenariosPage() {
       setLoadingScenario(true);
       setScenarioError(null);
       try {
-        const { data, response } = await scopedClient.GET('/api/v1/scenarios/{id}', {
+        const { data, error: apiError, response } = await scopedClient.GET('/api/v1/scenarios/{id}', {
           params: { path: { id: scenarioId } },
           signal: controller.signal,
         });
@@ -144,10 +147,10 @@ export function ScenariosPage() {
           setActiveScenario(null);
           setScenarioError({
             status: response.status,
-            message: await extractScenarioApiError(
-              response,
+            message: extractScenarioApiError(
+              apiError,
               response.status === 404
-                ? `未找到 Scenario #${scenarioId}（可能不存在或不属于当前项目）`
+                ? `未找到场景 #${scenarioId}`
                 : response.status === 403
                   ? '无权限查看该场景设计，请确认使用正式账号且具备项目权限。'
                   : response.status === 401
@@ -192,23 +195,23 @@ export function ScenariosPage() {
     setDrawerOpen(false);
     setDrawerRepoId(null);
     setDrawerSid(null);
-    setRecentList(pid !== null && !isGuest ? loadRecentScenarios(pid) : []);
+    setRecentList(pid !== null ? loadRecentScenarios(pid) : []);
 
     if (didSwitchProject && id) {
       navigate(DESIGN_PATH, { replace: true });
     }
 
-    if (pid === null || isGuest) return undefined;
+    if (pid === null) return undefined;
     void loadRepos(pid);
     return () => cancelAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pid, isGuest, projectEpoch, loadRepos, cancelAll]);
+  }, [pid, projectEpoch, loadRepos, cancelAll]);
 
   // Load scenario detail when route param changes
   useEffect(() => {
     scenarioSeqRef.current += 1;
     scenarioAbortRef.current?.abort();
-    if (pid === null || isGuest) return;
+    if (pid === null) return;
     if (routeScenarioId === null) {
       setActiveScenario(null);
       setScenarioError(null);
@@ -220,11 +223,11 @@ export function ScenariosPage() {
       return;
     }
     void loadScenario(routeScenarioId, pid);
-  }, [routeScenarioId, pid, isGuest, projectEpoch, loadScenario]);
+  }, [routeScenarioId, pid, projectEpoch, loadScenario]);
 
   // Support query-param prefill when jumping from Git change impact candidates
   useEffect(() => {
-    if (routeScenarioId !== null || pid === null || isGuest) return;
+    if (routeScenarioId !== null || pid === null) return;
     const repoRaw = searchParams.get('repoId');
     const rootRaw = searchParams.get('root');
     const commitShaRaw = searchParams.get('commitSha');
@@ -247,7 +250,11 @@ export function ScenariosPage() {
         : undefined,
     };
     setPrefill(nextPrefill);
-  }, [routeScenarioId, pid, isGuest, searchParams]);
+  }, [routeScenarioId, pid, projectEpoch, searchParams]);
+
+  // 提交结果返回时用户可能已经打开了其他场景，只有仍在当前场景时才更新页面
+  const routeIdRef = useRef(routeScenarioId);
+  routeIdRef.current = routeScenarioId;
 
   const handleCreated = (detail: ScenarioDetail) => {
     setPrefill(null);
@@ -257,22 +264,13 @@ export function ScenariosPage() {
   };
 
   const handleUpdated = (detail: ScenarioDetail) => {
-    setActiveScenario(detail);
     setRecentList(saveRecentScenario(pid, detail));
-  };
-
-  const handleRedesignFromStale = (staleScenario: ScenarioDetail) => {
-    setPrefill({
-      repositoryId: staleScenario.repository_id,
-      root: staleScenario.request.root,
-      framework: staleScenario.request.framework,
-      target_path: staleScenario.request.target_path,
-      kind: staleScenario.request.kind,
-      requirement: staleScenario.request.requirement,
-      approved_refs: staleScenario.request.approved_refs,
-    });
-    setActiveScenario(null);
-    navigate(DESIGN_PATH);
+    if (detail.id !== routeIdRef.current) return;
+    // 状态变化后按新状态决定停留在哪一步
+    if (detail.current.status !== activeScenario?.current.status) {
+      setSearchParams({}, { replace: true });
+    }
+    setActiveScenario(detail);
   };
 
   const handleJumpById = () => {
@@ -308,121 +306,231 @@ export function ScenariosPage() {
     );
   }, [repos, activeScenario]);
 
+  const goToStep = (step: 'review' | 'verify') => {
+    const params = new URLSearchParams(searchParams);
+    params.set('step', step);
+    setSearchParams(params, { replace: true });
+  };
+
+  // 带着已有场景的需求回到第一步
+  const redesign = (scenario: ScenarioDetail, { keepTarget }: { keepTarget: boolean }) => {
+    const { request, current } = scenario;
+    setPrefill({
+      repositoryId: scenario.repository_id,
+      root: request.root,
+      framework: request.framework,
+      kind: request.kind,
+      requirement: request.requirement,
+      // 同一需求的新场景需要写入新文件，留空后会推荐一个不与已有场景重名的路径
+      target_path: keepTarget ? request.target_path : undefined,
+      references: (request.approved_refs ?? []).map((ref) => {
+        const source = current.evidence.references.find((item) => item.ref === ref);
+        return {
+          ref,
+          title: source ? describeSource(ref, current.evidence.references) : '之前选择的资料',
+          typeLabel: ref.startsWith('note:') ? '团队约定' : '业务资料',
+          snippet: source?.text ?? '',
+        };
+      }),
+    });
+    navigate(DESIGN_PATH);
+  };
+
+  const header = (
+    <PageHeader
+      title="AI 用例设计"
+      description="描述想测试的内容，AI 生成测试场景，审核后由仓库 CI 验证并提交 PR。"
+      secondaryActions={
+        routeScenarioId !== null && session && !isReadOnly ? (
+          <ActionButton
+            icon={<StudioIcon name="plus" size={14} />}
+            onClick={() => {
+              setPrefill(null);
+              navigate(DESIGN_PATH);
+            }}
+          >
+            新建设计
+          </ActionButton>
+        ) : undefined
+      }
+    />
+  );
+
   if (sessionLoading) {
     return (
       <>
-        <div className="intro">
-          <div>
-            <h1>AI 用例设计</h1>
-          </div>
-        </div>
+        {header}
         <div className="empty">正在加载...</div>
       </>
     );
   }
 
-  if (!session) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>AI 用例设计</h1>
-            <div className="lead">基于项目工程知识分析已有覆盖，审核可复用封装与场景意图</div>
-          </div>
-        </div>
-        <div className="empty">请先登录正式账号以使用 AI 用例设计</div>
-      </>
-    );
-  }
-
-  if (isGuest) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>AI 用例设计</h1>
-            <div className="lead">基于项目工程知识分析已有覆盖，审核可复用封装与场景意图</div>
-          </div>
-        </div>
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="免登录演示模式不支持基于外部仓库的 AI 用例设计"
-          description="请使用正式账号登录并接入 GitHub 仓库、同步知识快照后，即可发起需求/接口/变更驱动的覆盖分析与人工审核。"
-        />
-        <div className="row wrap gap8">
-          <button type="button" className="btn primary" onClick={() => navigate('/settings')}>
-            <StudioIcon name="user" size={15} />
-            前往项目设置登录
-          </button>
-          <button type="button" className="btn" onClick={() => navigate('/knowledge')}>
-            查看知识库
-          </button>
-        </div>
-      </>
-    );
-  }
-
+  // 未登录时由 AppLayout 统一显示登录引导，不会渲染到这里
   if (needsProject || pid === null) {
     return (
       <>
-        <div className="intro">
-          <div>
-            <h1>AI 用例设计</h1>
-          </div>
-        </div>
+        {header}
         <div className="empty">请先创建或选择一个项目</div>
       </>
     );
   }
 
+  const openScenario = (scenarioId: number) => navigate(`${DESIGN_PATH}/${scenarioId}`);
+  const openById = (
+    <Input.Search
+      style={{ width: 210 }}
+      size="small"
+      aria-label="按编号打开场景"
+      placeholder="按编号打开，如 42"
+      enterButton={<Button autoInsertSpace={false}>打开</Button>}
+      value={jumpInput}
+      onChange={(event) => setJumpInput(event.target.value)}
+      onSearch={handleJumpById}
+    />
+  );
+
+  const renderScenario = () => {
+    if (loadingScenario && !activeScenario) return <div className="empty">正在加载场景...</div>;
+    if (scenarioError) {
+      return (
+        <Alert
+          type="error"
+          showIcon
+          message={
+            scenarioError.status === 403
+              ? '无权限查看该场景'
+              : scenarioError.status === 404
+                ? '场景不存在或不属于当前项目'
+                : '加载场景失败'
+          }
+          description={scenarioError.message}
+          action={
+            <Space>
+              {typeof routeScenarioId === 'number' ? (
+                <ActionButton onClick={() => void loadScenario(routeScenarioId, pid)}>重试</ActionButton>
+              ) : null}
+              <ActionButton onClick={() => navigate(DESIGN_PATH)}>
+                {isReadOnly ? '返回案例列表' : '新建设计'}
+              </ActionButton>
+            </Space>
+          }
+        />
+      );
+    }
+    if (!activeScenario) return null;
+    // 未指定步骤时：已确认的场景进入验证，其余停留在审核
+    const requested = searchParams.get('step');
+    const step =
+      requested === 'review' || requested === 'verify'
+        ? requested
+        : activeScenario.current.status === 'confirmed' && !activeScenario.stale
+          ? 'verify'
+          : 'review';
+    return (
+      <>
+        <DesignSteps
+          current={step}
+          onSelect={{
+            describe: isReadOnly ? undefined : () => redesign(activeScenario, { keepTarget: true }),
+            review: () => goToStep('review'),
+            verify: () => goToStep('verify'),
+          }}
+        />
+        <ScenarioReviewPanel
+          key={activeScenario.id}
+          scenario={activeScenario}
+          step={step}
+          repoName={repoNameMap.get(activeScenario.repository_id)}
+          activeRoot={activeScenarioRoot}
+          refreshing={loadingScenario}
+          siblings={findSiblingScenarios(recentList, activeScenario)}
+          onRefresh={() => {
+            if (typeof routeScenarioId === 'number') void loadScenario(routeScenarioId, pid);
+          }}
+          onUpdated={handleUpdated}
+          onGoToStep={goToStep}
+          onRedesign={(options) => redesign(activeScenario, options)}
+          onOpenScenario={openScenario}
+          onInspectSymbol={handleInspectSymbol}
+        />
+      </>
+    );
+  };
+
+  const renderReadOnly = () => (
+    <div className="ds-page">
+      <div className="ds-row">
+        <span className="ds-hint">当前为只读模式，可以查看已有设计案例和审核过程。</span>
+        <ActionButton onClick={() => setLoginOpen(true)}>登录</ActionButton>
+      </div>
+      <section className="ds-field">
+        <div className="ds-label">
+          <h2 className="ds-heading">已有设计案例</h2>
+          {openById}
+        </div>
+        {recentList.length > 0 ? (
+          <ScenarioCaseList items={recentList} label="已有设计案例" onOpen={openScenario} />
+        ) : (
+          <EmptyState
+            compact
+            title="还没有可以展示的案例"
+            reason="这里显示在本浏览器中打开过的设计。如果有案例链接或编号，可以直接打开。"
+          />
+        )}
+      </section>
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+    </div>
+  );
+
+  const renderForm = () => {
+    if (loadingRepos && repos.length === 0) {
+      return <div className="empty">正在加载已接入仓库...</div>;
+    }
+    if (repos.length === 0) {
+      return reposError ? null : (
+        <EmptyState
+          title="当前项目尚未接入任何 GitHub 仓库"
+          reason="接入仓库并完成一次同步后，就可以开始设计用例。"
+          action={
+            <ActionButton variant="primary" onClick={() => navigate('/settings')}>
+              前往项目设置 → 仓库接入
+            </ActionButton>
+          }
+        />
+      );
+    }
+    return (
+      <>
+        <DesignSteps current="describe" />
+        <ScenarioDesignForm
+          repos={repos}
+          recent={recentList}
+          initialPrefill={prefill}
+          onCreated={handleCreated}
+        />
+        <section className="ds-field" style={{ maxWidth: 860, marginTop: 36 }}>
+          <div className="ds-label">
+            <h2 className="ds-heading">最近的设计</h2>
+            {openById}
+          </div>
+          {recentList.length > 0 ? (
+            <ScenarioCaseList
+              items={recentList}
+              label="最近的设计"
+              onOpen={openScenario}
+              onRemove={(scenarioId) => setRecentList(removeRecentScenario(pid, scenarioId))}
+            />
+          ) : (
+            <p className="ds-hint">在本浏览器中创建或打开过的场景会显示在这里。</p>
+          )}
+        </section>
+      </>
+    );
+  };
+
   return (
     <>
-      <div className="intro">
-        <div>
-          <h1>AI 用例设计</h1>
-          <div className="lead">
-            先核对已有覆盖、引用原文与可复用封装，再审核场景意图。确认场景不代表已生成脚本、已验证或已入库。
-          </div>
-        </div>
-        <div className="group row wrap gap6">
-          <Input
-            size="small"
-            style={{ width: 150 }}
-            placeholder="按 ID 打开，如 42"
-            value={jumpInput}
-            onChange={(e) => setJumpInput(e.target.value)}
-            onPressEnter={handleJumpById}
-            aria-label="按场景 ID 打开"
-          />
-          <button type="button" className="btn sm" onClick={handleJumpById}>
-            打开
-          </button>
-          {!isReadOnly ? (
-            <button
-              type="button"
-              className="btn primary sm"
-              onClick={() => {
-                setPrefill(null);
-                navigate(DESIGN_PATH);
-              }}
-            >
-              <StudioIcon name="plus" size={14} />
-              新建设计
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      {isReadOnly ? (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="当前为只读模式，可查看已有测试设计，登录后可发起 AI 设计与审核"
-        />
-      ) : null}
+      {header}
 
       {reposError ? (
         <Alert
@@ -431,184 +539,15 @@ export function ScenariosPage() {
           style={{ marginBottom: 16 }}
           message={reposError.status === 403 ? '无权限访问' : '加载仓库失败'}
           description={reposError.message}
-          action={
-            <button type="button" className="btn sm" onClick={() => void loadRepos(pid)}>
-              重试
-            </button>
-          }
+          action={<ActionButton onClick={() => void loadRepos(pid)}>重试</ActionButton>}
         />
       ) : null}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(230px, 270px) minmax(0, 1fr)',
-          gap: 18,
-          alignItems: 'start',
-        }}
-        className="aitp-scenarios-grid"
-      >
-        {/* Left: Project-scoped recent scenarios */}
-        <aside
-          style={{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 12,
-            padding: 14,
-            display: 'grid',
-            gap: 10,
-          }}
-          aria-label="近期场景"
-        >
-          <div className="between">
-            <span className="sm bold">近期场景（本项目）</span>
-            <span className="tiny muted font-mono">{recentList.length}</span>
-          </div>
-          {recentList.length === 0 ? (
-            <div className="tiny muted" style={{ padding: '12px 4px' }}>
-              暂无本地记录。发起设计或通过 ID 打开场景后将显示在此处（始终以服务端实时状态为准）。
-            </div>
-          ) : (
-            <div className="stack gap6">
-              {recentList.map((item) => {
-                const active = routeScenarioId === item.id;
-                const st = STATUS_META[item.status];
-                const cov = COVERAGE_META[item.coverage];
-                return (
-                  <div
-                    key={item.id}
-                    style={{
-                      border: `1px solid ${active ? 'var(--accent-indigo-border)' : 'var(--border-subtle)'}`,
-                      background: active ? 'var(--accent-indigo-soft)' : 'var(--bg-inset)',
-                      borderRadius: 8,
-                      padding: '8px 10px',
-                      display: 'grid',
-                      gap: 5,
-                    }}
-                  >
-                    <div className="between" style={{ gap: 6 }}>
-                      <button
-                        type="button"
-                        className="quiet sm bold"
-                        style={{
-                          padding: 0,
-                          textAlign: 'left',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          flex: 1,
-                        }}
-                        onClick={() => navigate(`${DESIGN_PATH}/${item.id}`)}
-                      >
-                        #{item.id} · {item.goal}
-                      </button>
-                      <button
-                        type="button"
-                        className="icon"
-                        style={{ width: 20, height: 20 }}
-                        aria-label={`移除场景 #${item.id}`}
-                        onClick={() => setRecentList(removeRecentScenario(pid, item.id))}
-                      >
-                        <StudioIcon name="close" size={11} />
-                      </button>
-                    </div>
-                    <div className="row wrap gap4">
-                      <span className={`${st.cls} tiny`}>{st.label}</span>
-                      <span className={`${cov.cls} tiny`}>{cov.label}</span>
-                      {item.stale ? <span className="pill bad tiny">过期</span> : null}
-                    </div>
-                    <div className="tiny muted font-mono">
-                      v{item.version} · {item.framework} · {formatShortSha(item.commit_sha)}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </aside>
-
-        {/* Right: Design form or Scenario review panel */}
-        <section style={{ minWidth: 0 }}>
-          {routeScenarioId !== null ? (
-            loadingScenario && !activeScenario ? (
-              <div className="empty">正在加载 Scenario #{String(routeScenarioId)}...</div>
-            ) : scenarioError ? (
-              <div className="stack gap12">
-                <Alert
-                  type="error"
-                  showIcon
-                  message={
-                    scenarioError.status === 403
-                      ? '无权限查看该场景'
-                      : scenarioError.status === 404
-                        ? '场景不存在或不属于当前项目'
-                        : '加载场景失败'
-                  }
-                  description={scenarioError.message}
-                  action={
-                    <div className="row gap6">
-                      {typeof routeScenarioId === 'number' ? (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => void loadScenario(routeScenarioId, pid)}
-                        >
-                          重试
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="btn primary sm"
-                        onClick={() => navigate(DESIGN_PATH)}
-                      >
-                        发起新设计
-                      </button>
-                    </div>
-                  }
-                />
-              </div>
-            ) : activeScenario ? (
-              <ScenarioReviewPanel
-                scenario={activeScenario}
-                repoName={repoNameMap.get(activeScenario.repository_id)}
-                activeRoot={activeScenarioRoot}
-                refreshing={loadingScenario}
-                onRefresh={() => {
-                  if (typeof routeScenarioId === 'number') {
-                    void loadScenario(routeScenarioId, pid);
-                  }
-                }}
-                onUpdated={handleUpdated}
-                onRedesignFromStale={handleRedesignFromStale}
-                onInspectSymbol={handleInspectSymbol}
-              />
-            ) : null
-          ) : loadingRepos && repos.length === 0 ? (
-            <div className="empty">正在加载已接入仓库...</div>
-          ) : repos.length === 0 && !reposError ? (
-            <div className="empty">
-              <div className="mb">当前项目尚未接入任何 GitHub 仓库</div>
-              <div className="sm muted mb">
-                请先在项目设置中绑定仓库并同步工程知识快照，再发起 AI 用例设计。
-              </div>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => navigate('/settings')}
-              >
-                前往项目设置 → 仓库接入
-              </button>
-            </div>
-          ) : (
-            <ScenarioDesignForm
-              projectId={pid}
-              repos={repos}
-              initialPrefill={prefill}
-              onCreated={handleCreated}
-            />
-          )}
-        </section>
-      </div>
+      {routeScenarioId !== null
+        ? renderScenario()
+        : isReadOnly
+          ? renderReadOnly()
+          : renderForm()}
 
       <SymbolDetailDrawer
         repoId={drawerRepoId}

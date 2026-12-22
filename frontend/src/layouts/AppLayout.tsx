@@ -139,9 +139,9 @@ export function AppLayout() {
       : taskMatch && taskMatch[1]
         ? `#${taskMatch[1]}`
         : scenarioMatch && scenarioMatch[1]
-          ? `Scenario #${scenarioMatch[1]}`
+          ? `场景 #${scenarioMatch[1]}`
           : generationMatch && generationMatch[1]
-            ? `Generation #${generationMatch[1]}`
+            ? `生成任务 #${generationMatch[1]}`
             : null;
 
   const projectDisplayName =

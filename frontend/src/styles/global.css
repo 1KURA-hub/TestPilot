@@ -2225,9 +2225,3 @@ button.studio-listrow:hover {
     font-size: 36px;
   }
 }
-
-@media (max-width: 960px) {
-  .aitp-scenarios-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-}

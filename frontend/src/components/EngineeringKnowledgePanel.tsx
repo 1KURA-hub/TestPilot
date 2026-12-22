@@ -10,8 +10,8 @@ import {
   formatShortSha,
   safeGithubUrl,
   SYMBOL_KIND_LABEL,
-  SymbolDetailDrawer,
-} from './SymbolDetailDrawer';
+} from './symbolUtils';
+import { SymbolDetailDrawer } from './SymbolDetailDrawer';
 
 type RepositoryView = ApiSchemas['RepositoryView'];
 type Knowledge = ApiSchemas['Knowledge'];

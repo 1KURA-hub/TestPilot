@@ -1,11 +1,15 @@
-import { Alert, Modal, Tooltip } from 'antd';
+import { Alert, Modal } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
+import { useSession } from '../../contexts/SessionContext';
+import '../scenarios/design.css';
+import { TEST_TYPE_LABEL } from '../scenarios/scenarioUtils';
 import { StudioIcon } from '../StudioIcon';
+import { ActionButton, MetaList, StatusBadge, TechDetails, type StatusKind } from '../ui';
 import {
-  extractScenarioApiError,
+  extractGenerationApiError,
   formatShortHash,
   formatShortSha,
   isAbortError,
@@ -21,40 +25,41 @@ import {
   getPrNumber,
   getPublicationLifecycleStages,
   PUBLICATION_STATUS_META,
+  PUBLISH_BLOCKER_META,
   PULL_EVENT_STATE_LABEL,
   REGRESSION_OUTCOME_META,
   type LifecycleVisual,
   type Publication,
+  type PublicationRegression,
 } from './publicationUtils';
 
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422, 500] });
-
-function extractApiErrorFromPayload(payload: unknown): string | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const obj = payload as { error?: { message?: unknown }; detail?: unknown };
-  if (typeof obj.error?.message === 'string' && obj.error.message.trim()) {
-    return obj.error.message;
-  }
-  if (typeof obj.detail === 'string' && obj.detail.trim()) {
-    return obj.detail;
-  }
-  return null;
-}
-
-const cardStyle: React.CSSProperties = {
-  background: 'var(--bg-card)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 12,
-  padding: 16,
-  display: 'grid',
-  gap: 12,
-};
 
 const insetStyle: React.CSSProperties = {
   background: 'var(--bg-inset)',
   border: '1px solid var(--border-subtle)',
   borderRadius: 10,
   padding: '10px 12px',
+};
+
+const PUBLICATION_STATUS_KIND: Record<Publication['status'], StatusKind> = {
+  requested: 'running',
+  draft: 'pending_review',
+  review: 'pending_review',
+  rejected: 'failed',
+  closed: 'failed',
+  changed: 'flaky_passed',
+  merged: 'running',
+  admitted: 'passed',
+  removed: 'skipped',
+};
+
+const REGRESSION_OUTCOME_KIND: Record<PublicationRegression['outcome'], StatusKind> = {
+  passed: 'passed',
+  failed: 'failed',
+  skipped: 'skipped',
+  uncollected: 'flaky_passed',
+  missing: 'flaky_passed',
 };
 
 function lifecycleColors(state: LifecycleVisual): {
@@ -118,6 +123,7 @@ export function PublicationSection({
   onInspectSymbol,
 }: PublicationSectionProps) {
   const navigate = useNavigate();
+  const { isReadOnly } = useSession();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<{
@@ -184,17 +190,15 @@ export function PublicationSection({
         setConfirmOpen(false);
         const fallback =
           response.status === 409
-            ? '当前不满足发布条件（可能基线提交已漂移、任务已过期或验证证据不完整），请刷新最新状态后核查。'
+            ? '当前不满足提交条件，请刷新后查看原因。'
             : response.status === 403
-              ? '无权限申请创建 Draft PR，请确认当前账号拥有项目权限且任务已获授权。'
+              ? '当前账号没有权限创建 Draft PR。'
               : response.status === 401
                 ? '会话已过期，请重新登录后重试。'
                 : '申请创建 Draft PR 失败，请稍后重试。';
         setPublishError({
           status: response.status,
-          message:
-            extractApiErrorFromPayload(apiError) ??
-            (await extractScenarioApiError(response, fallback)),
+          message: extractGenerationApiError(apiError, fallback, PUBLISH_BLOCKER_META),
         });
       }
     } catch (err) {
@@ -217,14 +221,8 @@ export function PublicationSection({
             type="info"
             showIcon
             data-testid="publication-banner"
-            message="已申请发布，等候受信 CI 工作流创建 Draft PR"
-            description={
-              <span>
-                平台仅登记发布请求并锁定独立分支 <code className="font-mono">{publication.head_branch}</code>{' '}
-                与候选哈希 <code className="font-mono">{formatShortHash(publication.candidate_sha256)}</code>。
-                请在仓库触发携带 <code>ci:publish</code> 专用凭证的工作流；同一任务与候选哈希只会创建唯一 Draft PR，不会自动合并。
-              </span>
-            }
+            message="已申请，等待仓库 CI 创建 Draft PR"
+            description="请在 GitHub 上运行发布工作流。同一个生成任务只会创建一个 Draft PR，不会自动合并。"
           />
         );
       case 'draft':
@@ -236,7 +234,7 @@ export function PublicationSection({
             message={
               prNumber ? `Draft PR #${prNumber} 已创建，等待人工审核` : 'Draft PR 已创建，等待人工审核'
             }
-            description="候选测试目前位于独立分支 Draft PR 中，尚未合入默认分支，不计入正式回归总数。平台不提供自动合并能力，请人工审查差异、验证及清理证据后决定是否合并。"
+            description="新测试还没有合入默认分支，不计入正式回归用例。请核对代码改动和验证结果，再决定是否合并；平台不会自动合并。"
           />
         );
       case 'review':
@@ -248,7 +246,7 @@ export function PublicationSection({
             message={
               prNumber ? `PR #${prNumber} 审核中（仍需人工合并）` : 'PR 审核中（仍需人工合并）'
             }
-            description="请完成人工评审并手动合并。合并后仍须等待默认分支同步与常规全量回归实际收集并执行该测试，才会标记为已入库。"
+            description="请完成审核并手动合并。合并后，默认分支的完整回归实际执行过这条测试，才会标记为已入库。"
           />
         );
       case 'rejected':
@@ -258,7 +256,7 @@ export function PublicationSection({
             showIcon
             data-testid="publication-banner"
             message="PR 审核已驳回（未入库）"
-            description="人工审核已驳回本次 Draft PR，候选测试未合入默认分支，也不计入正式回归总数。请回到场景修订并重新执行验证。"
+            description="新测试没有合入默认分支，不计入正式回归用例。请根据审核意见修改场景，再重新验证。"
           />
         );
       case 'closed':
@@ -268,7 +266,7 @@ export function PublicationSection({
             showIcon
             data-testid="publication-banner"
             message="PR 未合并已关闭（未入库）"
-            description="该 Draft PR 在合并前已关闭，候选测试未入库。历史验证、审批摘要与观测事件已保留供审计。"
+            description="Draft PR 在合并前已关闭，新测试没有入库。之前的验证和审核记录仍可查看。"
           />
         );
       case 'changed':
@@ -278,7 +276,7 @@ export function PublicationSection({
             showIcon
             data-testid="publication-banner"
             message="PR 分支已变更，旧验证结果失效（禁止直接入库）"
-            description="远端 PR 头提交与已验证的候选哈希不一致，已阻止旧审批结果合并入库。请同步最新代码并在场景下重新验证。"
+            description="PR 中的代码与验证时不一致，之前的结论不能用于入库。请同步最新代码后重新验证。"
           />
         );
       case 'merged': {
@@ -289,7 +287,7 @@ export function PublicationSection({
               showIcon
               data-testid="publication-banner"
               message="已合并待回归 · 尚未确认入库"
-              description="PR 已人工合并至默认分支，但尚未收到默认分支同步与常规回归运行证据。仅有合并记录不能证明测试已入库。"
+              description="PR 已合并，但还没有收到默认分支的回归结果。只有合并记录不能证明测试已入库。"
             />
           );
         }
@@ -300,7 +298,7 @@ export function PublicationSection({
               showIcon
               data-testid="publication-banner"
               message="合并后未发现新增用例 · 尚未入库"
-              description="已完成默认分支常规回归对账，但默认分支快照中未找到匹配路径与名称的新测试定义，仍未计入已入库资产。"
+              description="默认分支中没有找到同名同路径的新测试。请确认合并的内容是否完整。"
             />
           );
         }
@@ -310,8 +308,8 @@ export function PublicationSection({
               type="warning"
               showIcon
               data-testid="publication-banner"
-              message="默认分支未收集到该用例（0 实例）· 尚未入库"
-              description="默认分支快照中虽存在测试定义，但常规回归实际收集实例为 0，不能证明已入库。请检查测试发现规则与筛选配置。"
+              message="默认分支未收集到该用例 · 尚未入库"
+              description="默认分支中有这条测试，但回归没有执行它。请检查文件命名规则和用例筛选配置。"
             />
           );
         }
@@ -321,8 +319,8 @@ export function PublicationSection({
               type="warning"
               showIcon
               data-testid="publication-banner"
-              message="默认分支常规回归仅跳过（skipped）· 尚未入库"
-              description="新增用例在常规回归中被标记为 skipped，仅跳过或选择性试跑不能证明已入库，当前保持已合并待回归状态。"
+              message="默认分支常规回归仅跳过 · 尚未入库"
+              description="回归跳过了这条测试，没有实际执行，不能证明已入库。请检查跳过条件。"
             />
           );
         }
@@ -332,7 +330,7 @@ export function PublicationSection({
             showIcon
             data-testid="publication-banner"
             message="已合并待回归 · 等待完整常规回归确认"
-            description="仅当默认分支常规全量回归实际收集并执行该新增测试时，才会标记为已入库。"
+            description="默认分支的完整回归实际执行过这条测试后，才会标记为已入库。"
           />
         );
       }
@@ -344,7 +342,7 @@ export function PublicationSection({
               showIcon
               data-testid="publication-banner"
               message="已入库（最近常规回归执行失败）"
-              description="默认分支常规回归已确认收集并实际执行该测试，但执行结果为失败。已保留失败状态，请点击下方测试任务或运行报告排查根因。"
+              description="默认分支的回归已执行这条测试，但结果是失败。请打开下方的测试任务或报告排查原因。"
             />
           );
         }
@@ -354,7 +352,7 @@ export function PublicationSection({
             showIcon
             data-testid="publication-banner"
             message="已入库 · 默认分支常规回归已确认执行"
-            description="新增测试已在合并提交或其后代提交的默认分支常规回归中被完整收集并执行通过，正式归档为项目 Git 测试资产。"
+            description="合并后的默认分支回归已执行这条测试并通过，它现在是正式的回归用例。"
           />
         );
       case 'removed':
@@ -364,68 +362,42 @@ export function PublicationSection({
             showIcon
             data-testid="publication-banner"
             message="已移除（历史记录已保留）"
-            description="源文件已从默认分支删除或移出常规回归收集范围。原有的 Draft PR、合并提交、回归历史与关联场景仍完整保留。"
+            description="这条测试已从默认分支删除，或不再被回归执行。之前的 PR、回归记录和场景仍可查看。"
           />
         );
     }
   };
 
   return (
-    <section
-      style={{
-        ...cardStyle,
-        borderColor: pub
-          ? pub.status === 'admitted' && latestReg?.outcome !== 'failed'
-            ? 'var(--pass-border)'
-            : pub.status === 'rejected' ||
-                pub.status === 'closed' ||
-                (pub.status === 'admitted' && latestReg?.outcome === 'failed')
-              ? 'var(--fail-border)'
-              : pub.status === 'changed' || pub.status === 'removed' || pub.status === 'merged'
-                ? 'var(--heal-border)'
-                : 'var(--border-subtle)'
-          : blockers.length === 0
-            ? 'var(--accent-indigo-border)'
-            : 'var(--border-subtle)',
-      }}
-      data-testid="publication-section"
-    >
-      {/* Header */}
-      <div className="between wrap" style={{ gap: 12, alignItems: 'flex-start' }}>
-        <div className="stack gap4 min grow">
-          <div className="row wrap gap6">
-            <h3 className="row gap6">
-              <StudioIcon name="branch" size={16} />
-              Draft PR 发布与回归入库
-            </h3>
+    <section className="ds-card" data-testid="publication-section">
+      <div className="ds-between">
+        <div className="ds-list-main">
+          <h3 className="ds-heading" style={{ fontSize: 15 }}>
+            提交 Draft PR
+          </h3>
+          <div className="ds-row" style={{ marginTop: 6 }}>
             {pub && pubMeta ? (
-              <span className={pubMeta.cls} data-testid="publication-status-pill">
-                {pubMeta.dot ? <i className={`dot ${pubMeta.dot}`} /> : null}
-                {pubMeta.label}
+              <span data-testid="publication-status-pill">
+                <StatusBadge status={PUBLICATION_STATUS_KIND[pub.status]} label={pubMeta.label} />
               </span>
             ) : blockers.length === 0 ? (
-              <span className="pill ok tiny" data-testid="publish-ready-pill">
-                允许申请发布
+              <span data-testid="publish-ready-pill">
+                <StatusBadge status="passed" label="可以提交" />
               </span>
             ) : (
-              <span className="pill warn tiny" data-testid="publish-blocked-pill">
-                暂不可发布（{blockers.length} 项阻断）
+              <span data-testid="publish-blocked-pill">
+                <StatusBadge status="neutral" label={`暂时不能提交（${blockers.length} 项）`} />
               </span>
             )}
             {!pub || pub.status !== 'admitted' ? (
-              <span className="pill tiny" data-testid="candidate-excluded-badge">
-                候选未计入正式回归总数
+              <span className="ds-hint" data-testid="candidate-excluded-badge">
+                还没有计入正式回归用例
               </span>
             ) : null}
           </div>
-          <div className="hint">
-            {pub
-              ? '同一任务与候选哈希仅对应唯一 Draft PR，重复操作或重复回调不会制造第二个 PR；平台不自动合并，也不直接修改 Git 源码。'
-              : '验证通过后经人工确认申请创建 Draft PR。平台不直接编辑 Git 文件，也不自动合并；合并后须在默认分支常规回归实际执行才确认入库。'}
-          </div>
         </div>
 
-        <div className="row wrap gap6">
+        <div className="ds-row">
           {pub ? (
             <>
               {safePrUrl ? (
@@ -433,71 +405,48 @@ export function PublicationSection({
                   href={safePrUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn sm"
                   data-testid="publication-pr-link"
                 >
-                  <StudioIcon name="out" size={13} />
                   {prNumber ? `打开 PR #${prNumber}` : '打开 Draft PR'}
                 </a>
               ) : null}
               {safeSourceUrl ? (
-                <a
-                  href={safeSourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn sm"
-                >
-                  <StudioIcon name="code" size={13} />
-                  默认分支源码
+                <a href={safeSourceUrl} target="_blank" rel="noopener noreferrer">
+                  查看源码
                 </a>
               ) : null}
               {pub.sid && onInspectSymbol ? (
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => onInspectSymbol(detail.repository_id, pub.sid!)}
-                >
-                  <StudioIcon name="cases" size={13} />
+                <ActionButton onClick={() => onInspectSymbol(detail.repository_id, pub.sid!)}>
                   查看测试用例
-                </button>
+                </ActionButton>
               ) : null}
             </>
-          ) : (
-            <Tooltip
-              title={
-                blockers.length > 0
-                  ? `存在发布阻断：${blockerItems.map((b) => b.label).join('；')}`
-                  : '确认后将由受信 CI 在独立分支创建 Draft PR，不会自动合并'
-              }
+          ) : isReadOnly ? null : (
+            <ActionButton
+              variant="primary"
+              disabled={!canPublish}
+              loading={publishing}
+              onClick={() => {
+                setPublishError(null);
+                setConfirmOpen(true);
+              }}
+              data-testid="request-draft-pr-btn"
             >
-              <span>
-                <button
-                  type="button"
-                  className="btn primary sm"
-                  disabled={!canPublish}
-                  onClick={() => {
-                    setPublishError(null);
-                    setConfirmOpen(true);
-                  }}
-                  data-testid="request-draft-pr-btn"
-                >
-                  <StudioIcon name="branch" size={14} />
-                  {publishing ? '提交中...' : '申请创建 Draft PR'}
-                </button>
-              </span>
-            </Tooltip>
+              申请创建 Draft PR
+            </ActionButton>
           )}
         </div>
       </div>
 
       {/* 5-stage lifecycle strip */}
+      {pub ? (
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
           gap: 8,
         }}
-        aria-label="发布与回归入库生命周期"
+        aria-label="从提交到入库的进度"
       >
         {stages.map((st) => {
           const colors = lifecycleColors(st.state);
@@ -530,6 +479,7 @@ export function PublicationSection({
           );
         })}
       </div>
+      ) : null}
 
       {/* Publish error (recoverable) */}
       {publishError ? (
@@ -577,47 +527,122 @@ export function PublicationSection({
               gap: 8,
             }}
           >
-            <div className="sm bold" style={{ color: 'var(--heal-fg)' }}>
-              当前不允许申请创建 Draft PR，阻断原因如下：
-            </div>
-            <div className="stack gap6">
-              {blockerItems.map((item) => (
-                <div
-                  key={item.code}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: `1px solid ${
-                      item.severity === 'error' ? 'var(--fail-border)' : 'var(--heal-border)'
-                    }`,
-                    borderRadius: 8,
-                    padding: '8px 10px',
-                    display: 'grid',
-                    gap: 3,
-                  }}
-                >
-                  <div className="row wrap gap6">
-                    <span className="sm bold">{item.label}</span>
-                    <code className="tiny font-mono muted">{item.code}</code>
-                  </div>
-                  <div className="tiny muted">{item.detail}</div>
-                </div>
-              ))}
-            </div>
+            {blockerItems.map((item) => (
+              <div key={item.code}>
+                <div className="ds-issue-title">{item.label}</div>
+                <div className="ds-list-sub">{item.detail}</div>
+              </div>
+            ))}
           </div>
         ) : (
-          <Alert
-            type="success"
-            showIcon
-            data-testid="publish-ready-banner"
-            message="满足 Draft PR 发布门禁"
-            description="隔离验证、测试收集、三次无重试通过、关联回归、可控反例与数据清理核验均已通过，基线提交未漂移且目标路径位于受控测试根内。点击右上角「申请创建 Draft PR」完成人工确认后，将由受信 CI 流程发起 Draft PR（不自动合并）。"
-          />
+          <p className="ds-hint" data-testid="publish-ready-banner">
+            提交后由仓库 CI 在新分支创建 Draft PR，需要人工审核和合并，平台不会自动合并。
+          </p>
         )
       ) : (
         <>
           {/* Contextual banner */}
           {renderPublicationBanner(pub)}
 
+          {/* Forward links */}
+          {latestReg ? (
+            <div className="row wrap gap8">
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => navigate(`${TASKS_PATH}/${latestReg.group_id}`)}
+              >
+                <StudioIcon name="layers" size={13} />
+                查看最新回归测试任务 #{latestReg.group_id}
+              </button>
+              {latestReg.run_id ? (
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => navigate(`/runs/${latestReg.run_id}/report`)}
+                >
+                  <StudioIcon name="doc" size={13} />
+                  查看最新运行报告 #{latestReg.run_id}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Default-branch collection & regression history */}
+          <div style={insetStyle} className="stack gap8" data-testid="publication-regressions">
+            <div className="between wrap" style={{ gap: 6 }}>
+              <span className="sm bold">
+                默认分支回归记录（{regressions.length}）
+              </span>
+              <span className="tiny muted">只统计合并之后的完整回归，跳过或未执行不算入库</span>
+            </div>
+
+            {regressions.length === 0 ? (
+              <div className="tiny muted">
+                还没有回归记录。PR 合并并在默认分支执行回归后，会自动显示在这里。
+              </div>
+            ) : (
+              <div className="stack gap6">
+                {regressions
+                  .slice()
+                  .reverse()
+                  .map((reg, idx) => {
+                    const meta = REGRESSION_OUTCOME_META[reg.outcome];
+                    return (
+                      <div
+                        key={`${reg.group_id}-${reg.commit_sha}-${idx}`}
+                        style={{
+                          background: 'var(--bg-card)',
+                          border: `1px solid ${
+                            reg.outcome === 'passed'
+                              ? 'var(--pass-border)'
+                              : reg.outcome === 'failed' || reg.outcome === 'missing'
+                                ? 'var(--fail-border)'
+                                : 'var(--heal-border)'
+                          }`,
+                          borderRadius: 8,
+                          padding: '8px 10px',
+                          display: 'grid',
+                          gap: 6,
+                        }}
+                      >
+                        <div className="between wrap" style={{ gap: 8 }}>
+                          <div className="row wrap gap6">
+                            <StatusBadge
+                              compact
+                              status={REGRESSION_OUTCOME_KIND[reg.outcome]}
+                              label={meta.label}
+                            />
+                          </div>
+                          <div className="row wrap gap6">
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() => navigate(`${TASKS_PATH}/${reg.group_id}`)}
+                            >
+                              测试任务 #{reg.group_id}
+                            </button>
+                            {reg.run_id ? (
+                              <button
+                                type="button"
+                                className="btn sm"
+                                onClick={() => navigate(`/runs/${reg.run_id}/report`)}
+                              >
+                                报告 #{reg.run_id}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="tiny muted">{meta.detail}</div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+
+          <TechDetails title="发布技术信息" summary={`${events.length} 条 PR 事件`}>
+            <div className="ds-field" style={{ gap: 12 }}>
           {/* PR & Merge & Digest Metadata Grid */}
           <div
             style={{
@@ -698,122 +723,31 @@ export function PublicationSection({
             </div>
           </div>
 
-          {/* Forward links */}
-          {latestReg ? (
-            <div className="row wrap gap8">
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => navigate(`${TASKS_PATH}/${latestReg.group_id}`)}
-              >
-                <StudioIcon name="layers" size={13} />
-                查看最新回归测试任务 #{latestReg.group_id}
-              </button>
-              {latestReg.run_id ? (
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => navigate(`/runs/${latestReg.run_id}/report`)}
-                >
-                  <StudioIcon name="doc" size={13} />
-                  查看最新运行报告 #{latestReg.run_id}
-                </button>
-              ) : null}
-            </div>
+          {regressions.length > 0 ? (
+            <MetaList
+              dense
+              columns={1}
+              items={regressions.map((reg) => {
+                const commitUrl = buildGithubCommitUrl(pub.repo, reg.commit_sha);
+                return {
+                  label: `测试任务 #${reg.group_id} 的回归提交`,
+                  mono: true,
+                  value: (
+                    <>
+                      {commitUrl ? (
+                        <a href={commitUrl} target="_blank" rel="noopener noreferrer">
+                          {reg.commit_sha}
+                        </a>
+                      ) : (
+                        reg.commit_sha
+                      )}
+                      {reg.result_id ? ` · result #${reg.result_id}` : ''}
+                    </>
+                  ),
+                };
+              })}
+            />
           ) : null}
-
-          {/* Default-branch collection & regression history */}
-          <div style={insetStyle} className="stack gap8" data-testid="publication-regressions">
-            <div className="between wrap" style={{ gap: 6 }}>
-              <span className="sm bold">
-                默认分支常规回归核验记录（{regressions.length}）
-              </span>
-              <span className="tiny muted">
-                仅接收合并提交或其后代的常规全量回归；跳过/未收集/试跑不计入入库
-              </span>
-            </div>
-
-            {regressions.length === 0 ? (
-              <div className="tiny muted">
-                暂无默认分支常规回归对账记录。PR 人工合并后，触发默认分支常规回归并同步快照即可自动核验。
-              </div>
-            ) : (
-              <div className="stack gap6">
-                {regressions
-                  .slice()
-                  .reverse()
-                  .map((reg, idx) => {
-                    const meta = REGRESSION_OUTCOME_META[reg.outcome];
-                    const commitUrl = buildGithubCommitUrl(pub.repo, reg.commit_sha);
-                    return (
-                      <div
-                        key={`${reg.group_id}-${reg.commit_sha}-${idx}`}
-                        style={{
-                          background: 'var(--bg-card)',
-                          border: `1px solid ${
-                            reg.outcome === 'passed'
-                              ? 'var(--pass-border)'
-                              : reg.outcome === 'failed' || reg.outcome === 'missing'
-                                ? 'var(--fail-border)'
-                                : 'var(--heal-border)'
-                          }`,
-                          borderRadius: 8,
-                          padding: '8px 10px',
-                          display: 'grid',
-                          gap: 6,
-                        }}
-                      >
-                        <div className="between wrap" style={{ gap: 8 }}>
-                          <div className="row wrap gap6">
-                            <span className={`${meta.cls} tiny`}>{meta.label}</span>
-                            <span className="tiny font-mono muted">
-                              commit:{' '}
-                              {commitUrl ? (
-                                <a
-                                  href={commitUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="link accent"
-                                  title={reg.commit_sha}
-                                >
-                                  {formatShortSha(reg.commit_sha)}
-                                </a>
-                              ) : (
-                                formatShortSha(reg.commit_sha)
-                              )}
-                            </span>
-                            {reg.result_id ? (
-                              <span className="pill tiny font-mono">
-                                result #{reg.result_id}
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="row wrap gap6">
-                            <button
-                              type="button"
-                              className="btn sm"
-                              onClick={() => navigate(`${TASKS_PATH}/${reg.group_id}`)}
-                            >
-                              测试任务 #{reg.group_id}
-                            </button>
-                            {reg.run_id ? (
-                              <button
-                                type="button"
-                                className="btn sm"
-                                onClick={() => navigate(`/runs/${reg.run_id}/report`)}
-                              >
-                                报告 #{reg.run_id}
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                        <div className="tiny muted">{meta.detail}</div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-          </div>
 
           {/* PR Observation Event Timeline */}
           <div style={insetStyle} className="stack gap8" data-testid="publication-events">
@@ -906,8 +840,20 @@ export function PublicationSection({
               </div>
             )}
           </div>
+            </div>
+          </TechDetails>
         </>
       )}
+
+      {!pub && blockers.length > 0 ? (
+        <TechDetails title="发布技术信息">
+          <MetaList
+            dense
+            columns={1}
+            items={[{ label: '不满足的条件', value: blockers.join('、'), mono: true }]}
+          />
+        </TechDetails>
+      ) : null}
 
       {/* Confirmation Modal */}
       <Modal
@@ -918,65 +864,50 @@ export function PublicationSection({
         destroyOnClose
         onCancel={() => !publishing && setConfirmOpen(false)}
       >
-        <div className="stack gap12">
+        <div className="cx-app ds-portal">
           <Alert
             type="info"
             showIcon
-            message="仅创建 Draft PR，不会自动合并，也不在平台直接改写 Git 文件"
-            description="提交后将由仓库内受保护的 CI 工作流（ci:publish 专用凭证）复核基线与制品哈希并在独立分支创建 Draft PR。人工合并后，仍须等待默认分支常规回归实际执行才确认入库。"
+            message="仅创建 Draft PR，不会自动合并"
+            description="仓库 CI 会在新分支创建 Draft PR。人工合并并在默认分支执行过后，才计入正式回归用例。"
           />
 
-          <div
-            style={{
-              background: 'var(--bg-inset)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 10,
-              padding: '12px 14px',
-              display: 'grid',
-              gap: 6,
-            }}
-            className="tiny font-mono"
-          >
-            <div>
-              仓库：{repoName ?? `Repo #${detail.repository_id}`}
-            </div>
-            <div>
-              测试框架：{detail.request.framework} · 测试根：{detail.request.root}
-            </div>
-            <div style={{ wordBreak: 'break-all' }}>
-              目标文件：{detail.request.target_path}
-            </div>
-            <div>
-              锁定基线 SHA：{formatShortSha(detail.request.commit_sha)}（审批版本 v{detail.approval.version}）
-            </div>
-            {latestEvidence ? (
-              <>
-                <div>candidate_sha256：{formatShortHash(latestEvidence.candidate_sha256)}</div>
-                <div>artifact_sha256：{formatShortHash(latestEvidence.artifact_sha256)}</div>
-              </>
-            ) : null}
-          </div>
+          <MetaList
+            columns={1}
+            items={[
+              { label: '仓库', value: repoName ?? `#${detail.repository_id}` },
+              { label: '测试类型', value: TEST_TYPE_LABEL[detail.request.framework] },
+              { label: '新增文件', value: detail.request.target_path },
+            ]}
+          />
+          <TechDetails defaultOpen={false}>
+            <MetaList
+              dense
+              columns={1}
+              items={[
+                { label: '测试框架', value: detail.request.framework, mono: true },
+                { label: '测试目录', value: detail.request.root, mono: true },
+                { label: '基线提交', value: detail.request.commit_sha, mono: true },
+                { label: '场景版本', value: `v${detail.approval.version}`, mono: true },
+                { label: '发布凭证权限', value: 'ci:publish', mono: true },
+                { label: 'candidate_sha256', value: latestEvidence?.candidate_sha256, mono: true },
+                { label: 'artifact_sha256', value: latestEvidence?.artifact_sha256, mono: true },
+              ]}
+            />
+          </TechDetails>
 
-          <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
-            <div className="row" style={{ justifyContent: 'flex-end', gap: 10 }}>
-              <button
-                type="button"
-                className="btn"
-                disabled={publishing}
-                onClick={() => setConfirmOpen(false)}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={publishing}
-                onClick={() => void handlePublishConfirm()}
-                data-testid="confirm-draft-pr-btn"
-              >
-                {publishing ? '提交申请中...' : '确认申请创建 Draft PR'}
-              </button>
-            </div>
+          <div className="ds-actions">
+            <ActionButton disabled={publishing} onClick={() => setConfirmOpen(false)}>
+              取消
+            </ActionButton>
+            <ActionButton
+              variant="primary"
+              loading={publishing}
+              onClick={() => void handlePublishConfirm()}
+              data-testid="confirm-draft-pr-btn"
+            >
+              确认申请创建 Draft PR
+            </ActionButton>
           </div>
         </div>
       </Modal>
