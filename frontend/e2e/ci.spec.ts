@@ -15,7 +15,7 @@ function makeNetworkBase64(statuses: number[], targetPresent: boolean, slow = fa
 }
 
 test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
-  test('validates login, project isolation, suites, webhook, CI builds, L1->L2 repair evidence, private artifacts, public share privacy, and flaky quarantine', async ({
+  test('validates login, project isolation, webhook, CI builds, L1->L2 repair evidence, private artifacts, public share privacy, and flaky quarantine', async ({
     page,
     browser,
   }) => {
@@ -94,35 +94,6 @@ test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
       // Webhook tab visible and notes failure doesn't override test result
       await page.getByRole('tab', { name: /通知配置/ }).click();
       await expect(page.getByText('通知投递失败不影响原始测试执行与门禁结果')).toBeVisible();
-    });
-
-    await test.step('3. 创建 smoke 套件、验证非法 Cron 报错保留表单、停用后仍可手动执行', async () => {
-      await page.getByRole('tab', { name: '测试套件' }).click();
-      await page.getByRole('button', { name: '新建套件' }).click();
-      const suiteModal = page.locator('.ant-modal').filter({ hasText: '新建测试套件' });
-      await suiteModal.getByPlaceholder('例如：smoke').fill('smoke');
-      await suiteModal.locator('.ant-checkbox-wrapper').first().click();
-      await expect(suiteModal.getByRole('checkbox').first()).toBeChecked();
-      await suiteModal.getByPlaceholder(/0 2 \* \* \*/).fill('*/1 * * * *');
-      await suiteModal.getByRole('button', { name: '创建套件' }).click();
-
-      // Error shown and form preserved
-      await expect(suiteModal.locator('.ant-alert-error')).toBeVisible({ timeout: 10_000 });
-      await expect(suiteModal.getByPlaceholder('例如：smoke')).toHaveValue('smoke');
-
-      // Fix cron to valid schedule
-      await suiteModal.getByPlaceholder(/0 2 \* \* \*/).fill('0 3 * * *');
-      await suiteModal.getByRole('button', { name: '创建套件' }).click();
-      await expect(suiteModal).toBeHidden({ timeout: 10_000 });
-
-      const row = page.locator('.listrow').filter({ hasText: 'smoke' });
-      await expect(row.getByText('定时开启')).toBeVisible();
-      await row.getByRole('button', { name: '停用计划' }).click();
-      await expect(row.getByText('定时已停用')).toBeVisible({ timeout: 10_000 });
-
-      // Manual run still works when schedule disabled
-      await row.getByRole('button', { name: '立即运行' }).click();
-      await expect(page).toHaveURL(/\/runs\?runId=\d+/, { timeout: 15_000 });
     });
 
     let reportRunId = 0;

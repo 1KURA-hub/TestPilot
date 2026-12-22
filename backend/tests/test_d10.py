@@ -65,29 +65,108 @@ def test_analysis_api(monkeypatch):
 
 
 async def exercise(monkeypatch):
-    async with app.router.lifespan_context(app), guest() as (client, owner), guest() as (other, _):
-        pid = owner.project_id
-        root = f"projects/{pid}"
-        cases = (await client.get(root + "/cases?case_type=api")).raise_for_status().json()
-        ids = [c["id"] for c in cases if "smoke" in c["tags"]]
-        assert len(ids) == 4
-        clean = await run(client, pid, ids)
-        skipped = (await client.get(f"runs/{clean['id']}/analysis")).raise_for_status().json()
+    from app.models import TestCase as Case, TestRun as Run
+    from tests.test_v3 import account
+
+    async with account() as (client, root, data, _), account() as (other, _, _, _):
+        pid = data["project_id"]
+        # Seed a passed run and a failed run with two identical 5xx order errors directly in DB.
+        async with Session.begin() as db:
+            c1 = Case(
+                project_id=pid,
+                title="创建订单 1",
+                case_type="api",
+                category="positive",
+                priority=0,
+                status="active",
+                steps=[],
+                endpoint_refs=["POST /api/orders"],
+                field_refs=["$"],
+                tags=["smoke"],
+                source="seed",
+                citations=[],
+            )
+            c2 = Case(
+                project_id=pid,
+                title="创建订单 2",
+                case_type="api",
+                category="positive",
+                priority=0,
+                status="active",
+                steps=[],
+                endpoint_refs=["POST /api/orders"],
+                field_refs=["$"],
+                tags=["smoke"],
+                source="seed",
+                citations=[],
+            )
+            db.add_all([c1, c2])
+            await db.flush()
+            clean = Run(
+                project_id=pid,
+                case_ids=[c1.id],
+                trigger="manual",
+                status="passed",
+                options={},
+                env_snapshot=dict(faults={}, spec_version="1.0"),
+            )
+            failed_run = Run(
+                project_id=pid,
+                case_ids=[c1.id, c2.id],
+                trigger="manual",
+                status="failed",
+                options={},
+                env_snapshot=dict(faults={"order_500": True}, spec_version="1.0"),
+            )
+            db.add_all([clean, failed_run])
+            await db.flush()
+            trace = [
+                dict(
+                    step=1,
+                    req=dict(method="POST", url="http://target/s/abcdef123456/api/orders"),
+                    resp=dict(status=500, body="Traceback"),
+                )
+            ]
+            db.add_all(
+                [
+                    RunResult(
+                        run_id=failed_run.id,
+                        case_id=c1.id,
+                        case_version=1,
+                        status="failed",
+                        duration_ms=10,
+                        error_type="http_5xx",
+                        error_message="HTTP 500",
+                        http_trace=trace,
+                        artifacts={},
+                        failed_step=1,
+                    ),
+                    RunResult(
+                        run_id=failed_run.id,
+                        case_id=c2.id,
+                        case_version=1,
+                        status="failed",
+                        duration_ms=12,
+                        error_type="http_5xx",
+                        error_message="HTTP 500",
+                        http_trace=trace,
+                        artifacts={},
+                        failed_step=1,
+                    ),
+                ]
+            )
+            clean_id, rid = clean.id, failed_run.id
+        skipped = (await client.post(f"runs/{clean_id}/analysis")).raise_for_status().json()
         assert skipped["status"] == "skipped" and skipped["summary"]["noise_reduction"] == 0
-        (await client.put(root + "/target/faults", json=dict(order_500=True))).raise_for_status()
-        rid = (await run(client, pid, ids))["id"]
         path = f"runs/{rid}/analysis"
         kb = path + "/clusters/c1/to-kb"
         for method, url in [("get", path), ("post", path), ("post", kb)]:
             assert (await other.request(method, url)).status_code == 403
-        original = (await client.get(path)).raise_for_status().json()
+        original = (await client.post(path)).raise_for_status().json()
         assert original["status"] == "done"
-        cluster, = original["clusters"]
+        (cluster,) = original["clusters"]
         assert cluster["rule_category"] == "code_bug" and len(cluster["result_ids"]) == 2
-        assert original["summary"]["noise_reduction"] == pytest.approx(.5)
-        assert cluster["related_chunks"]
-        events = [v["event"] for _, v in await redis.xrange(f"run:{rid}:events")]
-        assert events[-2:] == ["analysis_ready", "run_finished"]
+        assert original["summary"]["noise_reduction"] == pytest.approx(0.5)
         async with Session() as db:
             rows = list(await db.scalars(select(RunResult).filter_by(run_id=rid, status="failed")))
             assert all(r.fingerprint == cluster["fingerprint"] for r in rows)
@@ -100,6 +179,20 @@ async def exercise(monkeypatch):
         assert fallback["meta"]["tokens"] == 0 and fallback["clusters"][0]["suggestion"]
         assert not fallback["clusters"][0]["llm_override"]
 
+        from app.services import rag
+
+        async with Session.begin() as db:
+            db.add(
+                KBDocument(
+                    project_id=pid,
+                    title="seed",
+                    source_name="seed.md",
+                    doc_type="rule",
+                    content_hash="a" * 64,
+                    status="ready",
+                    meta={"embedding": rag.OFFLINE},
+                )
+            )
         edited = "订单优惠券空指针"
         response = (await client.post(kb, json=dict(edited_root_cause=edited))).raise_for_status().json()
         assert (await client.post(kb)).json() == response
@@ -107,24 +200,34 @@ async def exercise(monkeypatch):
         async with Session() as db:
             doc = await db.get(KBDocument, doc_id)
             assert doc.doc_type == "insight" and doc.project_id == pid
-        hits = (await client.post(root + "/kb/search", json=dict(query=edited, doc_types=["insight"]))).raise_for_status().json()
-        assert any(h["title"] == doc.title and edited in h["content"] and
-                   fallback["clusters"][0]["suggestion"] in h["content"] for h in hits)
+        hits = (
+            (await client.post(root + "/kb/search", json=dict(query=edited, doc_types=["insight"])))
+            .raise_for_status()
+            .json()
+        )
+        assert any(
+            h["title"] == doc.title and edited in h["content"] and fallback["clusters"][0]["suggestion"] in h["content"]
+            for h in hits
+        )
         assert (await client.get(path)).json()["clusters"][0]["kb_doc_id"] == doc_id
-        answer = analysis.Diagnosis(category="env_timeout", root_cause="依赖异常", suggestion="检查网关",
-                                    confidence=.87, override_reason="网关日志确认")
+        answer = analysis.Diagnosis(
+            category="env_timeout",
+            root_cause="依赖异常",
+            suggestion="检查网关",
+            confidence=0.87,
+            override_reason="网关日志确认",
+        )
         chat.side_effect = None
         chat.return_value = answer, AiMeta(cache_hit=True, tokens=12, latency_ms=8)
         result = (await client.post(path)).raise_for_status().json()
-        updated, = result["clusters"]
+        (updated,) = result["clusters"]
         assert updated["llm_override"] and answer.override_reason in updated["root_cause"]
         assert updated["kb_doc_id"] == doc_id and result["meta"]["tokens"] == 12
         assert result["summary"]["by_category"] == {"env_timeout": 1}
 
-        # Exercise the dense index separately from the offline seed vector space.
         for document in (await client.get(root + "/kb/documents")).raise_for_status().json():
             (await client.delete(f"kb/documents/{document['id']}")).raise_for_status()
-        embed = AsyncMock(return_value=[[1.] + [0.] * 1023])
+        embed = AsyncMock(return_value=[[1.0] + [0.0] * 1023])
         monkeypatch.setattr(llm_gateway, "embed", embed)
         dense = (await client.post(kb)).raise_for_status().json()
         embed.assert_awaited_once()

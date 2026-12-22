@@ -3240,6 +3240,11 @@
             ],
             "title": "Project Id"
           },
+          "readonly": {
+            "default": false,
+            "title": "Readonly",
+            "type": "boolean"
+          },
           "sandbox_id": {
             "anyOf": [
               {
@@ -3263,11 +3268,6 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
-          },
-          "readonly": {
-            "default": false,
-            "title": "Readonly",
-            "type": "boolean"
           }
         },
         "required": [
@@ -4287,6 +4287,11 @@
           "quota": {
             "$ref": "#/components/schemas/Quota"
           },
+          "readonly": {
+            "default": false,
+            "title": "Readonly",
+            "type": "boolean"
+          },
           "sandbox_id": {
             "anyOf": [
               {
@@ -4310,11 +4315,6 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
-          },
-          "readonly": {
-            "default": false,
-            "title": "Readonly",
-            "type": "boolean"
           }
         },
         "required": [
@@ -10312,15 +10312,17 @@
                 }
               }
             },
-            "description": "Successful Response",
-            "headers": {
-              "Set-Cookie": {
-                "description": "aitp_session (HttpOnly)",
+            "description": "Successful Response"
+          },
+          "410": {
+            "content": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {

@@ -267,10 +267,10 @@ def test_formal_projects_cannot_execute_dsl():
             assert (await c.post("projects", json={"name":"bad","from_template":True})).status_code == 403
             for path in [root+"/cases",root+"/suites",root+"/target/faults","cases/1",
                          "cases/1/revisions","cases/1/datasets","selections/1"]:
-                assert (await c.get(path)).status_code == 403, path
+                assert (await c.get(path)).status_code == 410, path
             for path in [root+"/runs",root+"/cases/generate",root+"/selections","cases/confirm",
                          "cases/1/datasets/generate","heals/1/apply","heals/1/reject"]:
-                assert (await c.post(path,json={"case_ids":[1]})).status_code == 403, path
+                assert (await c.post(path,json={"case_ids":[1]})).status_code == 410, path
             assert (await c.post(root+"/suites",json={})).status_code == 405
             assert (await c.post("ci/runs",headers=h,json={"suite":"smoke"})).status_code == 404
             async with Session.begin() as db:
@@ -323,6 +323,15 @@ def test_private_attachments(monkeypatch, tmp_path):
             key = next(iter(report["ci"]["files"]))
             download = path + "/artifacts/" + key
             assert (await c.get(download)).text == "secret"
+            # Read-only public showcase visitor must be denied private CI attachments (401)
+            monkeypatch.setattr(settings, "public_readonly_project_id", data["project_id"])
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1"
+            ) as anon:
+                me = (await anon.get("me")).raise_for_status().json()
+                assert me["readonly"] is True and me["project_id"] == data["project_id"]
+                assert (await anon.get(download)).status_code == 401
+            monkeypatch.setattr(settings, "public_readonly_project_id", None)
             (await c.post("projects", json={"name": "different"})).raise_for_status()
             assert (await c.get(download)).status_code == 403
             (await c.post(root + "/select")).raise_for_status()
@@ -333,7 +342,7 @@ def test_private_attachments(monkeypatch, tmp_path):
     asyncio.run(check())
 
 
-def test_guest_restrictions_and_token_expiry():
+def test_guest_restrictions_and_token_expiry(monkeypatch):
     from datetime import datetime, timedelta, timezone
 
     async def check():
@@ -342,27 +351,33 @@ def test_guest_restrictions_and_token_expiry():
                 token = await db.scalar(select(ApiToken).filter_by(project_id=data["project_id"]))
                 token.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
             assert (await send(c, h, fixture())).status_code == 401
-            guest = (await c.post("auth/guest")).raise_for_status().json()
-            guest_root = f"projects/{guest['project_id']}"
-            assert (await c.get(guest_root + "/tokens")).status_code == 403
-            assert (
-                await c.post(
-                    guest_root + "/environments", json=dict(name="test", base_url="https://example.org")
-                )
-            ).status_code == 403
-            assert (
-                await c.post(guest_root + "/flaky/quarantine", json={"test_key": "case:1"})
-            ).status_code == 403
-            assert (await c.get(guest_root + "/webhook")).status_code == 403
-            assert (await c.post(root + "/select")).status_code == 403
-            assert (
-                await c.post(
-                    guest_root + "/suites",
-                    json=dict(name="test", case_ids=[1], environment_id=1, schedule_cron="0 1 * * *"),
-                )
-            ).status_code == 405
-            async with Session.begin() as db:
-                await db.execute(delete(User).filter_by(id=guest["user"]["id"], is_guest=True))
+            # Legacy guest sandbox endpoint is retired.
+            retired = await c.post("auth/guest")
+            assert retired.status_code == 410
+            # Read-only public visitor cannot access management or write endpoints.
+            monkeypatch.setattr(settings, "public_readonly_project_id", data["project_id"])
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1"
+            ) as anon:
+                assert (await anon.get("me")).raise_for_status().json()["readonly"] is True
+                assert (await anon.get(root + "/tokens")).status_code == 401
+                assert (await anon.get(root + "/environments")).status_code == 401
+                assert (await anon.get(root + "/webhook")).status_code == 401
+                assert (
+                    await anon.post(
+                        root + "/environments", json=dict(name="test", base_url="https://example.org")
+                    )
+                ).status_code == 401
+                assert (
+                    await anon.post(root + "/flaky/quarantine", json={"test_key": "case:1"})
+                ).status_code == 401
+                assert (await anon.post(root + "/select")).status_code == 401
+                assert (
+                    await anon.post(
+                        root + "/suites",
+                        json=dict(name="test", case_ids=[1], environment_id=1, schedule_cron="0 1 * * *"),
+                    )
+                ).status_code == 405
 
     asyncio.run(check())
 

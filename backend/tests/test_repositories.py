@@ -121,7 +121,7 @@ def test_repository_inspection_and_unbind():
 
 def test_project_and_credential_boundaries():
     async def check():
-        async with account() as (c, root, _, _):
+        async with account() as (c, root, data, _):
             path = root + "/repositories"
             for bad in [
                 {"workflow": "echo ok"},
@@ -166,21 +166,29 @@ def test_project_and_credential_boundaries():
             assert (
                 await c.post(f"ci/repositories/{other_id}/inspect", headers=auth, json=PAYLOAD)
             ).status_code == 403
-            guest = (await c.post("auth/guest")).raise_for_status().json()
+            assert (await c.post("auth/guest")).status_code == 410
+            # Public read-only visitor cannot create or delete repositories.
+            import httpx
+            from app.core.config import settings
+            from app.main import app
+
+            old_public = settings.public_readonly_project_id
+            settings.public_readonly_project_id = data["project_id"]
             try:
-                guest_path = f"projects/{guest['project_id']}/repositories"
-                assert (await c.post(guest_path, json=BINDING)).status_code == 403
-                assert (await c.delete(detail)).status_code == 403
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1"
+                ) as anon:
+                    assert (await anon.post(path, json=BINDING)).status_code == 401
+                    assert (await anon.delete(detail)).status_code == 401
             finally:
-                async with Session.begin() as db:
-                    await db.execute(delete(User).filter_by(id=guest["user"]["id"]))
+                settings.public_readonly_project_id = old_public
 
     asyncio.run(check())
 
 
 def test_partial_and_failed_inspection():
     async def check():
-        async with account() as (c, root, _, _):
+        async with account() as (c, root, data, _):
             rid = (await c.post(root + "/repositories", json=BINDING)).json()["id"]
             _, headers = await credential(c, root, rid)
             detail = f"repositories/{rid}"

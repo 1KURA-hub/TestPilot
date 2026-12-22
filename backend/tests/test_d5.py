@@ -8,8 +8,8 @@ from app.main import app
 from app.models import ApiSpec
 from app.services import casegen, llm_gateway, rag
 from fastapi import HTTPException
-from seeds.probe import guest
 from sqlalchemy import text
+from tests.test_v3 import account
 
 
 def test_chunks():
@@ -66,8 +66,7 @@ async def exercise(monkeypatch):
         return dict(choices=[dict(message=dict(tool_calls=[dict(function=dict(arguments=args))]))])
 
     monkeypatch.setattr(llm_gateway, "post", post)
-    async with app.router.lifespan_context(app), guest() as (c, o), guest() as (other, _):
-        root = f"projects/{o.project_id}"
+    async with account() as (c, root, data, _), account() as (other, _, _, _):
         url = root + "/kb/documents"
         for doc in (await c.get(url)).json():
             (await c.delete(f"kb/documents/{doc['id']}")).raise_for_status()
@@ -86,48 +85,27 @@ async def exercise(monkeypatch):
         assert (
             await c.post(root + "/kb/search", json=dict(query="qty", doc_types=["defect"]))
         ).json() == []
-        await c.put(root + "/target/faults", json={"contract_v2": True})
-        async with Session.begin() as db:
-            from sqlalchemy import delete
+        # Retired DSL target & casegen endpoints return 410 Gone
+        assert (await c.put(root + "/target/faults", json={"contract_v2": True})).status_code == 410
+        assert (
+            await c.post(
+                root + "/cases/generate",
+                json=dict(spec_id=1, endpoint="GET /api/products", categories=["positive"]),
+            )
+        ).status_code == 410
+        assert await (async_check_hnsw())
+        for _ in range(9):
+            (await upload()).raise_for_status()
+        assert (await upload()).status_code == 409
+        assert (await c.delete(f"kb/documents/{did}")).status_code == 204
 
-            await db.execute(delete(ApiSpec).filter_by(project_id=o.project_id))
-            assert await db.scalar(
+
+async def async_check_hnsw():
+    async with Session() as db:
+        return bool(
+            await db.scalar(
                 text(
                     "select indexdef from pg_indexes where indexname='ix_chunks_embedding' and indexdef ilike '%hnsw%'"
                 )
             )
-        for new in (True, False):
-            spec = (
-                (await c.post(root + "/specs/import", json=dict(source="target_live")))
-                .raise_for_status()
-                .json()
-            )
-            assert spec["is_new"] is new
-        async with Session() as db:
-            row = await db.get(ApiSpec, spec["spec_id"])
-            assert any(f["path"] == "$.currency" and f["required"] for f in row.fields_flat)
-            assert any(f["path"] == "$.data.totalAmount" for f in row.fields_flat)
-            assert len(rag.chunks("s.json", "openapi", json.dumps(row.raw).encode())) == 6
-        result = await c.post(
-            root + "/cases/generate",
-            json=dict(
-                spec_id=spec["spec_id"],
-                endpoint="GET /api/products",
-                categories=["positive"],
-                count_per_category=2,
-            ),
         )
-        a, b = result.raise_for_status().json()["cases"]
-        assert a["citations"] and "需修正" in b["tags"] and a["status"] == "draft"
-        body = dict(case_ids=[a["id"], b["id"]])
-        assert (await other.post("cases/confirm", json=body)).status_code == 403
-        assert (await c.post("cases/confirm", json=body)).status_code == 422
-        edit = {k: a[k] for k in ("steps", "title", "priority", "tags")}
-        (await c.put(f"cases/{b['id']}", json=edit)).raise_for_status()
-        assert [
-            x["status"] for x in (await c.post("cases/confirm", json=body)).raise_for_status().json()
-        ] == ["active", "active"]
-        for _ in range(8):
-            (await upload()).raise_for_status()
-        assert (await upload()).status_code == 409
-        assert (await c.delete(f"kb/documents/{did}")).status_code == 204

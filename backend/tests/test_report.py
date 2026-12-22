@@ -12,7 +12,8 @@ from app.main import app
 from app.models import LLMCall, RunResult, TestRun as Run
 from app.schemas.runs import Result, RunReport
 from app.services import report
-from seeds.probe import guest
+from seeds.probe import db_guest
+from tests.test_v3 import account
 
 
 def test_overview():
@@ -53,12 +54,31 @@ def test_reports(monkeypatch):
 
 
 async def routes(monkeypatch):
-    async with (app.router.lifespan_context(app), guest() as (client, owner), guest() as (other, _),
-                httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/") as anon):
-        demo, baseline = (await client.get(f"projects/{owner.project_id}/runs")).raise_for_status().json()
+    from app.core.security import clone
+    from app.models import Environment, Project
+
+    async with (
+        account() as (client, _, owner, _),
+        account() as (other, _, _, _),
+        db_guest() as guest_owner,
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/") as anon,
+    ):
+        me = (await client.get("me")).raise_for_status().json()
+        pid = owner["project_id"]
+        async with Session.begin() as db:
+            await db.execute(delete_env := __import__("sqlalchemy").delete(Environment).filter_by(project_id=pid))
+            template = await db.scalar(select(Project.id).filter_by(is_template=True))
+            await clone(db, template, pid)
+        demo, baseline = (await client.get(f"projects/{pid}/runs")).raise_for_status().json()
         rid = demo["id"]
-        public = f"public/reports/{demo['report_token']}"
         private = f"runs/{rid}/report"
+        async with Session() as db:
+            guest_demo = await db.scalar(
+                select(Run).filter_by(project_id=guest_owner.project_id, trigger="regression")
+            )
+            guest_token = str(guest_demo.report_token)
+            guest_rid = guest_demo.id
+        public = f"public/reports/{guest_token}"
         for ext in ("", ".md"):
             assert (await anon.get(private + ext)).status_code == 401
             assert (await other.get(private + ext)).status_code == 403
@@ -66,12 +86,13 @@ async def routes(monkeypatch):
             for method in ("POST", "PUT", "DELETE", "PATCH"):
                 assert (await anon.request(method, public + ext)).status_code == 405
 
-        data = (await anon.get(public)).raise_for_status().json()
-        assert data == (await client.get(private)).raise_for_status().json()
+        data = (await client.get(private)).raise_for_status().json()
+        guest_data = (await anon.get(public)).raise_for_status().json()
+        assert guest_data["run"]["id"] == guest_rid and guest_data["share_url"] == "/r/" + guest_token
+        assert not {"project_id", "options", "report_token"} & guest_data["run"].keys()
+        assert all(not {"stack", "http_trace", "artifacts"} & x.keys() for x in guest_data["results"])
+        assert not {"candidates", "reasoning", "run_result_id"} & guest_data["heals"][0].keys()
         assert data["run"]["id"] == rid and data["share_url"] == "/r/" + demo["report_token"]
-        assert not {"project_id", "options", "report_token"} & data["run"].keys()
-        assert all(not {"stack", "http_trace", "artifacts"} & x.keys() for x in data["results"])
-        assert not {"candidates", "reasoning", "run_result_id"} & data["heals"][0].keys()
         overview = data["overview"]
         assert overview["pass_rate"] == 4/9 and overview["pass_rate_after_heal"] == 5/9
         assert overview["p95_case_ms"] == max(x["duration_ms"] for x in data["results"])
@@ -89,10 +110,9 @@ async def routes(monkeypatch):
         assert base["selection"] is None and base["overview"]["passed"] == 24
         assert base["ai_usage"]["calls"] == base["ai_usage"]["cache_hit_rate"] == 0
 
-        md = (await anon.get(public + ".md")).raise_for_status()
+        md = (await client.get(private + ".md")).raise_for_status()
         assert md.headers["content-type"] == "text/markdown; charset=utf-8"
         assert md.headers["content-disposition"] == f'attachment; filename="aitp-report-run-{rid}.md"'
-        assert md.text == (await client.get(private + ".md")).raise_for_status().text
         assert md.text == report.render(RunReport.model_validate(data))
         assert md.text.count("\n## ") == 6 and "未配置 PUBLIC_BASE_URL" in md.text
         assert "```diff\n- $.data.total_amount\n+ $.data.totalAmount\n```" in md.text
@@ -100,13 +120,13 @@ async def routes(monkeypatch):
 
         async with Session.begin() as db:
             for key, hit in [(rid, True), (rid, False), (None, True)]:
-                db.add(LLMCall(run_id=key, project_id=owner.project_id, user_id=owner.user.id,
+                db.add(LLMCall(run_id=key, project_id=pid, user_id=me["user"]["id"],
                                purpose="analyze", model="test", prompt_tokens=11, completion_tokens=5,
                                prompt_cache_hit_tokens=0, latency_ms=1, cache_hit=hit, repair_retries=0))
-            result = await db.get(RunResult, cluster["root_result_id"])
+            result = await db.get(RunResult, guest_data["analysis"]["clusters"][0]["root_result_id"])
             result.artifacts = {"screenshot": "artifacts/r1/test shot.png", "dom_snapshot": "secret.html"}
             result.error_message = "a|b\nAuthorization: Bearer secret-value"
-            queued = Run(project_id=owner.project_id, case_ids=demo["case_ids"], status="queued",
+            queued = Run(project_id=pid, case_ids=demo["case_ids"], status="queued",
                          trigger="manual", options=demo["options"], env_snapshot=demo["env_snapshot"])
             db.add(queued)
         async with Session() as db:
@@ -114,11 +134,18 @@ async def routes(monkeypatch):
             connection = await db.connection()
             event.listen(connection.sync_connection, "before_cursor_execute",
                          lambda conn, cursor, sql, *args: statements.append(sql))
-            item = await report.build(db, UUID(demo["report_token"]))
+            item = await report.build(db, UUID(guest_token))
             assert len(statements) == 1 and statements[0].strip().startswith("SELECT")
             assert not db.dirty and not db.new
-            empty = await report.build(db, queued.id, project_id=owner.project_id)
+            empty = await report.build(db, queued.id, project_id=pid)
             assert empty.overview.total == 0 and empty.analysis.status == "running"
+        async with Session.begin() as db:
+            for key, hit in [(guest_rid, True), (guest_rid, False), (None, True)]:
+                db.add(LLMCall(run_id=key, project_id=guest_owner.project_id, user_id=guest_owner.user.id,
+                               purpose="analyze", model="test", prompt_tokens=11, completion_tokens=5,
+                               prompt_cache_hit_tokens=0, latency_ms=1, cache_hit=hit, repair_retries=0))
+        async with Session() as db:
+            item = await report.build(db, UUID(guest_token))
         assert item.ai_usage.model_dump() == dict(calls=2, prompt_tokens=22, completion_tokens=10, cache_hit_rate=.5)
         assert "secret" not in item.model_dump_json()
         assert "[查看截图](/artifacts/r1/test%20shot.png)" in report.render(item)

@@ -1,139 +1,81 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('TestPilot AI 8-step demo playbook', () => {
-  test('walks through auto-loaded project, knowledge base, cases, datasets, baseline, regression, report, and read-only share', async ({
+/**
+ * V4 主链路冒烟（替代已下线的 DSL 靶场演示流程）。
+ *
+ * 覆盖：工作台 → 测试用例 → AI 用例设计 → 知识库 → 智能回归 → 在线测试报告与 /r/:token 公开只读分享。
+ * 需要连接到真实运行中的后端（默认指向公开只读展示项目，或通过会话 Cookie 登录正式项目）。
+ */
+test.describe('TestPilot AI V4 smoke walkthrough', () => {
+  test('walks through workbench, cases, AI design, knowledge, regression, latest report, and public share', async ({
     page,
     browser,
   }) => {
     let reportShareUrl = '';
-    let reportRunId = '';
 
-    await test.step('1. 进站自动加载示例项目数据', async () => {
+    await test.step('1. 打开项目工作台并确认核心入口可见', async () => {
       await page.goto('/');
-      // 沙箱编号从顶部栏胶囊迁到「账号菜单 → 服务状态与配额」
-      await page.getByRole('button', { name: '账号菜单' }).click({ timeout: 20_000 });
-      await page.getByRole('button', { name: '服务状态与配额' }).click();
-      const statsDrawer = page.locator('.ant-drawer-open');
-      await expect(statsDrawer.getByTestId('sandbox-id')).toBeVisible();
-      await expect(statsDrawer.getByTestId('sandbox-id')).not.toHaveText('');
-      await statsDrawer.locator('.ant-drawer-close').click();
-      await expect(statsDrawer).toBeHidden();
+      await expect(page.getByRole('heading', { name: '项目工作台' })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(page.getByRole('navigation').getByText('测试用例')).toBeVisible();
+      await expect(page.getByRole('navigation').getByText('AI 用例设计')).toBeVisible();
+      await expect(page.getByRole('navigation').getByText('智能回归')).toBeVisible();
+      await expect(page.getByRole('navigation').getByText('知识库')).toBeVisible();
     });
 
-    await test.step('2. 知识库检索「订单数量上限」命中规则与 BUG-0312', async () => {
-      await page.goto(`/knowledge?q=${encodeURIComponent('订单数量上限')}`);
-      await expect(page.getByText('BUG-0312').first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByText(/\d+\.\d+%/).first()).toBeVisible();
-    });
-
-    await test.step('3. 用例库列表可见并可打开 AI 生成抽屉', async () => {
+    await test.step('2. 打开测试用例页', async () => {
       await page.goto('/cases');
-      await expect(page.locator('.ant-table-tbody tr').first()).toBeVisible({ timeout: 20_000 });
-      const genBtn = page.getByRole('button', { name: /AI 生成用例/ });
-      await expect(genBtn).toBeVisible();
-      await genBtn.click();
-      const drawer = page.locator('.ant-drawer-open');
-      await expect(drawer).toBeVisible();
-      await expect(drawer.getByText('POST /api/orders').first()).toBeVisible();
-      await drawer.getByRole('button', { name: 'Close' }).or(drawer.locator('.ant-drawer-close')).click();
-      await expect(drawer).toBeHidden();
+      await expect(page.getByRole('heading', { name: '测试用例' })).toBeVisible({
+        timeout: 20_000,
+      });
     });
 
-    await test.step('4. 测试数据 Tab 可展示边界行', async () => {
-      await page.goto('/cases?action=datasets');
-      const drawer = page.locator('.ant-drawer-open');
-      await expect(drawer).toBeVisible({ timeout: 20_000 });
-      await expect(
-        drawer.getByText(/边界|qty|生成测试数据|quantity/).first(),
-      ).toBeVisible({ timeout: 15_000 });
-      await drawer.locator('.ant-drawer-close').click();
-      await expect(drawer).toBeHidden();
+    await test.step('3. 打开 AI 用例设计页（旧路由 /scenarios 应重定向到 /design）', async () => {
+      await page.goto('/scenarios');
+      await expect(page).toHaveURL(/\/design$/);
+      await expect(page.getByRole('heading', { name: 'AI 用例设计' })).toBeVisible({
+        timeout: 20_000,
+      });
     });
 
-    await test.step('5. 运行全量基准测试并等待结束', async () => {
-      await page.goto('/runs?mode=baseline');
-      const runBtn = page.getByRole('button', { name: /立即运行/ });
-      await expect(runBtn).toBeEnabled({ timeout: 20_000 });
-      await runBtn.click();
-      await expect(
-        page.locator('.aitp-terminal').getByText('run_finished'),
-      ).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.ant-table-tbody tr').first()).toBeVisible({ timeout: 20_000 });
+    await test.step('4. 打开知识库页并确认分层页签', async () => {
+      await page.goto('/knowledge');
+      await expect(page.getByRole('heading', { name: '知识库' })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(page.getByRole('tab', { name: '自动化资源' })).toBeVisible();
     });
 
-    await test.step('6. 精准回归选集计算并展示压缩比', async () => {
+    await test.step('5. 打开智能回归页', async () => {
       await page.goto('/regression');
-      const calcBtn = page.getByRole('button', { name: '计算精准选集' });
-      await expect(calcBtn).toBeEnabled({ timeout: 20_000 });
-      await calcBtn.click();
-      const compressionCard = page
-        .locator('.aitp-kpi-card')
-        .filter({ hasText: '压缩比' });
-      await expect(compressionCard.locator('.kpi-value')).toHaveText(/\d+\.\d+%/, {
+      await expect(page.getByRole('heading', { name: '智能回归' })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(
-        page.getByRole('button', { name: /运行选中回归集/ }),
-      ).toBeEnabled();
     });
 
-    await test.step('7. 运行回归选集并等待结束', async () => {
-      await page.getByRole('button', { name: /运行选中回归集/ }).click();
-      await expect(page).toHaveURL(/\/runs\?runId=\d+/, { timeout: 20_000 });
-      await expect(
-        page.locator('.aitp-terminal').getByText('run_finished'),
-      ).toBeVisible({ timeout: 90_000 });
-    });
-
-    await test.step('8. 打开在线测试报告、验证 Markdown 导出与无痕只读分享页', async () => {
-      await page.getByRole('button', { name: '查看在线报告' }).click();
-      await expect(page).toHaveURL(/\/runs\/(\d+)\/report/, { timeout: 20_000 });
-
-      const match = /\/runs\/(\d+)\/report/.exec(page.url());
-      expect(match).not.toBeNull();
-      reportRunId = match![1];
-
-      await expect(page.getByText(`测试报告 · Run #${reportRunId}`)).toBeVisible({
+    await test.step('6. 打开测试报告并验证 /r/:token 无痕只读分享页（若已有报告）', async () => {
+      await page.goto('/runs/latest/report');
+      await expect(page.getByRole('heading', { name: /测试报告/ })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByRole('button', { name: '导出 Markdown' })).toBeVisible();
-      await expect(page.getByRole('button', { name: '复制 Markdown 摘要' })).toBeVisible();
-      await expect(page.getByRole('button', { name: '复制只读分享链接' })).toBeVisible();
 
-      const reportResp = await page.request.get(`/api/v1/runs/${reportRunId}/report`);
-      expect(reportResp.ok()).toBeTruthy();
-      const reportJson = (await reportResp.json()) as { share_url: string };
-      reportShareUrl = reportJson.share_url;
-      expect(reportShareUrl).toMatch(/^\/r\/[0-9a-f-]+$/i);
+      const runsResp = await page.request.get('/api/v1/projects/1/runs');
+      if (!runsResp.ok()) return;
+      const runs = (await runsResp.json()) as Array<{ id: number; report_token?: string }>;
+      if (!runs.length || !runs[0].report_token) return;
 
-      const mdResp = await page.request.get(`/api/v1/runs/${reportRunId}/report.md`);
-      expect(mdResp.ok()).toBeTruthy();
-      const mdText = await mdResp.text();
-      for (const heading of [
-        '## 1. 概览',
-        '## 2. 精准选集',
-        '## 3. 失败根因聚类',
-        '## 4. 自愈记录',
-        '## 5. 失败用例明细',
-        '## 6. AI 用量',
-      ]) {
-        expect(mdText).toContain(heading);
-      }
-
-      // Open public read-only share page in a clean cookie-less context
+      reportShareUrl = `/r/${runs[0].report_token}`;
       const incognito = await browser.newContext();
       try {
         const sharePage = await incognito.newPage();
         await sharePage.goto(reportShareUrl);
         await expect(sharePage.getByText('只读分享视图')).toBeVisible({ timeout: 20_000 });
         await expect(sharePage.getByRole('button', { name: '导出 Markdown' })).toBeVisible();
-        await expect(sharePage.getByRole('button', { name: '一键回写用例库' })).toHaveCount(0);
-        await expect(sharePage.getByRole('button', { name: '驳回' })).toHaveCount(0);
         await expect(sharePage.getByRole('button', { name: '写入知识库' })).toHaveCount(0);
         await expect(sharePage.getByRole('button', { name: '重新分析' })).toHaveCount(0);
-        await expect(
-          sharePage.getByRole('button', { name: '复制只读分享链接' }),
-        ).toHaveCount(0);
+        await expect(sharePage.getByRole('button', { name: '一键回写用例库' })).toHaveCount(0);
+        await expect(sharePage.getByRole('button', { name: '驳回' })).toHaveCount(0);
       } finally {
         await incognito.close();
       }

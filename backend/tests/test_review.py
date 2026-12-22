@@ -9,7 +9,8 @@ from app.core.redis import redis
 from app.engine import runner
 from app.main import app
 from app.models import Dataset, Environment, Flakiness, TestCase as Case, TestRun as Run
-from seeds.probe import guest
+from seeds.probe import db_guest
+from tests.test_v3 import account
 
 
 async def queued(owner, datasets=False):
@@ -34,7 +35,7 @@ async def queued(owner, datasets=False):
 
 def test_worker_cancel_terminates_stream(monkeypatch):
     async def check():
-        async with app.router.lifespan_context(app), guest() as (_, owner):
+        async with app.router.lifespan_context(app), db_guest() as owner:
             job = await queued(owner)
             started = asyncio.Event()
 
@@ -60,7 +61,7 @@ def test_worker_cancel_terminates_stream(monkeypatch):
 
 def test_quarantine_precedes_heal(monkeypatch):
     async def check():
-        async with app.router.lifespan_context(app), guest() as (_, owner):
+        async with app.router.lifespan_context(app), db_guest() as owner:
             job = await queued(owner)
             cid = job.case_ids[0]
             async with Session.begin() as db:
@@ -89,12 +90,12 @@ def test_quarantine_precedes_heal(monkeypatch):
 
 def test_empty_dataset_rejected_and_legacy_fails_closed():
     async def check():
-        async with app.router.lifespan_context(app), guest() as (client, owner):
+        async with account() as (client, _, _, _), db_guest() as owner:
             job = await queued(owner, True)
             async with Session.begin() as db:
                 item = Dataset(case_id=job.case_ids[0], name="empty", rows=[], strategy={})
                 db.add(item)
-            assert (await client.put(f"datasets/{item.id}", json={"rows": []})).status_code == 422
+            assert (await client.put(f"datasets/{item.id}", json={"rows": []})).status_code == 410
             await runner.execute_run({}, job.id)
             async with Session() as db:
                 assert (await db.get(Run, job.id)).status == "error"
@@ -120,7 +121,7 @@ def test_external_snapshot_does_not_call_target(monkeypatch):
 
 def test_stale_worker_cleanup():
     async def check():
-        async with app.router.lifespan_context(app), guest() as (_, owner):
+        async with app.router.lifespan_context(app), db_guest() as owner:
             dead = await queued(owner)
             fresh = await queued(owner)
             now = datetime.now(timezone.utc)

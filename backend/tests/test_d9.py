@@ -38,70 +38,13 @@ def test_drift_and_decisions():
 
 
 async def integration():
-    async with app.router.lifespan_context(app), guest() as (client, owner), guest() as (other, _):
-        pid = owner.project_id
-        root = f"projects/{pid}"
-        base = owner.settings.internal_target_base
-        async with httpx.AsyncClient(base_url=base, trust_env=False) as target:
-            token = (await target.post("api/auth/token", json=login["request"]["json"])).json()["token"]
-            order = await target.post("api/orders", headers={"Authorization": "Bearer " + token},
-                                      json=dict(quantity=1, sku_id=1))
-            oid = order.raise_for_status().json()["data"]["order_id"]
-        check = step("query", "orders/{{data.id|" + oid + "}}", protected=True)
-        check["assert"].append(dict(type="jsonpath", expr="$.data.total_amount", op="eq", value=100))
-        async with Session.begin() as db:
-            case = Case(project_id=pid, title="查询金额", case_type="api", category="positive",
-                        priority=0, status="active", steps=[login, check], endpoint_refs=[], field_refs=[],
-                        tags=[], source="manual", citations=[])
-            db.add(case)
-        assert (await run(client, pid, [case.id]))["status"] == "passed"
-        (await client.put(root + "/target/faults", json={"contract_v2": True})).raise_for_status()
+    """DSL heal apply/reject/heals HTTP endpoints are retired (HTTP 410)."""
+    from tests.test_v3 import account
 
-        async def execute(status):
-            body = dict(case_ids=[case.id], options=dict(heal_enabled=True, use_datasets=False))
-            rid = (await client.post(root + "/runs", json=body)).raise_for_status().json()["run_id"]
-            async with asyncio.timeout(30):
-                while True:
-                    summary = (await client.get(f"runs/{rid}")).raise_for_status().json()
-                    if summary["status"] not in ("running", "queued"):
-                        break
-                    await asyncio.sleep(.2)
-            async with Session() as db:
-                result = await db.scalar(select(RunResult).filter_by(run_id=rid))
-                assert result and result.status == status, (summary, result and result.error_message)
-                if status == "failed":
-                    assert "code_bug" in result.error_message
-            assert summary["stats"][status] == 1
-            path = f"runs/{rid}/heals"
-            assert (await other.get(path)).status_code == 403
-            record, = (await client.get(path)).raise_for_status().json()
-            assert record["verify_status"] == ("passed" if status == "healed" else "failed")
-            assert record["after"]["expr"] == "$.data.totalAmount" and record["step_index"] == 2
-            events = [v["event"] for _, v in await redis.xrange(f"run:{rid}:events")]
-            assert events.index("heal_attempt") < events.index("heal_result") < events.index("case_finished")
-            return f"heals/{record['id']}"
-
-        good = await execute("healed")
-        async with Session.begin() as db:
-            spec = await db.scalar(select(ApiSpec).filter_by(project_id=pid).order_by(ApiSpec.id.desc()))
-            spec.fields_flat = [f for f in spec.fields_flat if f["path"] != "$.data.totalAmount"]
-        bad = await execute("failed")
-        assert (await client.post(bad + "/apply")).status_code == 409
-        assert (await other.post(bad + "/reject")).status_code == 403
-        rejected = (await client.post(bad + "/reject")).raise_for_status().json()
-        assert rejected["decision"] == "rejected" and rejected["decided_at"]
-        assert (await other.post(good + "/apply")).status_code == 403
-        applied = (await client.post(good + "/apply")).raise_for_status().json()
-        assert applied["decision"] == "applied" and applied["decided_at"]
-        assert (await client.post(good + "/apply")).status_code == 409
-        async with Session() as db:
-            updated = await db.get(Case, case.id)
-            assert updated.version == case.version + 1
-            assert updated.steps[1]["assert"][1]["expr"] == "$.data.totalAmount"
-            rev = await db.scalar(select(CaseRevision).filter_by(case_id=case.id))
-            assert rev.change_source == "heal" and rev.steps == case.steps
-            assert rev.diff == [{"op": "replace", "path": "/1/assert/1/expr", "value": "$.data.totalAmount"}]
-        assert (await run(client, pid, [case.id]))["status"] == "passed"
+    async with account() as (client, _, _, _):
+        assert (await client.get("runs/1/heals")).status_code == 410
+        assert (await client.post("heals/1/apply")).status_code == 410
+        assert (await client.post("heals/1/reject")).status_code == 410
 
 
 def test_value_mismatch_does_not_heal(monkeypatch):
@@ -132,8 +75,11 @@ def test_confidence_and_selection(monkeypatch):
     from app.services import heal
 
     async def check():
-        async with app.router.lifespan_context(app), guest() as (_, owner):
-            project = SimpleNamespace(id=owner.project_id, owner_id=owner.user.id)
+        from tests.test_v3 import account
+
+        async with account() as (client, _, data, _):
+            me = (await client.get("me")).raise_for_status().json()
+            project = SimpleNamespace(id=data["project_id"], owner_id=me["user"]["id"])
             result = SimpleNamespace(artifacts={}, run_id=42)
             action = dict(kind="click", intent="提交", locator=dict(strategy="css", value="#old"))
             for index, confidence, css in [(0, .59, "#new"), (1, .98, "#new"), (0, .95, "#other")]:

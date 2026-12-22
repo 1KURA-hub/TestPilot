@@ -2655,15 +2655,15 @@ export interface components {
             expires_at: string | null;
             /** Project Id */
             project_id: number | null;
-            /** Sandbox Id */
-            sandbox_id: string | null;
-            settings: components["schemas"]["ProjectSettings"] | null;
-            user: components["schemas"]["User"];
             /**
              * Readonly
              * @default false
              */
             readonly: boolean;
+            /** Sandbox Id */
+            sandbox_id: string | null;
+            settings: components["schemas"]["ProjectSettings"] | null;
+            user: components["schemas"]["User"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3045,15 +3045,15 @@ export interface components {
             /** Project Id */
             project_id: number | null;
             quota: components["schemas"]["Quota"];
-            /** Sandbox Id */
-            sandbox_id: string | null;
-            settings: components["schemas"]["ProjectSettings"] | null;
-            user: components["schemas"]["User"];
             /**
              * Readonly
              * @default false
              */
             readonly: boolean;
+            /** Sandbox Id */
+            sandbox_id: string | null;
+            settings: components["schemas"]["ProjectSettings"] | null;
+            user: components["schemas"]["User"];
         };
         /** Named */
         Named: {
@@ -4907,12 +4907,19 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description aitp_session (HttpOnly) */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Guest"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unprocessable Entity */

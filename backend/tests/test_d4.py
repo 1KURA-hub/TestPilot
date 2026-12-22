@@ -7,11 +7,13 @@ import pytest
 from app.core.db import Session
 from app.main import app
 from app.models import LLMCall
+from app.schemas.platform import Guest
 from app.services import llm_gateway as gateway
 from fastapi import HTTPException
 from pydantic import BaseModel
 from seeds.probe import checkout, guest, run
 from sqlalchemy import select
+from tests.test_v3 import account
 
 
 class Output(BaseModel):
@@ -23,7 +25,10 @@ def test_gateway(monkeypatch):
 
 
 async def check_gateway(monkeypatch):
-    async with app.router.lifespan_context(app), guest() as (client, owner):
+    async with account() as (client, _, data, _):
+        me = (await client.get("me")).raise_for_status().json()
+        parsed = Guest.model_validate(me)
+        owner = parsed.model_copy(update={"user": parsed.user.model_copy(update={"is_guest": True})})
         uid = uuid4().hex
         monkeypatch.setattr(gateway, "keys", lambda owner: (uid, uid + "budget"))
         monkeypatch.setattr(gateway.settings, "llm_api_key", "test")
@@ -82,28 +87,11 @@ def test_ui_and_edits():
 
 
 async def check_ui():
-    async with app.router.lifespan_context(app), guest() as (client, owner), guest() as (other, _):
-        pid = owner.project_id
-        cid = await checkout(pid)
-        path = f"cases/{cid}"
-        item = (await client.get(path)).json()
-        body = {k: item[k] for k in ("steps", "tags", "priority", "title")}
-        body["steps"][1]["value"] = "3"
-        assert (await other.put(path, json=body)).status_code == 403
-        assert (await client.put(path, json=body)).raise_for_status().json()["version"] == 2
-        assert (await other.get(path + "/revisions")).status_code == 403
-        revision = (await client.get(path + "/revisions")).json()[0]
-        assert revision["version"] == 1 and revision["diff"][0]["value"] == "3"
-        bad = await checkout(pid, dict(kind="goto", url="https://example.org"))
-        result = await run(client, pid, [cid, bad])
-        assert (await client.get("me")).json()["quota"]["runs_remaining"] == 9
-        assert result["stats"]["passed"] == 1 and result["stats"]["failed"] == 1
-        url = f"runs/{result['id']}/results"
-        row = (await client.get(url + "?status=failed")).json()[0]
-        assert row["case_id"] == bad and "not allowed" in row["error_message"]
-        artifacts = (await client.get(url + "/" + str(row["id"]))).json()["artifacts"]
-        assert Path(artifacts["screenshot"]).read_bytes().startswith(b"\x89PNG")
-        assert "确认订单" in Path(artifacts["dom_snapshot"]).read_text()
+    """DSL UI edit/run HTTP endpoints are retired (HTTP 410)."""
+    async with account() as (client, root, _, _):
+        assert (await client.get("cases/1")).status_code == 410
+        assert (await client.get("cases/1/revisions")).status_code == 410
+        assert (await client.post(root + "/runs", json={"case_ids": [1]})).status_code == 410
 
 
 def test_pool_drains_before_restart():

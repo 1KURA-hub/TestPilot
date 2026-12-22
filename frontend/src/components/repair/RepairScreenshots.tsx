@@ -1,9 +1,10 @@
 import { Image } from 'antd';
 import { useEffect, useState } from 'react';
+import { useSession } from '../../contexts/SessionContext';
 import type { RepairEvidence } from '../repairUtils';
 import { ActionButton } from '../ui';
 
-type ImageState = 'missing' | 'loading' | 'ready' | 'expired' | 'forbidden' | 'error';
+type ImageState = 'missing' | 'loading' | 'ready' | 'expired' | 'forbidden' | 'readonly' | 'error';
 
 function PrivateScreenshot({
   runId,
@@ -16,14 +17,22 @@ function PrivateScreenshot({
   label: string;
   alt: string;
 }) {
+  const { isReadOnly } = useSession();
   const [url, setUrl] = useState<string | null>(null);
-  const [state, setState] = useState<ImageState>(artifactId ? 'loading' : 'missing');
+  const [state, setState] = useState<ImageState>(
+    !artifactId ? 'missing' : isReadOnly ? 'readonly' : 'loading',
+  );
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     if (!artifactId) {
       setUrl(null);
       setState('missing');
+      return undefined;
+    }
+    if (isReadOnly) {
+      setUrl(null);
+      setState('readonly');
       return undefined;
     }
 
@@ -65,13 +74,15 @@ function PrivateScreenshot({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [runId, artifactId, nonce]);
+  }, [runId, artifactId, isReadOnly, nonce]);
 
   return (
     <div className="rpr-shot">
       <span className="ds-hint">{label}</span>
       {state === 'missing' ? (
         <p className="ds-hint">暂无截图附件</p>
+      ) : state === 'readonly' ? (
+        <p className="ds-hint">登录后可查看截图</p>
       ) : state === 'loading' ? (
         <p className="ds-hint">正在加载截图…</p>
       ) : state === 'expired' ? (

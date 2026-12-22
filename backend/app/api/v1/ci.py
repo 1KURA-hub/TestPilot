@@ -230,6 +230,7 @@ async def upload(
 
 @router.get("/runs/{id}/artifacts/{artifact_id}", response_class=FileResponse)
 async def download(id: int, artifact_id: str, who: Identity, db: DB):
+    require_auth(who)
     run = await owned_run(id, who, db)
     build = await db.get(Build, run.ci_build_id) if run.ci_build_id else None
     if not build or artifact_id not in build.files:

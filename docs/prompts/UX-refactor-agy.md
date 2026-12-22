@@ -14,8 +14,14 @@
 >
 > | 卡片 | 状态 | 说明 |
 > |---|---|---|
-> | UX-0 | ✅ 已完成 | 修订 `docs/UI_DESIGN_SYSTEM.md`（状态点 + 文字、三层信息架构 L1/L2/L3、Indigo 默认主色、移除 `ChaosLabBar` 与冗余顶栏项）；对齐 Indigo 默认重点色（`theme/themes.ts`、`contexts/ThemeContext.tsx`、`styles/global.css`、`index.html`）；新增 `contexts/PreferencesContext.tsx` 并挂载于 `App.tsx`；新增 `i18n/terms.ts`；新增 `components/ui/`（`PageHeader`、`StatusBadge`、`TechDetails`、`EmptyState`、`ConclusionBanner`、`MetaList`、`ui.css`、`index.ts` 及仅 `DEV` 挂载 `/__ui-kit` 的 `UiKitPreview.tsx`）。已通过 `pnpm gen:api && git diff --exit-code src/api/schema.d.ts`、`pnpm tsc --noEmit`、`pnpm build`（退出码 0）及 `/__ui-kit` Dark/Light 双主题截图与零 console error 验证。**注意**：`frontend/e2e/v4-*.spec.ts` 通过 `page.route()` 拦截 `/api/v1/*`，运行 `pnpm e2e` 时请启动普通 `pnpm dev`（不要开 `VITE_USE_MSW=true`，否则 MSW Service Worker 会干扰 `page.route`）。 |
-> | UX-1 ~ UX-6 | ⏳ 待执行 | 下一张卡从 **UX-1** 开始（结论准确性 + 报告详情按结果组织 + 全局顶部栏精简）。 |
+> | UX-0 | ✅ 已完成 | 修订 `docs/UI_DESIGN_SYSTEM.md`（状态点 + 文字、三层信息架构 L1/L2/L3、Indigo 默认主色、移除 `ChaosLabBar` 与冗余顶栏项）；Indigo 默认重点色、`PreferencesContext`、`src/i18n/terms.ts`、`components/ui/` 六个基础组件（`f8447d7`）。 |
+> | UX-1 | ✅ 已完成 | [PR #1](https://github.com/1KURA-hub/TestPilot/pull/1)：回归结论三态准确性（`deriveImpactConclusion`）、结果详情按 `passed` / `failed` / `healed` 动态组织、全局顶部栏精简与偏好设置迁移（`c59c407`）。 |
+> | UX-2 | ✅ 已完成 | [PR #1](https://github.com/1KURA-hub/TestPilot/pull/1)：清理靶场与未挂载旧页（`20a650a`）、菜单与产品术语重排及旧路由重定向（`cdf6fe3`）。 |
+> | UX-3 | ✅ 已完成 | [PR #2](https://github.com/1KURA-hub/TestPilot/pull/2)：AI 用例设计三步流程（描述需求 → 审核场景 → 验证与提交）与只读案例列表（`1bc37b8`）。 |
+> | UX-4 | ✅ 已完成 | [PR #3](https://github.com/1KURA-hub/TestPilot/pull/3)：智能回归结论前置、`GitRegressionPanel` 拆分、历史分析直接展示任务冻结内容（`e004c11`）。 |
+> | UX-5 | ✅ 已完成 | [PR #4](https://github.com/1KURA-hub/TestPilot/pull/4)：知识库四分类分层、资源详情抽屉、同步记录迁入项目设置、`ActionButton` `aria-disabled` 优化（`ed61794`）。 |
+> | UX-6 | ✅ 已完成 | [PR #5](https://github.com/1KURA-hub/TestPilot/pull/5)：项目工作台、访客体验核对、全站视觉统一（10 页可见胶囊 244 → 0、Alert 4 → 0、AntD Card 13 → 0）（`f2ea893`）。 |
+> | P0 上线准备 | ✅ 已完成 | 收回只读访客下载 CI 附件权限（`require_auth` → 401）、补齐 `deploy/caddy-aitp.inc` 白名单（`/tasks`、`/design`）、同步 OpenAPI 契约与修复 `main` 后端 pytest、清理 `ci.spec.ts` / `story.spec.ts` 过时靶场步骤并汇总契约缺口清单。 |
 
 ---
 
@@ -262,12 +268,32 @@
 
 ---
 
-## 契约缺口清单（交 Codex，AGY 不实现、不 mock）
+## 契约缺口清单（汇总 PR #1 ~ #5，待下一轮后端排期）
 
-| 缺口 | 影响 | 前端临时处理 |
-|---|---|---|
-| 一次需求生成多个候选场景 | UX-3 多场景审核表 | 单场景审核 + 「再设计一个」 |
-| 项目级场景列表接口 | AI 用例设计历史 / 访客案例 | 沿用当前页面已有的数据来源 |
-| 项目级修复记录列表（heal + CI repair 聚合） | 「修复记录」菜单、工作台「待审核修复」 | 不上线该菜单 / 指标 |
-| 工作台汇总接口（通过率趋势、失败数、待处理事项） | 工作台指标 | 只用可直接计算的数据 |
-| 回归历史按「有有效基线」筛选 | 访客默认展示 | 前端在已拉取的历史中筛选 |
+### P1 高优（直接影响访客体验与核心测试流程）
+
+| 缺口 | 来源 | 影响 | 建议后端改造 |
+|---|---|---|---|
+| 缺少项目级场景列表接口（支持按状态筛选） | UX-3 / UX-6 | 首次访问的访客看不到设计案例；工作台只能提醒本浏览器打开过的待审核场景 | 新增 `GET /projects/{pid}/scenarios` |
+| 「CI 指引」工作流缺少 `aitp-ci sync` 步骤 | UX-5 | 按指引接入仓库后，自动化资源长期为空 | 在指引模板中补齐同步步骤 |
+| `prose()` 拒绝换行和花括号 | UX-3 | 多数接口文档片段和多行需求文档无法发给 AI | 后端在送模型前自动归一化为单行摘要 |
+| 参考资料只接受与需求词重合 Top-10 且不标可用性 | UX-3 | 用户选中的资料可能在提交后才报 422 | 直接采纳用户所选资料，或返回可用标记 |
+| 创建场景时不校验目标文件合规/冲突/重复 | UX-3 | 授权生成时才 409 且路径创建后不可改 | 在创建场景时前置校验 |
+| `/syncs` 不返回基线和是否有变更清单；无变更与缺清单、有补测候选均转全量 | UX-1 / UX-4 | 无法提前标明可比较基线；真实后端暂时看不到「无变更」和「精准且有补测」结论 | `/syncs` 补基线与 diff 可用标记；区分无变更与缺清单，允许有候选时精准执行 |
+| 缺少项目级修复记录列表（heal + CI repair 聚合） | UX-2 / UX-6 | 「修复记录」菜单与工作台「待审核修复」暂不上线 | 新增 `GET /projects/{pid}/repairs` |
+| 只读模式无法调用语义搜索；缺少资料全文接口与 `document_id` | UX-5 | 访客搜不全知识库；无法查看资料全文，删资料后需重搜 | 提供只读资料搜索、全文接口及 `document_id` |
+
+### P2 中优（完善统计、治理与可维护性）
+
+| 缺口 | 来源 | 影响 | 建议后端改造 |
+|---|---|---|---|
+| 一次需求只能生成一个候选场景 | UX-3 | 多场景审核表只能用「再设计一个」代替 | 支持批量生成候选场景 |
+| 「仅确认场景」后不能补授权 | UX-3 | 需要重新编辑产生新版本才能生成测试 | 允许对已确认版本补授权 |
+| `invalid_source` 不带预期序号；缺乏稳定错误码（多处依赖英文文案） | UX-3 / UX-5 | 后端改措辞易失效；503/429 都是 `cache_only` | 返回稳定错误码与字段定位 |
+| 创建回归任务不去重；任务 `failed` 不区分用例失败与环境失败 | UX-4 | 可能重复提交相同范围；只能笼统提示失败原因 | 未执行相同范围去重并补充失败类别 |
+| 回归任务缺 `created_at` 与总数/分页；测试任务缺起止耗时；`/runs` 不分页 | UX-4 / UX-6 | 历史只显示编号且最多 30 条；用例耗时只能前端全量汇总 | 补充时间戳、耗时、总数与分页 |
+| `/repositories/{rid}/tests` 缺总数与业务描述 | UX-6 | 用例总数需逐页拉取，用例列表只能显示名称和类型 | 返回总数与用例描述 |
+| 依赖和团队约定只返回资源编号；团队约定绑定单版本且不能改删 | UX-5 | 需逐个查名；新快照同步后旧约定不可见 | 附带名称/类型/路径；约定跨版本沿用并支持改删 |
+| 资料只有 `created_at`；Webhook 投递记录缺时间 | UX-5 / UX-6 | 无法展示真实更新时间与通知发送时间 | 返回 `updated_at` 与投递时间 |
+| 缺少项目级 AI 用量（调用次数、缓存命中率） | UX-6 | 系统统计中无法展示项目级 AI 统计 | 提供项目级 AI 用量统计接口 |
+| `GET /runs/{id}/heals` 已停用（410） | UX-1 | 前端已改为读取报告接口自带的 `heals` | 后续清理 OpenAPI 文档中的废弃路由标注 |

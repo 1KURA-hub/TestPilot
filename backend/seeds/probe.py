@@ -16,6 +16,45 @@ from sqlalchemy import delete
 
 
 @asynccontextmanager
+async def db_guest():
+    """DB-only cloned guest project for worker/cleanup/report tests (HTTP /auth/guest is retired)."""
+    from datetime import datetime, timedelta, timezone
+    import secrets
+    from sqlalchemy import select
+    from app.core.security import clone, guest_info
+    from app.models import Project
+    from seeds.minimal import project_settings
+
+    sbx = secrets.token_hex(6)
+    async with Session.begin() as db:
+        template = await db.scalar(select(Project).where(Project.is_template).order_by(Project.id))
+        if not template:
+            raise RuntimeError("Template missing, run make seed")
+        user = User(
+            username=f"guest_{sbx}",
+            is_guest=True,
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+        )
+        db.add(user)
+        await db.flush()
+        project = Project(
+            owner_id=user.id,
+            name="游客沙箱",
+            sandbox_id=sbx,
+            settings=project_settings(sbx),
+        )
+        db.add(project)
+        await db.flush()
+        await clone(db, template.id, project.id)
+        owner = guest_info(user, project)
+    try:
+        yield owner
+    finally:
+        async with Session.begin() as db:
+            await db.execute(delete(User).where(User.id == owner.user.id))
+
+
+@asynccontextmanager
 async def guest():
     transport = httpx.ASGITransport(app=app, client=("probe-" + uuid4().hex, 80))
     async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1/") as client:

@@ -1,5 +1,6 @@
 import { Button, Image } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from '../../contexts/SessionContext';
 import '../report/attachment.css';
 import { StudioIcon } from '../StudioIcon';
 
@@ -37,6 +38,7 @@ export function PrivateAttachmentItem({
   fileName,
   compact = false,
 }: PrivateAttachmentItemProps) {
+  const { isReadOnly } = useSession();
   const kind = getPreviewKind(fileName);
   const displayName = getBaseName(fileName);
   const [expanded, setExpanded] = useState(false);
@@ -198,19 +200,25 @@ export function PrivateAttachmentItem({
         </span>
         {/* 结果详情抽屉在 .cx-app 之外，这里使用 AntD 按钮，两处显示一致 */}
         <div className="att-actions">
-          {kind !== 'download' ? (
-            <Button size="small" aria-expanded={expanded} onClick={handleTogglePreview}>
-              {expanded ? '收起预览' : '预览附件'}
-            </Button>
-          ) : null}
-          <Button
-            size="small"
-            autoInsertSpace={false}
-            loading={downloading}
-            onClick={() => void handleDownload()}
-          >
-            下载
-          </Button>
+          {isReadOnly ? (
+            <span className="att-note">登录后可查看私有附件</span>
+          ) : (
+            <>
+              {kind !== 'download' ? (
+                <Button size="small" aria-expanded={expanded} onClick={handleTogglePreview}>
+                  {expanded ? '收起预览' : '预览附件'}
+                </Button>
+              ) : null}
+              <Button
+                size="small"
+                autoInsertSpace={false}
+                loading={downloading}
+                onClick={() => void handleDownload()}
+              >
+                下载
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

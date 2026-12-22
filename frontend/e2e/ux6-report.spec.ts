@@ -497,18 +497,19 @@ test.describe('UX-6 测试报告：加载失败与空状态', () => {
 });
 
 test.describe('UX-6 测试报告：访客与分享', () => {
-  test('只读访客：可以查看详情和附件，不显示无法使用的操作', async ({ page }) => {
+  test('只读访客：可以查看详情，不开放私有附件下载，也不显示无法使用的操作', async ({ page }) => {
     await setupReport(page, { session: 'readonly' });
     await page.goto(`${REPORT_URL}?groupId=${GROUP_ID}`);
     await expect(page.getByTestId('report-job')).toBeVisible();
     await expect(page.getByRole('link', { name: 'CI 执行记录' })).toBeVisible();
     await expect(page.getByRole('link', { name: '原始报告入口' })).toHaveCount(0);
     await expect(
-      main(page).getByRole('button', { name: /只读预览|重新分析|写入知识库|驳回|回写/ }),
+      main(page).getByRole('button', { name: /只读预览|重新分析|写入知识库|驳回|回写|预览附件|下载/ }),
     ).toHaveCount(0);
     await expect(main(page).getByRole('button', { name: '复制只读分享链接' })).toBeVisible();
     await expect(main(page).getByRole('heading', { name: '附件', exact: true })).toBeVisible();
-    await expect(main(page).getByText(/私有附件|只读模式/)).toHaveCount(0);
+    await expect(main(page).getByText('登录后可查看私有附件')).toHaveCount(2);
+    await expect(main(page).getByText(/只读模式/)).toHaveCount(0);
     await expectNoPills(page);
 
     await rows(page).first().click();
