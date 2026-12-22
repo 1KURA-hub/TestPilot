@@ -1,3 +1,4 @@
 FROM nginx:alpine
 COPY deploy/nginx.prod.conf /etc/nginx/templates/default.conf.template
 COPY frontend/dist/ /usr/share/nginx/html/
+COPY eval/devflow/devflow-report.html /usr/share/nginx/html/assets/devflow-report.html

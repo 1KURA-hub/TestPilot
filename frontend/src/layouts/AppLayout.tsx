@@ -1,9 +1,7 @@
-import { DevFlowRunPanel } from '../components/DevFlowRunPanel';
 import { ExclamationCircleOutlined } from '@ant-design/icons';
-import { Input, Modal, Popconfirm, Popover, Tooltip } from 'antd';
+import { Input, Modal, Popover, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { silentApiClient } from '../api/client';
 import { CreateProjectModal, LoginModal } from '../components/AuthProjectModals';
 import { StudioIcon, StudioLogo, type StudioIconName } from '../components/StudioIcon';
 import { SystemStatsDrawer } from '../components/SystemStatsDrawer';
@@ -28,7 +26,6 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
     title: '工作空间',
     items: [
       { key: HOME_PATH, label: '项目总览', icon: 'home' },
-      { key: '/runs', label: '执行中心', icon: 'runs' },
       { key: '/build-groups', label: '构建报告', icon: 'layers' },
       { key: '/runs/latest/report', label: '测试报告', icon: 'report' },
     ],
@@ -36,7 +33,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
   {
     title: '测试管理',
     items: [
-      { key: '/cases', label: '测试用例', icon: 'cases', showCount: true },
+      { key: '/cases', label: 'Git 用例', icon: 'cases' },
       { key: '/scenarios', label: '增量测试设计', icon: 'spark' },
       { key: '/knowledge', label: 'RAG 知识库', icon: 'book' },
     ],
@@ -45,7 +42,6 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
     title: '质量工具',
     items: [
       { key: '/regression', label: '变更回归', icon: 'branch' },
-      { key: '/target', label: '故障模拟', icon: 'zap' },
       { key: '/settings', label: '项目设置', icon: 'settings' },
     ],
   },
@@ -56,14 +52,12 @@ const ALL_NAV_ITEMS: NavEntry[] = NAV_GROUPS.flatMap((g) => g.items);
 const PAGE_LABELS: Record<string, string> = {
   '/': '项目总览',
   [HOME_PATH]: '项目总览',
-  '/runs': '执行中心',
   '/build-groups': '构建报告',
   '/runs/latest/report': '测试报告',
-  '/cases': '测试用例',
+  '/cases': 'Git 用例',
   '/scenarios': '增量测试设计',
   '/knowledge': 'RAG 知识库',
   '/regression': '变更回归',
-  '/target': '故障模拟',
   '/settings': '项目设置',
 };
 
@@ -86,7 +80,6 @@ export function AppLayout() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
-  const [caseCount, setCaseCount] = useState<number | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -99,41 +92,16 @@ export function AppLayout() {
     projects,
     currentProject,
     isGuest,
+    isReadOnly,
     needsProject,
-    projectEpoch,
     loading,
     creating,
-    createGuestSession,
     selectProject,
     logout,
   } = useSession();
   const { isDark, tone, setTone, toggleTheme } = useThemeMode();
 
   const pid = session?.project_id ?? null;
-
-  useEffect(() => {
-    if (pid === null || !isGuest) {
-      setCaseCount(null);
-      return undefined;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { data, response } = await silentApiClient.GET(
-          '/api/v1/projects/{pid}/cases',
-          { params: { path: { pid } } },
-        );
-        if (!cancelled && response.ok && data) {
-          setCaseCount(data.length);
-        }
-      } catch {
-        // Non-fatal sidebar count
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [pid, projectEpoch, location.pathname, isGuest]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -191,14 +159,12 @@ export function AppLayout() {
 
   const projectDisplayName =
     currentProject?.name ??
-    (needsProject ? '尚未创建项目' : session ? '示例项目' : '未登录');
+    (needsProject ? '尚未创建项目' : session ? '项目工作台' : '未登录');
 
   const filteredQuickItems = useMemo(() => {
     const q = quickQuery.trim().toLowerCase();
-    return ALL_NAV_ITEMS.filter((item) =>
-      (isGuest || !session || !['/target', '/runs'].includes(item.key)) &&
-      item.label.toLowerCase().includes(q));
-  }, [quickQuery, isGuest, session]);
+    return ALL_NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(q));
+  }, [quickQuery]);
 
   const handleNavigate = (path: string) => {
     setOpenMenu(false);
@@ -206,17 +172,12 @@ export function AppLayout() {
     navigate(path);
   };
 
-  const handleRunSuiteClick = async () => {
-    if (!session) {
-      const created = await createGuestSession({ silent: true });
-      if (!created) return;
-    }
-    if (session && !isGuest) return navigate('/regression');
-    if (location.pathname === '/runs') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleRunSuiteClick = () => {
+    if (!session || isReadOnly) {
+      setLoginOpen(true);
       return;
     }
-    navigate('/runs');
+    navigate('/regression');
   };
 
   const switcherContent = (
@@ -228,7 +189,7 @@ export function AppLayout() {
           padding: '2px 8px 6px',
         }}
       >
-        {isGuest ? '当前项目（免登录模式）' : '切换项目'}
+        {isReadOnly ? '当前项目（只读展示）' : isGuest ? '当前项目（免登录模式）' : '切换项目'}
       </div>
       {projects.length === 0 ? (
         <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '8px' }}>
@@ -243,7 +204,7 @@ export function AppLayout() {
               type="button"
               onClick={() => {
                 setSwitcherOpen(false);
-                if (!active && !isGuest) {
+                if (!active && !isGuest && !isReadOnly) {
                   void selectProject(p.id);
                 }
               }}
@@ -258,7 +219,7 @@ export function AppLayout() {
                 border: 'none',
                 background: active ? 'var(--bg-elevated)' : 'transparent',
                 color: 'var(--text-primary)',
-                cursor: active || isGuest ? 'default' : 'pointer',
+                cursor: active || isGuest || isReadOnly ? 'default' : 'pointer',
                 fontSize: 13,
                 textAlign: 'left',
               }}
@@ -278,7 +239,7 @@ export function AppLayout() {
           margin: '6px 0',
         }}
       />
-      {!isGuest && session ? (
+      {!isGuest && !isReadOnly && session ? (
         <button
           type="button"
           onClick={() => {
@@ -376,7 +337,7 @@ export function AppLayout() {
         }}
       >
         <StudioIcon name="user" size={14} />
-        <span>{session && !isGuest ? '切换账号' : '登录正式账号'}</span>
+        <span>{session && !isGuest && !isReadOnly ? '切换账号' : '登录正式账号'}</span>
       </button>
       <button
         type="button"
@@ -401,7 +362,7 @@ export function AppLayout() {
         <StudioIcon name="pulse" size={14} />
         <span>服务状态与配额</span>
       </button>
-      {session ? (
+      {session && !isReadOnly ? (
         <>
           <div style={{ height: 1, background: 'var(--border-subtle)', margin: '6px 0' }} />
           <button
@@ -488,7 +449,6 @@ export function AppLayout() {
             <div key={group.title}>
               <div className="navtitle">{group.title}</div>
               {group.items.map((item) => {
-                if (session && !isGuest && ['/target', '/runs'].includes(item.key)) return null;
                 const active = activeKey === item.key;
                 return (
                   <button
@@ -502,9 +462,6 @@ export function AppLayout() {
                   >
                     <StudioIcon name={item.icon} size={17} />
                     <span>{item.label}</span>
-                    {item.showCount && caseCount !== null ? (
-                      <span className="ncount">{caseCount}</span>
-                    ) : null}
                   </button>
                 );
               })}
@@ -539,15 +496,21 @@ export function AppLayout() {
               className="user row"
               aria-label="账号与服务"
             >
-              <span className={`avatar${session ? ' online' : ''}`}>
-                {session ? session.user.username.slice(0, 1).toUpperCase() : '?'}
+              <span className={`avatar${session && !isReadOnly ? ' online' : ''}`}>
+                {isReadOnly ? '访' : session ? session.user.username.slice(0, 1).toUpperCase() : '?'}
               </span>
               <span style={{ overflow: 'hidden' }}>
                 <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {session ? session.user.username : '未登录'}
+                  {isReadOnly ? '只读访客' : session ? session.user.username : '未登录'}
                 </span>
                 <span className="mono">
-                  {session ? (isGuest ? '免登录模式' : `${projects.length} 个项目`) : '点击登录'}
+                  {isReadOnly
+                    ? '点击登录管理'
+                    : session
+                      ? isGuest
+                        ? '免登录模式'
+                        : `${projects.length} 个项目`
+                      : '点击登录'}
                 </span>
               </span>
             </button>
@@ -604,6 +567,16 @@ export function AppLayout() {
                 <i className="dot" />
                 <span>准备数据中...</span>
               </span>
+            ) : isReadOnly ? (
+              <span className="row" style={{ gap: 8 }}>
+                <span className="aitp-sandbox-pill quiet sm sub">
+                  <i className="dot ok" />
+                  <span>只读浏览</span>
+                </span>
+                <a className="quiet sm sub aitp-hide-md" href="/aitp?view=demo">
+                  评测报告
+                </a>
+              </span>
             ) : session ? (
               <span className="aitp-sandbox-pill row gap6" style={{ gap: 6 }}>
                 <Tooltip
@@ -615,7 +588,7 @@ export function AppLayout() {
                     onClick={() => setStatsOpen(true)}
                   >
                     <i className="dot ok" />
-                    <span>{isGuest ? '演示数据' : '已连接'}</span>
+                    <span>已连接</span>
                     {session.sandbox_id ? (
                       <span
                         className="font-mono aitp-hide-md"
@@ -626,26 +599,6 @@ export function AppLayout() {
                     ) : null}
                   </button>
                 </Tooltip>
-                {isGuest ? (
-                  <Popconfirm
-                    title="重置演示数据？"
-                    description="将重新初始化一组干净的示例用例与运行记录，当前修改与故障开关会清空。"
-                    okText="确认重置"
-                    cancelText="取消"
-                    onConfirm={() => void createGuestSession()}
-                  >
-                    <Tooltip title="重置演示数据">
-                      <button
-                        type="button"
-                        className="icon"
-                        aria-label="重置演示数据"
-                        style={{ width: 24, height: 24 }}
-                      >
-                        <StudioIcon name="refresh" size={13} />
-                      </button>
-                    </Tooltip>
-                  </Popconfirm>
-                ) : null}
               </span>
             ) : (
               <button
@@ -689,13 +642,50 @@ export function AppLayout() {
               type="button"
               className="btn primary"
               disabled={creating || needsProject}
-              onClick={() => void handleRunSuiteClick()}
+              onClick={handleRunSuiteClick}
             >
-              <StudioIcon name="play" size={15} />
-              {isGuest || !session ? '运行示例' : '运行回归'}
+              <StudioIcon name={session && !isReadOnly ? 'play' : 'user'} size={15} />
+              {session && !isReadOnly ? '运行回归' : '登录账号'}
             </button>
           </div>
         </header>
+
+        {isReadOnly ? (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              padding: '8px 20px',
+              fontSize: 12.5,
+              background: 'var(--bg-card)',
+              borderBottom: '1px solid var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span className="row wrap" style={{ gap: 8 }}>
+              <StudioIcon name="info" size={14} />
+              <span>
+                当前以只读模式浏览 <b style={{ color: 'var(--text-primary)' }}>{projectDisplayName}</b> 真实项目（构建报告、Git 用例、工程符号与回归选集）
+              </span>
+            </span>
+            <span className="row wrap" style={{ gap: 12 }}>
+              <a className="link accent sm" href="/aitp?view=demo">
+                查看四链路云端评测报告
+              </a>
+              <button
+                type="button"
+                className="btn mini primary"
+                onClick={() => setLoginOpen(true)}
+              >
+                登录管理
+              </button>
+            </span>
+          </div>
+        ) : null}
 
         {session?.llm_mode === 'cache_only' ? (
           <div className="aitp-cache-only-banner" role="status">
@@ -707,11 +697,10 @@ export function AppLayout() {
         ) : null}
 
         <main className="cx-main">
-          {['/', '/aitp'].includes(location.pathname) && <DevFlowRunPanel />}
           {showLoggedOutGate ? (
             <div className="empty" style={{ paddingTop: 96, paddingBottom: 96 }}>
               <h2 style={{ marginBottom: 8 }}>欢迎使用 TestPilot AI</h2>
-              <div className="mb">登录正式账号管理多个项目，或直接进入示例项目查看完整数据。</div>
+              <div className="mb">查看 DevFlow 真实云端评测报告，或登录账号管理 Git 仓库回归与自愈任务。</div>
               <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
                 <button
                   type="button"
@@ -721,15 +710,10 @@ export function AppLayout() {
                   <StudioIcon name="user" size={15} />
                   登录账号
                 </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={creating}
-                  onClick={() => void createGuestSession({ silent: true })}
-                >
-                  <StudioIcon name="play" size={14} />
-                  进入示例项目
-                </button>
+                <a className="btn" href="/aitp?view=demo">
+                  <StudioIcon name="report" size={14} />
+                  查看 DevFlow 只读报告
+                </a>
               </div>
             </div>
           ) : showEmptyProjectGate ? (

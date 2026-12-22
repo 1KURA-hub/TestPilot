@@ -1,0 +1,29 @@
+{
+  "conclusion": "success",
+  "id": 50774648455,
+  "jobs": [
+    {
+      "completedAt": "2026-12-21T09:55:57Z",
+      "conclusion": "success",
+      "name": "pytest API regression",
+      "startedAt": "2026-12-21T09:54:33Z",
+      "passed": 46,
+      "seconds": 3.35
+    },
+    {
+      "completedAt": "2026-12-21T09:56:44Z",
+      "conclusion": "success",
+      "name": "Playwright UI regression",
+      "startedAt": "2026-12-21T09:54:33Z",
+      "passed": 13,
+      "seconds": 28.5
+    },
+    {
+      "completedAt": "2026-12-21T09:54:54Z",
+      "conclusion": "success",
+      "name": "Unit tests and web build",
+      "startedAt": "2026-12-21T09:54:33Z"
+    }
+  ],
+  "sha": "8098b75f112817052ec7312cdc545719b6b1b300"
+}

@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.environments import checked_url, default_env, encrypt, public_host
 from app.core.ratelimit import client_id, exhausted
 from app.core.redis import redis
-from app.core.security import DB, Identity, Owner, guest_info, signing_key
+from app.core.security import DB, Identity, Owner, guest_info, require_auth, signing_key
 from app.models import ApiToken, Environment, Project, Repository, Suite, User
 from app.schemas.platform import Guest
 
@@ -128,6 +128,11 @@ async def logout():
 
 @router.get("/projects")
 async def projects(who: Identity, db: DB) -> list[ProjectView]:
+    if who.readonly:
+        project = await db.get(Project, who.project_id) if who.project_id else None
+        if project and not project.is_template:
+            return [ProjectView(id=project.id, name=project.name, sandbox_id="readonly")]
+        return []
     return list(
         await db.scalars(
             select(Project).filter_by(owner_id=who.user.id, is_template=False).order_by(Project.id)
@@ -207,6 +212,7 @@ def view(env):
 
 @router.get("/projects/{pid}/environments")
 async def environments(owner: Owner, db: DB) -> list[EnvView]:
+    require_auth(owner)
     return [
         view(e) for e in await db.scalars(select(Environment).filter_by(project_id=owner.project_id))
     ]
@@ -329,6 +335,7 @@ class Issued(BaseModel):
 
 @router.get("/projects/{pid}/tokens")
 async def tokens(owner: Owner, db: DB) -> list[TokenView]:
+    require_auth(owner)
     standard(owner)
     return list(await db.scalars(select(ApiToken).filter_by(project_id=owner.project_id)))
 

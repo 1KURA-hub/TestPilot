@@ -43,7 +43,7 @@ export interface GitRegressionPanelProps {
 
 export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelProps) {
   const navigate = useNavigate();
-  const { session, isGuest, needsProject, projectEpoch } = useSession();
+  const { session, isGuest, isReadOnly, needsProject, projectEpoch } = useSession();
 
   const pid = session?.project_id ?? null;
 
@@ -502,6 +502,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
 
   const totalSelectedCount = (impact?.tests.length ?? 0) + extraTestIds.length;
   const canTriggerRegression =
+    !isReadOnly &&
     selectedRepoId !== null &&
     Boolean(selectedRoot) &&
     Boolean(targetSha) &&
@@ -813,17 +814,21 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
             {loadingImpact ? '分析中…' : '分析变更影响'}
           </button>
 
-          <button
-            type="button"
-            className="btn strong"
-            disabled={!canTriggerRegression}
-            onClick={() => void handleTriggerRegression()}
-          >
-            <StudioIcon name="play" size={14} />
-            {triggering
-              ? '下发中…'
-              : `下发受信 CI 回归任务${totalSelectedCount > 0 ? `（${totalSelectedCount}）` : ''}`}
-          </button>
+          {isReadOnly ? (
+            <span className="sm muted">只读模式：登录后可提交 CI 回归任务</span>
+          ) : (
+            <button
+              type="button"
+              className="btn strong"
+              disabled={!canTriggerRegression}
+              onClick={() => void handleTriggerRegression()}
+            >
+              <StudioIcon name="play" size={14} />
+              {triggering
+                ? '下发中…'
+                : `下发受信 CI 回归任务${totalSelectedCount > 0 ? `（${totalSelectedCount}）` : ''}`}
+            </button>
+          )}
         </div>
 
         {activeRootCfg && activeRootCfg.cleanup === 'unknown' ? (
@@ -1221,6 +1226,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
                         <div className="row" style={{ gap: 8, minWidth: 0 }}>
                           <Checkbox
                             checked={checked}
+                            disabled={isReadOnly}
                             onChange={(e) => toggleExtraTest(tid, e.target.checked)}
                           />
                           <div style={{ minWidth: 0 }}>

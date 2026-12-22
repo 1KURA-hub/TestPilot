@@ -1,189 +1,125 @@
-# AITP · AI 自动化测试平台
+# TestPilot｜AI 智能自动化测试平台
 
-> **用故障注入给 AI 能力做自动标注，用测试的方法测 AI。**
+> 面向真实代码仓库搭建的 AI 自动化测试平台，覆盖接口/UI 脚本生成、智能回归选集、CI 报告归因与失败脚本自愈全流程。
 
-AITP 是一个可部署在 **2C4G 单台云服务器** 上的全栈 AI 自动化测试平台作品。面试官无需注册，点击「一键体验」即可获得独立隔离沙箱，在 3 分钟内完整走通：**RAG 知识库 → AI 生成用例（HITL）→ 边界造数 → 异步执行与 SSE 实时日志 → 靶场故障注入 → 契约 Diff 精准回归 → 自愈 Diff 回写 → 根因聚类分析 → 在线测试报告与只读分享链接**。
+TestPilot 针对自动化测试编写与维护成本高的痛点，直接接入真实 Git 仓库（当前以 [`1KURA-hub/devflow-test`](https://github.com/1KURA-hub/devflow-test) 作为真实被测与评测项目），打通 **RAG 知识库与脚本生成 → Git Diff 智能回归选集 → GitHub Actions / 受控 CI Runner 隔离执行 → L1/L2 分层定位器自愈 → 构建门禁与公开只读工作台** 完整闭环。
 
 ---
 
 ## 1. 总体架构
 
-平台采用 6 容器 Docker Compose 编排（无常驻 Node 进程，前端静态产物由 Nginx 托管）：
-
 ```mermaid
 flowchart LR
-  U["浏览器: 游客 / 面试官"] -->|HTTPS| N["Nginx: SPA 静态资源 + 反向代理 + limit_req"]
-  N -->|"/api"| A["api: FastAPI (uvicorn 2 workers)"]
-  N -->|"/target"| T["target: 故障注入靶场"]
-  N -->|"/artifacts"| V[("artifacts 卷: 截图 / DOM 快照")]
+  U["浏览器: 开发者 / 只读访客"] -->|HTTPS| N["Nginx: React 静态资源 + 反向代理"]
+  N -->|"/api"| A["api: FastAPI"]
+  N -->|"/artifacts"| V[("artifacts 卷: 截图 / DOM 快照 / Trace")]
   A --> P[("PostgreSQL 16 + pgvector")]
-  A --> R[("Redis 7: 队列 / 限流 / SSE 流 / 故障开关")]
-  W["worker: ARQ + Playwright Chromium"] -->|消费任务| R
+  A --> R[("Redis 7: 队列 / 限流 / SSE 流")]
+  W["worker: ARQ + Playwright"] -->|消费任务| R
   W --> P
-  W -->|"HTTP 调用 / 浏览器访问"| T
   W --> V
-  T -->|读故障开关| R
-  A -.-> L["llm_gateway 模块: 缓存 + 配额 + 审计"]
-  W -.-> L
-  L -->|"Chat: DeepSeek"| X1["api.deepseek.com"]
-  L -->|"Embedding: bge-m3"| X2["api.siliconflow.cn"]
+  A -.->|"llm_gateway: 缓存 + 配额 + 审计"| L["DeepSeek LLM"]
+  A -->|"workflow_dispatch"| CI["GitHub Actions / 受控 CI Runner (backend/ci-kit)"]
+  CI --> REPO["被测 Git 仓库 (1KURA-hub/devflow-test)"]
+  CI -->|"L2 只读页面探索"| MCP["Playwright MCP Agent"]
+  CI -->|"报告 / 失败证据 / 候选补丁"| A
 ```
 
 ---
 
-## 2. 7 大功能 + 在线测试报告闭环
+## 2. 核心能力
 
-```mermaid
-flowchart TD
-  subgraph TGT["靶场 target（按沙箱隔离）"]
-    TAPI["订单 API"]
-    TUI["结算页 checkout"]
-    TSPEC["实时 openapi.json (v1 / v2)"]
-  end
+### ① RAG 知识库与 AI 测试脚本生成
+- 基于 `pgvector` 构建测试知识库，统一索引需求文档、OpenAPI 接口文档、历史缺陷及仓库已有测试代码符号（API Client、Page Object、Fixture）。
+- 经 RAG 检索与 DeepSeek 结构化输出（strict Tool Calling + Pydantic 校验 + 修复重试）先生成**结构化测试意图**，人工审核通过后再由受信 CI Runner 的**白名单 AST 模板**复用仓库已有封装生成 `pytest` / `Playwright` 自动化脚本。
+- 禁止自由代码生成与 `eval`/`exec`，生成结果接入 CI 隔离环境执行验证。
 
-  subgraph KB["1. RAG 知识库 (pgvector + bge-m3)"]
-    K1["需求文档"]
-    K2["OpenAPI 契约"]
-    K3["业务规则"]
-    K4["历史缺陷"]
-    K5["运行洞察（分析回写）"]
-  end
+### ② 智能回归选集
+- 基于 **Git Diff** 与静态代码分析，结合业务模块路径映射及测试用例对 `API Client`、`Page Object`、`Fixture` 的反向依赖关系，自动筛选受变更影响的回归用例。
+- 当命中全局配置/公共基建变更、依赖图无法覆盖或缺少可信 Diff 时，自动降级为**全量回归兜底**，兼顾提速与防漏测。
 
-  TSPEC -->|"导入快照"| SPEC[("api_specs")]
-  SPEC --> K2
-  KB -->|"规则 + 缺陷（带引用）"| GEN["2. AI 生成用例 (DeepSeek strict)"]
-  SPEC --> GEN
-  GEN --> HITL{"人工确认 HITL"}
-  HITL --> CASES[("用例库 + 版本审计")]
-  KB -->|"规则约束"| DATA["3. 测试数据工厂"]
-  SPEC -->|"字段 schema"| DATA
-  DATA --> DS[("datasets 含期望结果")]
-  SPEC -->|"契约 Diff"| SEL["6. 回归智能选集"]
-  K4 -->|"缺陷亲和度"| SEL
-  CASES --> SEL
-  CASES --> RUN["4. 执行引擎 (ARQ + SSE)"]
-  DS --> RUN
-  SEL -->|"高风险子集"| RUN
-  RUN --> TAPI
-  RUN --> TUI
-  RUN <-->|"定位失败 / 字段漂移"| HEAL["5. 脚本自愈"]
-  RUN --> RES[("run_results")]
-  RES -->|"运行结束自动触发"| ANA["7. 根因分析"]
-  KB -->|"相似缺陷"| ANA
-  ANA -->|"确认后回写"| K5
-  RES --> RPT["在线测试报告（单源聚合）"]
-  SEL --> RPT
-  ANA --> RPT
-  HEAL --> RPT
-  RPT -->|"一键回写"| CASES
-  RPT --> MD["导出 Markdown / 只读分享链接"]
-```
+### ③ L1 / L2 分层脚本自愈
+- **L1（静态快照诊断）**：基于失败日志与失败时刻的 DOM 快照直接调用 LLM 诊断并修复失效定位器，速度快、成本低。
+- **L2（AI Agent + Playwright MCP）**：当静态快照信息不足（如交互态、折叠态、异步渲染）时，升级由 AI Agent 结合 **Playwright MCP** 实时探索页面状态并提出修复方案。
+- **防误修与安全门禁**：前置过滤真实产品缺陷（接口异常、断言失败或非唯一定位超时直接判缺陷阻断，不触发修复）；候选补丁仅允许在无凭据隔离环境中通过 **连续 3 次禁重试复测 + 关联文件回归 + 清理校验**，验证通过也仅产出 Draft PR 供人工审核，**绝不自动合并主干**。
 
-### 核心设计亮点
-- **受限 DSL 执行引擎**：严禁对用户或 AI 输出执行 `eval`/`exec`，接口与 UI 用例均以 JSON DSL 描述并强校验。
-- **DeepSeek 结构化输出适配**：通过 `llm_gateway` 统一走 strict Tool Calling + 转换层 + Pydantic 校验 + `json_object` 兜底 + 1 次修复重试，全程记录 `llm_calls` 并支持前缀缓存友好拼接与应用层缓存。
-- **2C4G 防 OOM 与 SSRF 防护**：Playwright 浏览器单例 + 每用例独立 Context + `UI_CONCURRENCY=2` 进程内/Redis 双层信号量 + `shm_size: 1gb` + `init: true`；Redis 使用 `noeviction`；游客请求严格限制在 `allowed_hosts`。
-- **双主题开发者控制台**：默认 Dark 黑曜石暗黑风格 + 顶部一键切换 Light 精致浅色主题，全站通过 CSS 变量驱动。
+### ④ CI 构建门禁与公开只读工作台
+- 按 CI Job 聚合测试报告，独立记录原始构建门禁状态与后续修复状态，**原始失败构建不会因自愈或 Draft PR 而变绿**。
+- 支持公开只读访客模式：未登录用户访问平台时自动进入真实 `DevFlow Test` 项目的只读工作台浏览构建报告、用例目录与代码符号，所有写接口与敏感读取接口均严格拦截返回 `401`。
 
 ---
 
-## 3. 量化评测指标（实测回填）
+## 3. 实测评测结果（DevFlow 真实仓库）
 
-> 所有指标均以故障注入自动标注的样本与评测报告实测为准，**绝不编造数字**。
+> 所有指标均来自 `1KURA-hub/devflow-test` 真实代码仓库的云端矩阵评测，**不使用模拟靶场数据**。
 
-### V2 平台闭环（`make eval MODE=live`，`deepseek-chat`，2026-12-21）
+- **评测记录**：[GitHub Actions Run #50783347920](https://github.com/1KURA-hub/devflow-test/actions/runs/50783347920)（commit `8098b75f`）
+- **演练 Draft PR（仅展示，不合并）**：[devflow-test#2](https://github.com/1KURA-hub/devflow-test/pull/2)
+- **原始数据与静态报告**：[eval/devflow/matrix-results.json](./eval/devflow/matrix-results.json)、[eval/devflow/devflow-report.html](./eval/devflow/devflow-report.html)
 
-共发起 18 次模型调用（缓存命中 1 次，错误 0 次），7/7 门禁全部 `PASS`。
+| 评测维度 | 指标 | 实测结果 | 口径说明 |
+|---|---|---:|---|
+| 智能回归选集 | 回归用例执行量减少 | **73.1%** | 选集执行 `28 / 104`（`1 - 28/104`） |
+| 智能回归选集 | 缺陷召回率 | **100%（8/8）** | 4 类 UI 业务场景 × 2 项真实缺陷注入，以全量检出为分母 |
+| 脚本自愈 | 定位器漂移综合自愈成功率 | **100%（12/12）** | L1 独立修复 **7 组**，L2 + Playwright MCP 补充修复 **5 组** |
+| 脚本自愈 | 复测与回归验证 | **12/12 通过** | 均通过连续 3 次禁重试复测 + 关联文件回归 + 清理校验 |
+| 脚本自愈 | 误修率（False Heal Rate） | **0%（0/8）** | 8 组真实产品缺陷负样本无误修、无误提案（`negative_proposals = 0`） |
 
-| 能力 | 指标 | 门禁目标 | 实测值 | 口径与来源 |
-|---|---|---|---|---|
-| ⑤ UI 自愈 | 定位器自愈成功率 | ≥ 80% | **100%（12/12）** | 6 种 UI 变体 × 2 个关键元素（12 场景） |
-| ⑤ 自愈安全性 | 误愈率（False Heal Rate） | = 0% | **0%（0/14）** | 断言步骤不自动自愈 + 未声明变更判 Bug（API 漂移 2/2 正确） |
-| ⑥ 精准选集 | 故障召回率 | = 100% | **100%（9/9）** | 注入故障关联用例全部被选中 |
-| ⑥ 精准选集 | 回归集压缩比 | ≥ 50% | **50.0%（12/24）** | `1 - selected / total` |
-| ⑦ 根因分析 | 失败分类准确率 | ≥ 85% | **100%（11/11）** | 故障注入开关自动标注标准答案 |
-| ⑦ 根因分析 | 告警降噪比 | ≥ 50% | **54.5%（5 簇 / 11 失败）** | `1 - cluster_count / failed_total` |
-| ④ 执行引擎 | 并发 UI 突发稳定性 | 0 OOMKilled | **20/20 passed，0 OOMKilled** | `eval.ui_burst --runs 20` 耗时 3.3s，`worker` 内存 323.6MiB / 1.367GiB（23.11%） |
-
-### V3 / V4 增量评测（实测报告）
-
-| 能力 | 来源文件 | 实测结果 | 备注 |
-|---|---|---|---|
-| V3 Flaky 治理 | `eval/flaky-report.json` | 精确率 **100%**、召回率 **100%**（TP=1, FP=0, FN=0） | 偶发失败不误修，隔离不掩盖其他失败 |
-| V3 分层修复 | `eval/repair-report.json` | 分诊准确率 **100%**（19/19）、L1 解决率 **83.3%**、总解决率 **100%**（14/14）、误修率 **0%**、不变性违规 **0** | `complete: true`；L1 尝试 14 次、L2 升级 2 次（升级率 14.3%） |
-| V4 原生测试与变更回归 | `eval/v4/report.json` | 共享组件选集命中 2/2 并检出注入断言失败；分诊 19/19；生成 4/8 通过（其余 4 条为故意阻断/失败样本）；修复 14/14 | `complete: false`；未验外部项：`external Draft PR`、`human merge`、`default branch regression` |
+更早期的单链路登录页变更回归与 L1/L2 演练记录见 [eval/devflow/cloud-report.md](./eval/devflow/cloud-report.md)。
 
 ---
 
-## 4. 面试官 3 分钟演示剧本（9 步闭环）
+## 4. 本地开发与验证
 
-| 步骤 | 操作 | 预期效果 | 模块 |
-|---|---|---|---|
-| 1 | 打开首页，点击「一键开始体验」 | 自动克隆 5 份文档、24 条用例与历史报告 | 游客沙箱 |
-| 2 | 知识库搜索「订单数量上限」 | 命中业务规则与 `BUG-0312`，显示相似度分数 | ① RAG |
-| 3 | 为 `POST /api/orders` 生成用例 | 四类草稿均带知识库引用，支持编辑确认入库 | ② 用例 |
-| 4 | 打开边界测试数据 Tab | 展示 `qty = 0/1/98/99/100/-1/"abc"/null` 及期望码 | ③ 数据 |
-| 5 | 运行基线套件 | SSE 实时日志流，基线用例全部通过 | ④ 执行 |
-| 6 | 靶场点击「一键开启演示 4 故障」 | 开启 `order_500 / boundary_bug / contract_v2 / ui_v2`，右侧 iframe 按钮变为 `#btn-confirm-v2` | 靶场 |
-| 7 | 变更回归页点击「计算精准选集」 | 契约 Diff 推断重命名与新增必填，展示高压缩比与选中理由 | ⑥ 选集 |
-| 8 | 运行选中回归集（开启自愈） | UI / API 字段漂移自愈成功，500 与边界 Bug 继续失败 | ④⑤ 自愈 |
-| 9 | 打开在线测试报告 | 一页看全指标、压缩比、根因簇、自愈 Diff 与截图；导出 Markdown 或复制 `/r/:token` 只读分享链接 | ⑦ 报告 |
-
-### 关键界面截图（占位）
-- `docs/screenshots/01-home-playbook.png` — 平台总览与 9 步演示剧本
-- `docs/screenshots/02-runs-sse.png` — 执行中心与 SSE 实时终端
-- `docs/screenshots/03-regression-diff.png` — 契约 Diff 与精准回归选集
-- `docs/screenshots/04-report-readonly.png` — 在线测试报告与只读分享页
-
----
-
-## 5. 本地启动与生产部署
-
-### 本地开发
+### 启动环境
 
 ```bash
-# 1. 启动后端 6 容器（Postgres / Redis / API / Worker / Target / Nginx）
+# 1. 启动后端与基础设施容器（Postgres / Redis / API / Worker / Target / Nginx）
 make dev
 make migrate
 make seed
-make warm-cache
 
-# 2. 启动前端（代理到本地 http://localhost:80）
+# 2. 启动前端控制台（代理到本地 http://localhost:80）
 cd frontend && pnpm install && pnpm dev
 
-# （可选）仅启动前端 MSW Mock 模拟模式，无需 Docker
+# （可选）仅启动前端 MSW Mock 模式，无需 Docker
 cd frontend && pnpm dev:mock
 ```
 
-### 测试、契约与评测
+### 测试、契约与构建
 
 ```bash
-make test                                  # 后端 pytest + 浏览器隔离测试
-make contract && git diff --exit-code docs/contract/
-make eval                                  # 输出 eval/report.json（支持 MODE=mock|live）
-cd frontend && pnpm gen:api                # 从 OpenAPI 生成前端 TS 类型
-cd frontend && pnpm tsc --noEmit && pnpm build
-cd frontend && pnpm e2e -- story.spec.ts   # Playwright 9 步演示剧本守护
+make test                                              # 后端 pytest 测试
+make contract && git diff --exit-code docs/contract/   # OpenAPI 契约导出与漂移检查
+cd frontend && pnpm gen:api                            # 从 OpenAPI 生成前端 TypeScript 类型
+cd frontend && pnpm tsc --noEmit && pnpm build         # 前端类型检查与构建
 ```
 
-### 生产部署（2C4G Docker Compose）
+### 生产部署
 
-- 生产编排：[docker-compose.prod.yml](./docker-compose.prod.yml)（镜像从阿里云 ACR 拉取，不在 4G 服务器构建）
-- 生产 Nginx：[deploy/nginx.prod.conf](./deploy/nginx.prod.conf)（L1 限流、SSE 防缓冲长超时、AI 120s 超时、HTTPS 模板）
-- 部署与备份：[deploy/deploy.sh](./deploy/deploy.sh)、[deploy/backup.sh](./deploy/backup.sh)
-- 完整运维与压测说明：[deploy/production.md](./deploy/production.md)
-- 压测与混沌脚本：[deploy/k6/guest_flow.js](./deploy/k6/guest_flow.js)、[eval/ui_burst.py](./eval/ui_burst.py)
+- 生产编排：[docker-compose.prod.yml](./docker-compose.prod.yml)、[docker-compose.2g.yml](./docker-compose.2g.yml)
+- Nginx 配置：[deploy/nginx.prod.conf](./deploy/nginx.prod.conf)
+- 运维与发布脚本：[deploy/deploy.sh](./deploy/deploy.sh)、[deploy/backup.sh](./deploy/backup.sh)、[deploy/production.md](./deploy/production.md)
+- DevFlow CI 接入说明：[deploy/devflow.md](./deploy/devflow.md)、[deploy/aitp.yml](./deploy/aitp.yml)
 
 ---
 
-## 6. 仓库目录结构
+## 5. 仓库目录结构
 
 ```text
-aitp/
-├── backend/       # FastAPI API、ARQ Worker、执行引擎、RAG/自愈/选集/分析/报告服务
-├── target/        # 隔离故障注入电商靶场（API + 结算页 + 实时 openapi.json）
-├── frontend/      # React 18 + Vite + AntD 5 双主题控制台 + Playwright E2E
-├── eval/          # 故障矩阵与自动化评测（fault_matrix.yaml / run_eval.py / ui_burst.py）
-├── deploy/        # 生产 Nginx、部署/备份脚本、k6 压测、运维手册
-└── docs/          # PLAN.md（唯一事实源）、UI_DESIGN_SYSTEM.md、contract/
+TestPilot/
+├── backend/            # FastAPI 服务、ARQ Worker、RAG/选集/归因/自愈逻辑
+│   └── ci-kit/         # 受控 CI Runner 工具包（AST 模板、Allure/Playwright 解析、L2 Agent）
+├── frontend/           # React 18 + Vite + AntD 双主题控制台（含只读访客模式）
+├── eval/
+│   └── devflow/        # DevFlow 四链路云端矩阵评测脚本、原始数据与静态报告
+├── deploy/             # Nginx、CI workflow 模板、部署/备份脚本与运维说明
+├── docs/               # 架构规划（PLAN*.md）、UI 设计规范与 OpenAPI 契约
+└── target/             # 历史隔离验证辅助服务
 ```
+
+---
+
+## 6. 相关仓库
+
+- 被测与评测项目：[1KURA-hub/devflow-test](https://github.com/1KURA-hub/devflow-test)

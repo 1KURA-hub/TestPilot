@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
-from aitp_protocol.builds import ExpectedJob
+from aitp_protocol.builds import ExpectedJob, allure_name
 from aitp_protocol.snapshot import digest
 from app.api.v1.projects import active_repository
 from app.models import Build, BuildGroup, RunResult
@@ -125,7 +125,7 @@ async def enrich(db, group, spec, environment, rows, isolated):
         }
         if snap.framework == "pytest":
             module = PurePosixPath(path).relative_to(spec.root).with_suffix("")
-            definitions[".".join(module.parts) + "." + name].append(link)
+            definitions[allure_name(".".join(module.parts) + "." + name)].append(link)
         else:
             for instance in instances:
                 definitions[instance].append(link)

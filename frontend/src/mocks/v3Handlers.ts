@@ -870,6 +870,7 @@ function toGuestPayload(user: Guest['user'], project: ProjectView | null): Guest
     sandbox_id: project ? project.sandbox_id : null,
     expires_at: project ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
     settings: project ? buildSettings(project.sandbox_id) : null,
+    readonly: false,
   };
 }
 

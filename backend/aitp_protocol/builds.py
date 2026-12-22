@@ -87,6 +87,14 @@ def scrub(value):
     return re.sub(r"[\w.+-]+@[\w.-]+|[\w-]{40,}", "[redacted]", value)
 
 
+def allure_name(full):
+    """Retain Git joinability without sending redacted identifiers or parameters."""
+    if scrub(full) == full and len(full) <= 512:
+        return full
+    key = digest(full.replace("#", "."))
+    return f"git-sha256:{key[:32]}:{key[32:]}"
+
+
 class Step(Closed):
     name: Text
     status: Status

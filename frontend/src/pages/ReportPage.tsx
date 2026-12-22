@@ -1,7 +1,6 @@
 import {
   ArrowLeftOutlined,
   MoonOutlined,
-  RocketOutlined,
   SunOutlined,
 } from '@ant-design/icons';
 import {
@@ -115,8 +114,6 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     session,
     projectEpoch,
     loading: sessionLoading,
-    creating,
-    createGuestSession,
   } = useSession();
 
   const [report, setReport] = useState<RunReport | null>(null);
@@ -533,17 +530,11 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
       return (
         <Card>
           <Empty
-            description="正在初始化示例项目数据以查看测试报告"
+            description="请先登录正式账号以查看项目测试报告"
             style={{ padding: '40px 0' }}
           >
-            <Button
-              type="primary"
-              size="large"
-              icon={<RocketOutlined />}
-              loading={creating}
-              onClick={() => void createGuestSession()}
-            >
-              一键开始体验
+            <Button type="primary" size="large" href="/aitp?view=demo">
+              查看 DevFlow 只读报告
             </Button>
           </Empty>
         </Card>
@@ -554,11 +545,11 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
       return (
         <Card>
           <Empty
-            description="当前项目还没有任何测试运行记录，前往执行中心发起第一次运行吧"
+            description="当前项目还没有任何构建报告，前往变更回归发起第一次任务吧"
             style={{ padding: '40px 0' }}
           >
-            <Button type="primary" onClick={() => navigate('/runs')}>
-              前往执行中心
+            <Button type="primary" onClick={() => navigate('/regression')}>
+              前往变更回归
             </Button>
           </Empty>
         </Card>

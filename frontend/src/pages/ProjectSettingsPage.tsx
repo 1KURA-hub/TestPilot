@@ -63,12 +63,14 @@ export function ProjectSettingsPage() {
     projects,
     currentProject,
     isGuest,
+    isReadOnly,
     needsProject,
     projectEpoch,
     loading,
     selectProject,
     renameProject,
   } = useSession();
+  const restricted = isGuest || isReadOnly;
 
   const [tab, setTab] = useState<'projects' | 'repositories' | 'environments' | 'tokens' | 'webhook' | 'flaky'>('projects');
   const [loginOpen, setLoginOpen] = useState(false);
@@ -183,17 +185,19 @@ export function ProjectSettingsPage() {
     if (pid === null) {
       return;
     }
-    void loadEnvs(pid);
-    if (!isGuest) {
+    if (!restricted) {
+      void loadEnvs(pid);
       void loadTokens(pid);
       void loadWebhook(pid);
+    }
+    if (!isGuest) {
       void apiClient
         .GET('/api/v1/projects/{pid}/repositories', { params: { path: { pid } } })
         .then(({ data, response }) => {
           if (response.ok && data) setProjectRepos(data);
         });
     }
-  }, [pid, isGuest, projectEpoch, loadEnvs, loadTokens, loadWebhook]);
+  }, [pid, isGuest, restricted, projectEpoch, loadEnvs, loadTokens, loadWebhook]);
 
   // Clear one-time plaintext token on unmount
   useEffect(() => {
@@ -210,7 +214,7 @@ export function ProjectSettingsPage() {
   }, [editingEnv, envVars, watchedBaseUrl]);
 
   const handleRenameSubmit = async () => {
-    if (pid === null || isGuest) return;
+    if (pid === null || restricted) return;
     const trimmed = renameValue.trim();
     if (!trimmed) {
       void message.warning('项目名称不能为空');
@@ -460,7 +464,7 @@ export function ProjectSettingsPage() {
           <div className="lead">管理多项目、被测环境与 CI 访问凭证</div>
         </div>
         <div className="group">
-          {isGuest ? (
+          {restricted ? (
             <button type="button" className="btn primary" onClick={() => setLoginOpen(true)}>
               <StudioIcon name="user" size={15} />
               登录正式账号
@@ -479,13 +483,13 @@ export function ProjectSettingsPage() {
         </div>
       </div>
 
-      {isGuest ? (
+      {restricted ? (
         <div className="mb">
           <Alert
             type="info"
             showIcon
-            message="当前为免登录演示模式，仅展示单个示例项目"
-            description="登录正式账号后可新建、重命名、切换多个项目，配置自定义测试环境与签发 CI 访问凭证。"
+            message={isReadOnly ? '当前为只读模式，仅展示公开项目信息' : '当前为免登录演示模式，仅展示单个示例项目'}
+            description="只读模式不可查看或修改项目敏感配置（测试环境、CI 凭证、通知配置）。登录正式账号后可管理多项目与全部配置。"
           />
         </div>
       ) : null}
@@ -516,7 +520,7 @@ export function ProjectSettingsPage() {
           className={tab === 'environments' ? 'active' : ''}
           onClick={() => setTab('environments')}
         >
-          测试环境 ({envs.length})
+          测试环境 ({restricted ? '需登录' : envs.length})
         </button>
         <button
           type="button"
@@ -525,7 +529,7 @@ export function ProjectSettingsPage() {
           className={tab === 'tokens' ? 'active' : ''}
           onClick={() => setTab('tokens')}
         >
-          CI 凭证 ({isGuest ? '需登录' : tokens.length})
+          CI 凭证 ({restricted ? '需登录' : tokens.length})
         </button>
         <button
           type="button"
@@ -534,7 +538,7 @@ export function ProjectSettingsPage() {
           className={tab === 'webhook' ? 'active' : ''}
           onClick={() => setTab('webhook')}
         >
-          通知配置 ({isGuest ? '需登录' : hookInfo?.configured ? (hookInfo.enabled ? '已启用' : '已停用') : '未配置'})
+          通知配置 ({restricted ? '需登录' : hookInfo?.configured ? (hookInfo.enabled ? '已启用' : '已停用') : '未配置'})
         </button>
         <button
           type="button"
@@ -549,7 +553,7 @@ export function ProjectSettingsPage() {
 
       {tab === 'projects' ? (
         <div>
-          {currentProject && !isGuest ? (
+          {currentProject && !restricted ? (
             <div
               className="mb"
               style={{
@@ -619,7 +623,7 @@ export function ProjectSettingsPage() {
                         <button
                           type="button"
                           className="btn mini"
-                          disabled={isGuest}
+                          disabled={restricted}
                           onClick={() => void selectProject(project.id)}
                         >
                           切换至此项目
@@ -640,7 +644,7 @@ export function ProjectSettingsPage() {
             <span className="sm sub">
               配置不同被测环境的 URL、访问白名单域名与加密变量；运行测试时可选择目标环境。
             </span>
-            {!isGuest && pid !== null ? (
+            {!restricted && pid !== null ? (
               <button type="button" className="btn" onClick={openCreateEnv}>
                 <StudioIcon name="plus" size={14} />
                 新建环境
@@ -648,7 +652,15 @@ export function ProjectSettingsPage() {
             ) : null}
           </div>
 
-          {pid === null ? (
+          {restricted ? (
+            <div className="empty">
+              <div className="mb">只读模式不可查看或修改项目敏感配置</div>
+              <button type="button" className="btn primary" onClick={() => setLoginOpen(true)}>
+                <StudioIcon name="user" size={15} />
+                登录正式账号
+              </button>
+            </div>
+          ) : pid === null ? (
             <div className="empty">请先创建或选择一个项目</div>
           ) : envsLoading ? (
             <div className="empty">正在加载环境配置...</div>
@@ -674,7 +686,7 @@ export function ProjectSettingsPage() {
                     {(env.variables ?? []).length > 0 ? `　·　变量 ${(env.variables ?? []).length} 项` : ''}
                   </div>
                 </div>
-                {!isGuest ? (
+                {!restricted ? (
                   <div className="row" style={{ gap: 8 }}>
                     {!env.is_default ? (
                       <button
@@ -718,7 +730,7 @@ export function ProjectSettingsPage() {
       {tab === 'repositories' ? (
         <RepositoriesPanel
           onTokensChanged={() => {
-            if (pid !== null && !isGuest) void loadTokens(pid);
+            if (pid !== null && !restricted) void loadTokens(pid);
           }}
           onReposChanged={setProjectRepos}
         />
@@ -729,9 +741,9 @@ export function ProjectSettingsPage() {
 
       {tab === 'webhook' ? (
         <div>
-          {isGuest ? (
+          {restricted ? (
             <div className="empty">
-              <div className="mb">免登录模式不可配置项目 Webhook 通知</div>
+              <div className="mb">只读模式不可查看或修改项目敏感配置</div>
               <button type="button" className="btn primary" onClick={() => setLoginOpen(true)}>
                 <StudioIcon name="user" size={15} />
                 登录正式账号
@@ -837,9 +849,9 @@ export function ProjectSettingsPage() {
 
       {tab === 'tokens' ? (
         <div>
-          {isGuest ? (
+          {restricted ? (
             <div className="empty">
-              <div className="mb">免登录模式不可创建或查看 CI 访问凭证</div>
+              <div className="mb">只读模式不可查看或修改项目敏感配置</div>
               <button type="button" className="btn primary" onClick={() => setLoginOpen(true)}>
                 <StudioIcon name="user" size={15} />
                 登录正式账号

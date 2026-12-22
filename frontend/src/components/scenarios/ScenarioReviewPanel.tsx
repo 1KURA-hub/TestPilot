@@ -1,6 +1,7 @@
 import { Alert, Modal, Popconfirm, Radio, Tooltip } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createApiClient } from '../../api/client';
+import { useSession } from '../../contexts/SessionContext';
 import { AiMetaBadges } from '../AiMetaBadges';
 import { NativeIntentModal } from '../generations/NativeIntentModal';
 import { ScenarioGenerationSection } from '../generations/ScenarioGenerationSection';
@@ -67,6 +68,7 @@ export function ScenarioReviewPanel({
   onRedesignFromStale,
   onInspectSymbol,
 }: ScenarioReviewPanelProps) {
+  const { isReadOnly } = useSession();
   const { current, request, stale } = scenario;
   const ev = current.evidence;
   const design = ev.design;
@@ -107,10 +109,10 @@ export function ScenarioReviewPanel({
   const modelMeta = MODEL_STATUS_META[ev.model_status];
 
   const isReviewableStatus = current.status === 'pending' || current.status === 'draft';
-  const canConfirm = !stale && current.status === 'pending' && ev.blockers.length === 0;
-  const canReject = !stale && isReviewableStatus;
-  const canMarkDuplicate = !stale && isReviewableStatus && ev.matches.length > 0;
-  const canEdit = !stale;
+  const canConfirm = !isReadOnly && !stale && current.status === 'pending' && ev.blockers.length === 0;
+  const canReject = !isReadOnly && !stale && isReviewableStatus;
+  const canMarkDuplicate = !isReadOnly && !stale && isReviewableStatus && ev.matches.length > 0;
+  const canEdit = !isReadOnly && !stale;
 
   const confirmDisabledReason = stale
     ? '当前快照已过期，请基于最新快照重新设计'

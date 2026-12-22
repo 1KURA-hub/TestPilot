@@ -2,6 +2,7 @@ import { Alert, Collapse, Input, Select, Switch } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createApiClient } from '../../api/client';
+import { useSession } from '../../contexts/SessionContext';
 import { StudioIcon } from '../StudioIcon';
 import {
   buildDefaultTargetPath,
@@ -55,6 +56,7 @@ export function ScenarioDesignForm({
   onCancel,
 }: ScenarioDesignFormProps) {
   const navigate = useNavigate();
+  const { isReadOnly } = useSession();
 
   const [repoId, setRepoId] = useState<number | null>(() => {
     if (initialPrefill?.repositoryId && repos.some((r) => r.id === initialPrefill.repositoryId)) {
@@ -1237,6 +1239,7 @@ export function ScenarioDesignForm({
             type="submit"
             className="btn primary"
             disabled={
+              isReadOnly ||
               submitting ||
               !activeFramework ||
               !commitSha ||

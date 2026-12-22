@@ -1,0 +1,508 @@
+[
+  {
+    "id": 5,
+    "root": "tests/e2e",
+    "run_id": 22,
+    "status": "passed",
+    "case_ms": 4400,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": null,
+    "results": {
+      "passed": 3
+    },
+    "retries": 0,
+    "baseline": "fe861bb3bd62c866873013ce663b70af3a8943d7",
+    "build_id": 5,
+    "fallback": [],
+    "full_run": false,
+    "group_id": 5,
+    "commit_sha": "6c35be084975b67d9476d797fe99d14f09335f27",
+    "git_linked": 3,
+    "actions_run": "50769889924",
+    "environment": "default",
+    "snapshot_id": 8,
+    "ui_instances": [
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "dependency:AuthPage.expectLoginPage → git:tests/e2e/src/pages/auth.page.ts",
+      "dependency:AuthPage.gotoLogin → git:tests/e2e/src/pages/auth.page.ts"
+    ],
+    "selected_instances": 3,
+    "selected_definitions": 3
+  },
+  {
+    "id": 6,
+    "root": "tests/e2e",
+    "run_id": 24,
+    "status": "failed",
+    "case_ms": 33713,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": [
+      {
+        "id": 2,
+        "layer": "L1",
+        "trace": [],
+        "usage": {
+          "tool_steps": 0,
+          "duration_ms": 1591,
+          "prompt_tokens": 1138,
+          "completion_tokens": 238
+        },
+        "parent": null,
+        "status": "verified",
+        "verify": {
+          "clean": true,
+          "passed": 3,
+          "covered": [
+            "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+            "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+            "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+          ],
+          "invariant": true,
+          "file_passed": true,
+          "cleanup_sha256": "d58b82b735919876f8305798fd290b16408ea75f1ed8a013b06dd16298149257",
+          "candidate_sha256": "ac996ec238edd3b1f2b9be7fe3b17d8c78f541c34e7e820083c31b7c6a3005a0"
+        },
+        "operation": "replace_locator"
+      }
+    ],
+    "results": {
+      "failed": 2,
+      "passed": 1
+    },
+    "retries": 4,
+    "baseline": "fe861bb3bd62c866873013ce663b70af3a8943d7",
+    "build_id": 7,
+    "fallback": [],
+    "full_run": false,
+    "group_id": 7,
+    "commit_sha": "6c35be084975b67d9476d797fe99d14f09335f27",
+    "git_linked": 3,
+    "actions_run": "50769940539",
+    "environment": "login-locator-drill",
+    "snapshot_id": 8,
+    "ui_instances": [
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "dependency:AuthPage.expectLoginPage → git:tests/e2e/src/pages/auth.page.ts",
+      "dependency:AuthPage.gotoLogin → git:tests/e2e/src/pages/auth.page.ts"
+    ],
+    "selected_instances": 3,
+    "selected_definitions": 3
+  },
+  {
+    "id": 7,
+    "root": "tests/e2e",
+    "run_id": 25,
+    "status": "failed",
+    "case_ms": 32609,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": [
+      {
+        "id": 3,
+        "layer": "L1",
+        "trace": [],
+        "usage": {
+          "tool_steps": 0,
+          "duration_ms": 2610,
+          "prompt_tokens": 1058,
+          "completion_tokens": 434
+        },
+        "parent": null,
+        "status": "abandoned",
+        "verify": {},
+        "operation": null
+      },
+      {
+        "id": 4,
+        "layer": "L1",
+        "trace": [],
+        "usage": {
+          "tool_steps": 0,
+          "duration_ms": 9154,
+          "prompt_tokens": 2818,
+          "completion_tokens": 1899
+        },
+        "parent": null,
+        "status": "abandoned",
+        "verify": {},
+        "operation": null
+      },
+      {
+        "id": 5,
+        "layer": "L2",
+        "trace": [
+          "browser_navigate failed"
+        ],
+        "usage": {
+          "tool_steps": 1,
+          "duration_ms": 1185,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        "parent": 3,
+        "status": "abandoned",
+        "verify": {},
+        "operation": null
+      },
+      {
+        "id": 6,
+        "layer": "L2",
+        "trace": [
+          "browser_navigate failed"
+        ],
+        "usage": {
+          "tool_steps": 1,
+          "duration_ms": 846,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        "parent": 4,
+        "status": "abandoned",
+        "verify": {},
+        "operation": null
+      }
+    ],
+    "results": {
+      "failed": 2,
+      "passed": 1
+    },
+    "retries": 4,
+    "baseline": "fe861bb3bd62c866873013ce663b70af3a8943d7",
+    "build_id": 8,
+    "fallback": [],
+    "full_run": false,
+    "group_id": 8,
+    "commit_sha": "6c35be084975b67d9476d797fe99d14f09335f27",
+    "git_linked": 3,
+    "actions_run": "50770000413",
+    "environment": "login-limited-drill",
+    "snapshot_id": 8,
+    "ui_instances": [
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "dependency:AuthPage.expectLoginPage → git:tests/e2e/src/pages/auth.page.ts",
+      "dependency:AuthPage.gotoLogin → git:tests/e2e/src/pages/auth.page.ts"
+    ],
+    "selected_instances": 3,
+    "selected_definitions": 3
+  },
+  {
+    "id": 8,
+    "root": "tests/e2e",
+    "run_id": 26,
+    "status": "passed",
+    "case_ms": 19627,
+    "changes": [],
+    "repairs": null,
+    "results": {
+      "passed": 13
+    },
+    "retries": 0,
+    "baseline": "57042afa60503b8498a13046c0fdb27ee140b046",
+    "build_id": 9,
+    "fallback": [
+      "missing_diff"
+    ],
+    "full_run": true,
+    "group_id": 9,
+    "commit_sha": "6c35be084975b67d9476d797fe99d14f09335f27",
+    "git_linked": 13,
+    "actions_run": "50770049995",
+    "environment": "default",
+    "snapshot_id": 8,
+    "ui_instances": [
+      "0a9844fd028f49a341e9f3a6735c53e28f6ccf1226cfa893808c419cbc9503e8",
+      "1643936e0442ac698536e180deda45a8d06bce030a169c3db04929f53c2e0669",
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "204360914be42f779a898f90babb272656267bed8e1dac7f18d7762b92c7d008",
+      "2167bf5836813df8452831f6e9c752704038cbf4e86942f8c92c9bce975b5765",
+      "2975257a57958e1993132d8614956d4b84da02b8c527eefd8dc4bfb31733d08e",
+      "50bd39fbd1c2067729f5dcb751ede01c9bcb0b6104dd59af80d8993e8fee7b31",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "8355a2c2c2bfa044c87b7131247644bc09459224d26d42cdca8a3e22107596f9",
+      "b6c4de02a48c6cdccaee94348e6d490aef478acf30aa7cc32baf943549bf3124",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f",
+      "d356dcdabca8be7e4441be7d510770c0e9bd33f6f62b957005ae7476642433e7",
+      "fa8e6e4776a44d3d17a0064d33e7990392d9af9abf5b6ffbdeb24f32146b817d"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "missing_diff"
+    ],
+    "selected_instances": 13,
+    "selected_definitions": 13
+  },
+  {
+    "id": 9,
+    "root": "tests/api",
+    "run_id": 23,
+    "status": "incomplete",
+    "case_ms": 901,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": null,
+    "results": {
+      "passed": 46
+    },
+    "retries": 0,
+    "baseline": "fe861bb3bd62c866873013ce663b70af3a8943d7",
+    "build_id": 6,
+    "fallback": [
+      "dynamic_dependency",
+      "unmapped_change"
+    ],
+    "full_run": true,
+    "group_id": 6,
+    "commit_sha": "6c35be084975b67d9476d797fe99d14f09335f27",
+    "git_linked": 24,
+    "actions_run": "50770108349",
+    "environment": "default",
+    "snapshot_id": 7,
+    "ui_instances": null,
+    "total_instances": 46,
+    "selection_reasons": [
+      "dynamic_dependency",
+      "unmapped_change"
+    ],
+    "selected_instances": 46,
+    "selected_definitions": 39
+  },
+  {
+    "id": 10,
+    "root": "tests/e2e",
+    "run_id": 29,
+    "status": "failed",
+    "case_ms": 34524,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": [
+      {
+        "id": 7,
+        "layer": "L1",
+        "trace": [],
+        "usage": {
+          "tool_steps": 0,
+          "duration_ms": 2951,
+          "prompt_tokens": 1056,
+          "completion_tokens": 558
+        },
+        "parent": null,
+        "status": "abandoned",
+        "verify": {},
+        "operation": null
+      },
+      {
+        "id": 8,
+        "layer": "L1",
+        "trace": [],
+        "usage": {
+          "tool_steps": 0,
+          "duration_ms": 7049,
+          "prompt_tokens": 2116,
+          "completion_tokens": 1536
+        },
+        "parent": null,
+        "status": "abandoned",
+        "verify": {},
+        "operation": null
+      },
+      {
+        "id": 9,
+        "layer": "L2",
+        "trace": [
+          "browser_navigate ok",
+          "browser_snapshot ok"
+        ],
+        "usage": {
+          "tool_steps": 2,
+          "duration_ms": 3787,
+          "prompt_tokens": 1471,
+          "completion_tokens": 267
+        },
+        "parent": 7,
+        "status": "verified",
+        "verify": {
+          "clean": true,
+          "passed": 3,
+          "covered": [
+            "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+            "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+            "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+          ],
+          "invariant": true,
+          "file_passed": true,
+          "cleanup_sha256": "1ca1dee550497d6f45b24b0078c256fc045a26502d4ad1b9731710fdd6b67496",
+          "candidate_sha256": "8aa01b91357fe7ac31c66da869ae4b3e87b54935ecf6b3d42426c8db99a0ec58"
+        },
+        "operation": "replace_locator"
+      }
+    ],
+    "results": {
+      "failed": 2,
+      "passed": 1
+    },
+    "retries": 4,
+    "baseline": "946f6c3974b8e654908324b68da52d10e5bcfeaa",
+    "build_id": 12,
+    "fallback": [],
+    "full_run": false,
+    "group_id": 12,
+    "commit_sha": "49baf0a0e9a074fe47007f0fa3dc09f9e332f0e4",
+    "git_linked": 3,
+    "actions_run": "50771461754",
+    "environment": "login-limited-drill",
+    "snapshot_id": 12,
+    "ui_instances": [
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "dependency:AuthPage.expectLoginPage → git:tests/e2e/src/pages/auth.page.ts",
+      "dependency:AuthPage.gotoLogin → git:tests/e2e/src/pages/auth.page.ts"
+    ],
+    "selected_instances": 3,
+    "selected_definitions": 3
+  },
+  {
+    "id": 11,
+    "root": "tests/api",
+    "run_id": 27,
+    "status": "passed",
+    "case_ms": 730,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": null,
+    "results": {
+      "passed": 46
+    },
+    "retries": 0,
+    "baseline": "946f6c3974b8e654908324b68da52d10e5bcfeaa",
+    "build_id": 10,
+    "fallback": [
+      "dynamic_dependency",
+      "unmapped_change"
+    ],
+    "full_run": true,
+    "group_id": 10,
+    "commit_sha": "49baf0a0e9a074fe47007f0fa3dc09f9e332f0e4",
+    "git_linked": 46,
+    "actions_run": "50771526782",
+    "environment": "default",
+    "snapshot_id": 11,
+    "ui_instances": null,
+    "total_instances": 46,
+    "selection_reasons": [
+      "dynamic_dependency",
+      "unmapped_change"
+    ],
+    "selected_instances": 46,
+    "selected_definitions": 39
+  },
+  {
+    "id": 12,
+    "root": "tests/e2e",
+    "run_id": 28,
+    "status": "passed",
+    "case_ms": 5202,
+    "changes": [
+      "tests/e2e/src/pages/auth.page.ts"
+    ],
+    "repairs": null,
+    "results": {
+      "passed": 3
+    },
+    "retries": 0,
+    "baseline": "946f6c3974b8e654908324b68da52d10e5bcfeaa",
+    "build_id": 11,
+    "fallback": [],
+    "full_run": false,
+    "group_id": 11,
+    "commit_sha": "49baf0a0e9a074fe47007f0fa3dc09f9e332f0e4",
+    "git_linked": 3,
+    "actions_run": "50771570759",
+    "environment": "default",
+    "snapshot_id": 12,
+    "ui_instances": [
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "dependency:AuthPage.expectLoginPage → git:tests/e2e/src/pages/auth.page.ts",
+      "dependency:AuthPage.gotoLogin → git:tests/e2e/src/pages/auth.page.ts"
+    ],
+    "selected_instances": 3,
+    "selected_definitions": 3
+  },
+  {
+    "id": 13,
+    "root": "tests/e2e",
+    "run_id": 30,
+    "status": "passed",
+    "case_ms": 20848,
+    "changes": [],
+    "repairs": null,
+    "results": {
+      "passed": 13
+    },
+    "retries": 0,
+    "baseline": "57042afa60503b8498a13046c0fdb27ee140b046",
+    "build_id": 13,
+    "fallback": [
+      "missing_diff"
+    ],
+    "full_run": true,
+    "group_id": 13,
+    "commit_sha": "49baf0a0e9a074fe47007f0fa3dc09f9e332f0e4",
+    "git_linked": 13,
+    "actions_run": "50771634364",
+    "environment": "default",
+    "snapshot_id": 12,
+    "ui_instances": [
+      "0a9844fd028f49a341e9f3a6735c53e28f6ccf1226cfa893808c419cbc9503e8",
+      "1643936e0442ac698536e180deda45a8d06bce030a169c3db04929f53c2e0669",
+      "18835228338f75026aad510c893c79d22d73dbd339681f4a8e2413deb7437fba",
+      "204360914be42f779a898f90babb272656267bed8e1dac7f18d7762b92c7d008",
+      "2167bf5836813df8452831f6e9c752704038cbf4e86942f8c92c9bce975b5765",
+      "2975257a57958e1993132d8614956d4b84da02b8c527eefd8dc4bfb31733d08e",
+      "50bd39fbd1c2067729f5dcb751ede01c9bcb0b6104dd59af80d8993e8fee7b31",
+      "78b1e5e69f70d11dad73f7b0e05f2fe29cadc495b544788c16ebdb26d2e642d2",
+      "8355a2c2c2bfa044c87b7131247644bc09459224d26d42cdca8a3e22107596f9",
+      "b6c4de02a48c6cdccaee94348e6d490aef478acf30aa7cc32baf943549bf3124",
+      "c2d8d39473dc594d3f8663fe00bb346db446eb4799ec54a886c6a8d07be9c34f",
+      "d356dcdabca8be7e4441be7d510770c0e9bd33f6f62b957005ae7476642433e7",
+      "fa8e6e4776a44d3d17a0064d33e7990392d9af9abf5b6ffbdeb24f32146b817d"
+    ],
+    "total_instances": 13,
+    "selection_reasons": [
+      "missing_diff"
+    ],
+    "selected_instances": 13,
+    "selected_definitions": 13
+  }
+]

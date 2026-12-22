@@ -6,7 +6,7 @@ import re
 import zipfile
 from collections import defaultdict
 
-from aitp_protocol.builds import AllureAttempt, AllureReport, Step, scrub
+from aitp_protocol.builds import AllureAttempt, AllureReport, Step, allure_name, scrub
 from aitp_protocol.snapshot import digest
 
 
@@ -116,7 +116,7 @@ def collect(directory, started):
             **step(result),
             start=result["start"],
             identity=digest(json.dumps([full, identity])),
-            full_name=clean(full) if not result.get("fullName") else scrub(full)[:512],
+            full_name=clean(full) if not result.get("fullName") else allure_name(full),
             parameters=[scrub(p["name"])[:80] for p in params[:32] if p.get("mode") != "hidden"],
             steps=list(steps(result.get("steps", []))),
             befores=hooks("befores"),

@@ -82,3 +82,83 @@ def extract(path, root):
             if trial["status"] in ("failed", "timedOut"):
                 enrich(trial, root.resolve())
     path.write_text(json.dumps(report))
+
+
+def limit_snapshot(path):
+    report = json.loads(path.read_text())
+    for _, test in entries(report["suites"]):
+        for trial in test["results"]:
+            for attachment in trial.get("attachments", []):
+                if attachment["name"] == "aitp-aria":
+                    body = base64.b64decode(attachment["body"]).decode()
+                    prefix = body.partition('- button "')[0]
+                    if not prefix.strip() or prefix == body:
+                        raise ValueError("Expected login page with button")
+                    attachment["body"] = base64.b64encode(prefix.encode()).decode()
+    path.write_text(json.dumps(report))
+
+
+def match_failed_button(msg: str, text: str) -> bool:
+    """Match a visible button's text strictly against the last failed getByRole('button', { name: ... })."""
+    wait_line = re.search(r"waiting for ([^\n]+)", msg)
+    if not wait_line:
+        return False
+    clauses = re.findall(
+        r"getByRole\(\s*['\"]button['\"]\s*,\s*\{\s*name:\s*([^,}]+)",
+        wait_line.group(1),
+    )
+    if not clauses:
+        return False
+    spec = clauses[-1].strip()
+    if len(spec) >= 2 and spec[0] == spec[-1] and spec[0] in ("'", '"'):
+        return text == spec[1:-1]
+    m = re.fullmatch(r"/(.+)/([a-z]*)", spec)
+    if m:
+        flags = re.IGNORECASE if "i" in m.group(2) else 0
+        return bool(re.search(m.group(1), text, flags))
+    return False
+
+
+def action_failure(trial, helper):
+    """Pair a concurrent response waiter with its one exact click frame."""
+    main = trial.get("error") or {}
+    raw_errors = trial.get("errors", [])
+    messages = [
+        re.sub(r"\x1b\[[0-9;]*m", "", r.get("message", ""))
+        for r in raw_errors
+    ]
+    texts = [
+        re.sub(
+            r"\x1b\[[0-9;]*m",
+            "",
+            (r.get("message", "") + "\n" + r.get("stack", "")),
+        )
+        for r in raw_errors
+    ]
+    if "page.waitForResponse:" not in main.get("message", "") or len(messages) != 2:
+        return main
+    click_idxs = [
+        i
+        for i, s in enumerate(messages)
+        if ("locator.click: Timeout" in s or "locator.click: Test ended." in s)
+        and "waiting for getByRole" in s
+    ]
+    if len(click_idxs) != 1:
+        return main
+    click_idx = click_idxs[0]
+    click_msg = messages[click_idx]
+    if not all(
+        "page.waitForResponse:" in s or i == click_idx
+        for i, s in enumerate(messages)
+    ):
+        return main
+    frames = [
+        int(n)
+        for n in re.findall(re.escape(str(helper)) + r":(\d+):\d+", texts[click_idx])
+    ]
+    if not frames:
+        return main
+    return {
+        "location": {"file": str(helper), "line": frames[0]},
+        "message": click_msg,
+    }

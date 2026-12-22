@@ -31,6 +31,7 @@ class Guest(BaseModel):
     sandbox_id: str | None
     expires_at: datetime | None
     settings: ProjectSettings | None
+    readonly: bool = False
 
 
 class Quota(BaseModel):
@@ -43,6 +44,7 @@ class Me(BaseModel):
     sandbox_id: str | None
     expires_at: datetime | None
     settings: ProjectSettings | None
+    readonly: bool = False
     user: User
     quota: Quota
     llm_mode: Literal["live", "cache_only"]

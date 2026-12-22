@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hBguPtrhd1K0HDRpxq7n/nXCkxu9fJ6pV4spp5a2scs='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>DevFlow · AITP 云端评测</title>
+  <style>
+    
+/* 默认：Dark 黑曜石暗黑主题（对齐 docs/ui-reference.jpg） */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --bg-canvas: #0b0d14;
+  --bg-surface: #0f121b;
+  --bg-card: #121521;
+  --bg-inset: #0c0f18;
+  --bg-hover: #181c2c;
+  --bg-elevated: #161a29;
+
+  /* Borders */
+  --border-subtle: #1f2436;
+  --border-strong: #2d354f;
+
+  /* Text */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Brand & Accents */
+  --accent-indigo: #6366f1;
+  --accent-indigo-hover: #7c7fff;
+  --accent-indigo-soft: rgba(99, 102, 241, 0.14);
+  --accent-indigo-border: rgba(129, 140, 248, 0.28);
+  --accent-indigo-text: #c7d2fe;
+  --accent-indigo-glow: 0 0 20px rgba(99, 102, 241, 0.35);
+  --accent-cyan: #22d3ee;
+
+  /* Semantic Pills */
+  --pass-fg: #34d399;
+  --pass-bg: rgba(16, 185, 129, 0.14);
+  --pass-border: rgba(52, 211, 153, 0.25);
+
+  --heal-fg: #fbbf24;
+  --heal-bg: rgba(245, 158, 11, 0.14);
+  --heal-border: rgba(251, 191, 36, 0.28);
+
+  --fail-fg: #fb7185;
+  --fail-bg: rgba(244, 63, 94, 0.12);
+  --fail-border: rgba(244, 63, 94, 0.35);
+
+  --info-fg: #94a3b8;
+  --info-bg: rgba(148, 163, 184, 0.12);
+  --info-border: rgba(148, 163, 184, 0.2);
+
+  /* Diff Highlight */
+  --diff-del-bg: rgba(244, 63, 94, 0.16);
+  --diff-del-fg: #fda4af;
+  --diff-add-bg: rgba(16, 185, 129, 0.16);
+  --diff-add-fg: #6ee7b7;
+
+  /* Chart helpers */
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --tooltip-bg: rgba(15, 18, 27, 0.94);
+}
+
+/* Light 精致浅色主题（Linear / Vercel / Stripe 克制白灰风） */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Backgrounds */
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-inset: #f1f5f9;
+  --bg-hover: #f1f5f9;
+  --bg-elevated: #ffffff;
+
+  /* Borders */
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Text */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Brand & Accents */
+  --accent-indigo: #4f46e5;
+  --accent-indigo-hover: #4338ca;
+  --accent-indigo-soft: rgba(79, 70, 229, 0.10);
+  --accent-indigo-border: rgba(79, 70, 229, 0.24);
+  --accent-indigo-text: #3730a3;
+  --accent-indigo-glow: 0 2px 12px rgba(79, 70, 229, 0.22);
+  --accent-cyan: #0891b2;
+
+  /* Semantic Pills */
+  --pass-fg: #059669;
+  --pass-bg: rgba(16, 185, 129, 0.10);
+  --pass-border: rgba(5, 150, 105, 0.24);
+
+  --heal-fg: #d97706;
+  --heal-bg: rgba(245, 158, 11, 0.12);
+  --heal-border: rgba(217, 119, 6, 0.28);
+
+  --fail-fg: #e11d48;
+  --fail-bg: rgba(244, 63, 94, 0.10);
+  --fail-border: rgba(225, 29, 72, 0.25);
+
+  --info-fg: #475569;
+  --info-bg: rgba(100, 116, 139, 0.10);
+  --info-border: rgba(100, 116, 139, 0.22);
+
+  /* Diff Highlight */
+  --diff-del-bg: rgba(244, 63, 94, 0.10);
+  --diff-del-fg: #be123c;
+  --diff-add-bg: rgba(16, 185, 129, 0.12);
+  --diff-add-fg: #047857;
+
+  /* Chart helpers */
+  --chart-grid: rgba(15, 23, 42, 0.08);
+  --tooltip-bg: rgba(255, 255, 255, 0.96);
+}
+
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font:
+        14px/1.65 "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header > div {
+      width: min(1140px, 92%);
+      margin: auto;
+    }
+    header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    header > div,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header > div {
+      min-height: 64px;
+      padding: 10px 0;
+    }
+    .brand {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand svg {
+      color: var(--accent-indigo);
+    }
+    a {
+      color: var(--accent-indigo-text);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    button,
+    input,
+    select,
+    .cta {
+      font: inherit;
+      color: inherit;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    input {
+      cursor: text;
+      min-width: 0;
+      max-width: 100%;
+      flex: 1;
+    }
+    button:hover,
+    summary:hover {
+      background: var(--bg-hover);
+    }
+    .spacer {
+      flex: 1;
+    }
+    main {
+      padding-bottom: 70px;
+    }
+    small,
+    .muted,
+    p {
+      color: var(--text-secondary);
+    }
+    small {
+      font-size: 12px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(29px, 4vw, 43px);
+      font-weight: 640;
+      letter-spacing: -0.035em;
+      margin: 6px 0;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 28px 0 12px;
+    }
+    h3 {
+      font-size: 15px;
+    }
+    .hero {
+      padding: 42px 0 30px;
+    }
+    .pill {
+      display: inline-block;
+      background: var(--accent-indigo-soft);
+      color: var(--accent-indigo-text);
+      border: 1px solid var(--accent-indigo-border);
+      border-radius: 30px;
+      font-size: 12px;
+      padding: 2px 10px;
+    }
+    .cta {
+      background: var(--accent-indigo);
+      color: white;
+      border: 0;
+      padding: 10px 23px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+    .kpi {
+      padding: 20px 22px;
+      border-right: 1px solid var(--border-subtle);
+    }
+    .kpi:last-child {
+      border: 0;
+    }
+    strong,
+    code,
+    .mono {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      overflow-wrap: anywhere;
+    }
+    strong {
+      display: block;
+      font-size: 31px;
+      letter-spacing: -0.045em;
+      line-height: 1.5;
+    }
+    nav {
+      gap: 24px;
+      margin: 18px 0;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    nav a {
+      padding: 14px 0;
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+    }
+    nav a.active {
+      border-color: var(--accent-indigo);
+      color: var(--text-primary);
+    }
+    nav a:hover,
+    .cta:hover {
+      text-decoration: none;
+    }
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    .pad {
+      padding: 20px;
+    }
+    details {
+      border-top: 1px solid var(--border-subtle);
+    }
+    details:first-child {
+      border-top: none;
+    }
+    summary {
+      cursor: pointer;
+      padding: 14px 20px;
+      overflow-wrap: anywhere;
+    }
+    details > div {
+      padding: 0 20px 19px;
+    }
+    .bar {
+      height: 9px;
+      background: var(--border-strong);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar i {
+      display: block;
+      height: 100%;
+      background: var(--accent-indigo);
+    }
+    .metric {
+      display: grid;
+      grid-template-columns: 115px minmax(50px, 1fr) 68px;
+      gap: 18px;
+      align-items: center;
+      margin: 18px 0;
+    }
+    .ok {
+      color: var(--pass-fg);
+    }
+    .warn {
+      color: var(--heal-fg);
+    }
+    .bad {
+      color: var(--fail-fg);
+    }
+    code {
+      display: block;
+      padding: 7px 13px;
+      background: var(--bg-inset);
+      font-size: 12px;
+    }
+    code.add {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-fg);
+    }
+    code.del {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-fg);
+    }
+    .line {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      overflow-wrap: anywhere;
+    }
+    .line:last-child {
+      border: none;
+    }
+    .line > small {
+      margin-left: 10px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent-indigo);
+    }
+    #entry {
+      padding: 8vh 0;
+      max-width: 800px;
+    }
+    #entry p {
+      margin: 12px 0 28px;
+      font-size: 16px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 470px) {
+      header .pill {
+        display: none;
+      }
+      header button {
+        padding: 4px 7px;
+      }
+      header > div {
+        font-size: 12px;
+      }
+      nav {
+        flex-wrap: nowrap;
+        overflow: auto;
+      }
+      nav a {
+        white-space: nowrap;
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 740px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .split {
+        display: block;
+      }
+      .kpi {
+        padding: 16px;
+      }
+      .hero {
+        padding: 24px 0 18px;
+      }
+      nav {
+        gap: 14px;
+      }
+      nav a {
+        padding: 10px 0;
+      }
+      .row {
+        gap: 10px;
+      }
+      .pad,
+      summary {
+        padding: 14px;
+      }
+      details > div {
+        padding: 0 14px 14px;
+      }
+      .metric {
+        grid-template-columns: 84px 1fr 56px;
+        gap: 10px;
+      }
+      .brand {
+        font-size: 14px;
+      }
+      strong {
+        font-size: 25px;
+      }
+      header > div {
+        gap: 10px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <span class="brand"
+        ><svg
+          width="28"
+          height="28"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+        >
+          <path d="M3 22 13 4h6L9 22ZM15 22l7-12 7 12Z" />
+          <path d="M3 27h26" /></svg
+        >AITP</span
+      >
+      <span class="muted">/</span> DevFlow Test <span class="pill">只读</span
+      ><span class="spacer"></span> <a href="/aitp?view=app">登录平台</a
+      ><button id="theme" aria-label="切换主题">浅色</button>
+    </div>
+  </header>
+  <main>
+    <section id="entry">
+      <small class="mono">DEVFLOW TEST &nbsp; / &nbsp; GITHUB ACTIONS</small>
+      <h1>一次变更，哪些测试需要重跑？</h1>
+      <p>
+        查看 DevFlow 的真实云端记录，沿着 Git
+        变更追踪用例，再检查定位器修复前后的差异与复测结果。
+      </p>
+      <a class="cta" href="#overview">一键体验　→</a>
+    </section>
+    <div class="hero" hidden id="hero">
+      <div class="row">
+        <div>
+          <small id="rev" class="mono"></small>
+          <h1>DevFlow 云端回归</h1>
+          <p>Git 影响分析 · 产品缺陷对照 · 定位器自愈</p>
+        </div>
+        <span class="spacer"></span>
+        <div id="links"></div>
+      </div>
+    </div>
+    <div class="grid" id="metrics"></div>
+    <section id="workspace" hidden>
+      <nav id="tabs"></nav>
+      <section id="view"></section>
+    </section>
+  </main>
+  <script type="application/json" id="payload">
+    {"catalog":[{"id":1,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":6,"name":"AuthClient","path":"tests/api/clients/auth.py","instances":0},{"id":2,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":7,"name":"AuthClient.__init__","path":"tests/api/clients/auth.py","instances":0},{"id":3,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[2],"kind":"method","line":10,"name":"AuthClient.register","path":"tests/api/clients/auth.py","instances":0},{"id":4,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[2],"kind":"method","line":16,"name":"AuthClient.login","path":"tests/api/clients/auth.py","instances":0},{"id":5,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[2],"kind":"method","line":22,"name":"AuthClient.me","path":"tests/api/clients/auth.py","instances":0},{"id":6,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[2],"kind":"method","line":25,"name":"AuthClient.user_profile","path":"tests/api/clients/auth.py","instances":0},{"id":7,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[2],"kind":"method","line":28,"name":"AuthClient.update_me","path":"tests/api/clients/auth.py","instances":0},{"id":8,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"class","line":21,"name":"ApiResponse","path":"tests/api/clients/base.py","instances":0},{"id":9,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":28,"name":"ApiResponse.ok","path":"tests/api/clients/base.py","instances":0},{"id":10,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":32,"name":"BaseClient","path":"tests/api/clients/base.py","instances":0},{"id":11,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":40,"name":"BaseClient.__init__","path":"tests/api/clients/base.py","instances":0},{"id":12,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":45,"name":"BaseClient.set_token","path":"tests/api/clients/base.py","instances":0},{"id":13,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":52,"name":"BaseClient.close","path":"tests/api/clients/base.py","instances":0},{"id":14,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[8],"kind":"method","line":56,"name":"BaseClient.request","path":"tests/api/clients/base.py","instances":0},{"id":15,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[14],"kind":"method","line":88,"name":"BaseClient.get","path":"tests/api/clients/base.py","instances":0},{"id":16,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[14],"kind":"method","line":91,"name":"BaseClient.post","path":"tests/api/clients/base.py","instances":0},{"id":17,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[14],"kind":"method","line":94,"name":"BaseClient.patch","path":"tests/api/clients/base.py","instances":0},{"id":18,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[14],"kind":"method","line":97,"name":"BaseClient.delete","path":"tests/api/clients/base.py","instances":0},{"id":19,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":8,"name":"CommentClient","path":"tests/api/clients/comment.py","instances":0},{"id":20,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":9,"name":"CommentClient.__init__","path":"tests/api/clients/comment.py","instances":0},{"id":21,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[20],"kind":"method","line":12,"name":"CommentClient.create","path":"tests/api/clients/comment.py","instances":0},{"id":22,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[20],"kind":"method","line":18,"name":"CommentClient.list","path":"tests/api/clients/comment.py","instances":0},{"id":23,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":8,"name":"FeedClient","path":"tests/api/clients/feed.py","instances":0},{"id":24,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":9,"name":"FeedClient.__init__","path":"tests/api/clients/feed.py","instances":0},{"id":25,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[24],"kind":"method","line":12,"name":"FeedClient.latest","path":"tests/api/clients/feed.py","instances":0},{"id":26,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[24],"kind":"method","line":20,"name":"FeedClient.hot","path":"tests/api/clients/feed.py","instances":0},{"id":27,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[24],"kind":"method","line":28,"name":"FeedClient.following","path":"tests/api/clients/feed.py","instances":0},{"id":28,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":6,"name":"FollowClient","path":"tests/api/clients/follow.py","instances":0},{"id":29,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":7,"name":"FollowClient.__init__","path":"tests/api/clients/follow.py","instances":0},{"id":30,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[29],"kind":"method","line":10,"name":"FollowClient.follow","path":"tests/api/clients/follow.py","instances":0},{"id":31,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[29],"kind":"method","line":13,"name":"FollowClient.unfollow","path":"tests/api/clients/follow.py","instances":0},{"id":32,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[29],"kind":"method","line":16,"name":"FollowClient.state","path":"tests/api/clients/follow.py","instances":0},{"id":33,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[29],"kind":"method","line":19,"name":"FollowClient.list_following","path":"tests/api/clients/follow.py","instances":0},{"id":34,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[29],"kind":"method","line":22,"name":"FollowClient.list_followers","path":"tests/api/clients/follow.py","instances":0},{"id":35,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":8,"name":"InteractionClient","path":"tests/api/clients/interaction.py","instances":0},{"id":36,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":9,"name":"InteractionClient.__init__","path":"tests/api/clients/interaction.py","instances":0},{"id":37,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[36],"kind":"method","line":12,"name":"InteractionClient.like","path":"tests/api/clients/interaction.py","instances":0},{"id":38,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[36],"kind":"method","line":15,"name":"InteractionClient.unlike","path":"tests/api/clients/interaction.py","instances":0},{"id":39,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[36],"kind":"method","line":18,"name":"InteractionClient.favorite","path":"tests/api/clients/interaction.py","instances":0},{"id":40,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[36],"kind":"method","line":21,"name":"InteractionClient.unfavorite","path":"tests/api/clients/interaction.py","instances":0},{"id":41,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[36],"kind":"method","line":24,"name":"InteractionClient.my_favorites","path":"tests/api/clients/interaction.py","instances":0},{"id":42,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":6,"name":"NotificationClient","path":"tests/api/clients/notification.py","instances":0},{"id":43,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":7,"name":"NotificationClient.__init__","path":"tests/api/clients/notification.py","instances":0},{"id":44,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[43],"kind":"method","line":10,"name":"NotificationClient.list","path":"tests/api/clients/notification.py","instances":0},{"id":45,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[43],"kind":"method","line":18,"name":"NotificationClient.unread_count","path":"tests/api/clients/notification.py","instances":0},{"id":46,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[43],"kind":"method","line":21,"name":"NotificationClient.mark_read","path":"tests/api/clients/notification.py","instances":0},{"id":47,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[43],"kind":"method","line":24,"name":"NotificationClient.mark_all_read","path":"tests/api/clients/notification.py","instances":0},{"id":48,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":8,"name":"PostClient","path":"tests/api/clients/post.py","instances":0},{"id":49,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":9,"name":"PostClient.__init__","path":"tests/api/clients/post.py","instances":0},{"id":50,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[49],"kind":"method","line":12,"name":"PostClient.create","path":"tests/api/clients/post.py","instances":0},{"id":51,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[49],"kind":"method","line":29,"name":"PostClient.get","path":"tests/api/clients/post.py","instances":0},{"id":52,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[49],"kind":"method","line":32,"name":"PostClient.delete","path":"tests/api/clients/post.py","instances":0},{"id":53,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[49],"kind":"method","line":35,"name":"PostClient.list_by_user","path":"tests/api/clients/post.py","instances":0},{"id":54,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"client","line":6,"name":"UploadClient","path":"tests/api/clients/upload.py","instances":0},{"id":55,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":7,"name":"UploadClient.__init__","path":"tests/api/clients/upload.py","instances":0},{"id":56,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[55],"kind":"method","line":10,"name":"UploadClient.upload_image","path":"tests/api/clients/upload.py","instances":0},{"id":57,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"class","line":36,"name":"TestUser","path":"tests/api/conftest.py","instances":0},{"id":58,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[10],"kind":"fixture","line":54,"name":"server_ready","path":"tests/api/conftest.py","instances":0},{"id":59,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"fixture","line":88,"name":"unique_username","path":"tests/api/conftest.py","instances":0},{"id":60,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,10,19,23,28,35,42,48,54,57],"kind":"function","line":96,"name":"_register","path":"tests/api/conftest.py","instances":0},{"id":61,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[58,59,60],"kind":"fixture","line":124,"name":"registered_user","path":"tests/api/conftest.py","instances":0},{"id":62,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[58,60],"kind":"fixture","line":131,"name":"second_user","path":"tests/api/conftest.py","instances":0},{"id":63,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[10,58],"kind":"fixture","line":138,"name":"anonymous_client","path":"tests/api/conftest.py","instances":0},{"id":64,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"fixture","line":146,"name":"published_post","path":"tests/api/conftest.py","instances":0},{"id":65,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":13,"name":"_fresh_name","path":"tests/api/tests/test_auth.py","instances":0},{"id":66,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,59,63],"kind":"test","line":18,"name":"test_register_success","path":"tests/api/tests/test_auth.py","instances":1},{"id":67,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,59,63],"kind":"test","line":31,"name":"test_register_duplicate_username_conflict","path":"tests/api/tests/test_auth.py","instances":1},{"id":68,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,10,58,59],"kind":"test","line":41,"name":"test_concurrent_register_same_username_has_one_success","path":"tests/api/tests/test_auth.py","instances":1},{"id":69,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,61,63],"kind":"test","line":62,"name":"test_login_success","path":"tests/api/tests/test_auth.py","instances":1},{"id":70,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,61,63],"kind":"test","line":73,"name":"test_login_wrong_password_unauthorized","path":"tests/api/tests/test_auth.py","instances":1},{"id":71,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,63,65],"kind":"test","line":84,"name":"test_login_nonexistent_user_uses_same_error","path":"tests/api/tests/test_auth.py","instances":1},{"id":72,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,63,65],"kind":"test","line":93,"name":"test_register_invalid_username_length","path":"tests/api/tests/test_auth.py","instances":2},{"id":73,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[63,65],"kind":"test","line":104,"name":"test_register_missing_field_bad_request","path":"tests/api/tests/test_auth.py","instances":3},{"id":74,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,63],"kind":"test","line":116,"name":"test_invalid_token_unauthorized","path":"tests/api/tests/test_auth.py","instances":1},{"id":75,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":9,"name":"test_like_increments_count","path":"tests/api/tests/test_interactions.py","instances":1},{"id":76,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":21,"name":"test_like_is_idempotent","path":"tests/api/tests/test_interactions.py","instances":1},{"id":77,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":34,"name":"test_unlike_decrements_count","path":"tests/api/tests/test_interactions.py","instances":1},{"id":78,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":48,"name":"test_favorite_updates_detail_and_list","path":"tests/api/tests/test_interactions.py","instances":1},{"id":79,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":64,"name":"test_comment_updates_count_and_appears_in_list","path":"tests/api/tests/test_interactions.py","instances":1},{"id":80,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":78,"name":"test_create_empty_comment_bad_request","path":"tests/api/tests/test_interactions.py","instances":1},{"id":81,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[19,63,64],"kind":"test","line":83,"name":"test_create_comment_without_auth_unauthorized","path":"tests/api/tests/test_interactions.py","instances":1},{"id":82,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":9,"name":"test_create_post_success","path":"tests/api/tests/test_post.py","instances":1},{"id":83,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[48,63],"kind":"test","line":22,"name":"test_create_post_without_auth_unauthorized","path":"tests/api/tests/test_post.py","instances":1},{"id":84,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61,64],"kind":"test","line":27,"name":"test_get_post_returns_core_fields","path":"tests/api/tests/test_post.py","instances":1},{"id":85,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64],"kind":"test","line":37,"name":"test_delete_post_by_non_author_forbidden","path":"tests/api/tests/test_post.py","instances":1},{"id":86,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61,64],"kind":"test","line":42,"name":"test_delete_post_by_author_success","path":"tests/api/tests/test_post.py","instances":1},{"id":87,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":55,"name":"test_create_post_empty_field_bad_request","path":"tests/api/tests/test_post.py","instances":2},{"id":88,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":31,"name":"_poll_fast","path":"tests/api/tests/test_probe.py","instances":0},{"id":89,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":42,"name":"_hot_score","path":"tests/api/tests/test_probe.py","instances":0},{"id":90,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[23,48,63,89],"kind":"test","line":52,"name":"test_probe_hot_feed","path":"tests/api/tests/test_probe.py","instances":1},{"id":91,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[1,58,63],"kind":"test","line":76,"name":"test_probe_auth_register_and_login","path":"tests/api/tests/test_probe.py","instances":1},{"id":92,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[58],"kind":"test","line":99,"name":"test_probe_like_and_unlike","path":"tests/api/tests/test_probe.py","instances":1},{"id":93,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[58,88],"kind":"test","line":165,"name":"test_probe_like_notification","path":"tests/api/tests/test_probe.py","instances":1},{"id":94,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[58],"kind":"test","line":222,"name":"test_notify_exactly_once","path":"tests/api/tests/test_probe.py","instances":1},{"id":95,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":7,"name":"test_me_returns_profile_without_sensitive_fields","path":"tests/api/tests/test_profile.py","instances":1},{"id":96,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":18,"name":"test_update_me_partial_update_preserves_other_fields","path":"tests/api/tests/test_profile.py","instances":1},{"id":97,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":35,"name":"test_update_me_ignores_readonly_fields","path":"tests/api/tests/test_profile.py","instances":1},{"id":98,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":60,"name":"test_update_me_invalid_nickname_bad_request","path":"tests/api/tests/test_profile.py","instances":4},{"id":99,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":10,"name":"poll_until","path":"tests/api/tests/test_social.py","instances":0},{"id":100,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61,62],"kind":"test","line":23,"name":"test_follow_updates_state_and_user_lists","path":"tests/api/tests/test_social.py","instances":1},{"id":101,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":44,"name":"test_follow_self_bad_request","path":"tests/api/tests/test_social.py","instances":1},{"id":102,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61,62,99],"kind":"test","line":50,"name":"test_following_feed_contains_followee_new_post","path":"tests/api/tests/test_social.py","instances":1},{"id":103,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[62,64,99],"kind":"test","line":74,"name":"test_like_creates_notification_and_can_mark_all_read","path":"tests/api/tests/test_social.py","instances":1},{"id":104,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":18,"name":"test_upload_image_success_and_accessible","path":"tests/api/tests/test_upload.py","instances":1},{"id":105,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[54,63],"kind":"test","line":36,"name":"test_upload_image_without_auth_unauthorized","path":"tests/api/tests/test_upload.py","instances":1},{"id":106,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":44,"name":"test_upload_image_unsupported_extension_bad_request","path":"tests/api/tests/test_upload.py","instances":1},{"id":107,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[61],"kind":"test","line":53,"name":"test_upload_image_exceeds_max_size_bad_request","path":"tests/api/tests/test_upload.py","instances":1},{"id":108,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125],"kind":"class","line":65,"name":"DevFlowApi","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":109,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":66,"name":"DevFlowApi.constructor","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":110,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[108],"kind":"method","line":72,"name":"DevFlowApi.as","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":111,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":76,"name":"DevFlowApi.register","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":112,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":80,"name":"DevFlowApi.createPost","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":113,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":89,"name":"DevFlowApi.getPost","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":114,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":95,"name":"DevFlowApi.deletePost","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":115,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":101,"name":"DevFlowApi.unfollow","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":116,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":107,"name":"DevFlowApi.followState","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":117,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":113,"name":"DevFlowApi.like","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":118,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":119,"name":"DevFlowApi.unlike","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":119,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":125,"name":"DevFlowApi.favorite","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":120,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":131,"name":"DevFlowApi.unfavorite","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":121,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":137,"name":"DevFlowApi.favorites","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":122,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":146,"name":"DevFlowApi.notifications","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":123,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":155,"name":"DevFlowApi.url","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":124,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":159,"name":"DevFlowApi.authorized","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":125,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":165,"name":"DevFlowApi.call","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":126,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":172,"name":"requireSuccess","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":127,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":181,"name":"requireData","path":"tests/e2e/src/api/devflow-api.ts","instances":0},{"id":128,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[129,130,132,134,137],"kind":"component","line":3,"name":"AppShell","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":129,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":4,"name":"AppShell.mainNavigation","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":130,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[131],"kind":"method","line":6,"name":"AppShell.constructor","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":131,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":7,"name":"AppShell.constructor.locator1","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":132,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[133],"kind":"method","line":10,"name":"AppShell.openFollowing","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":133,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":11,"name":"AppShell.openFollowing.locator1","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":134,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[135,136],"kind":"method","line":15,"name":"AppShell.expectLoggedIn","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":135,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":17,"name":"AppShell.expectLoggedIn.locator2","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":136,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":19,"name":"AppShell.expectLoggedIn.locator4","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":137,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":22,"name":"AppShell.expectUnreadCount","path":"tests/e2e/src/components/app-shell.ts","instances":0},{"id":138,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[139,140,142,144,148,150],"kind":"component","line":4,"name":"ComposerModal","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":139,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":5,"name":"ComposerModal.dialog","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":140,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[141],"kind":"method","line":7,"name":"ComposerModal.constructor","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":141,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":8,"name":"ComposerModal.constructor.locator1","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":142,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[143],"kind":"method","line":11,"name":"ComposerModal.open","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":143,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":12,"name":"ComposerModal.open.locator1","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":144,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[145,146,147],"kind":"method","line":16,"name":"ComposerModal.fill","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":145,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":17,"name":"ComposerModal.fill.locator1","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":146,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":18,"name":"ComposerModal.fill.locator2","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":147,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":20,"name":"ComposerModal.fill.locator3","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":148,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[149],"kind":"method","line":24,"name":"ComposerModal.submit","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":149,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":25,"name":"ComposerModal.submit.locator1","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":150,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":28,"name":"ComposerModal.publish","path":"tests/e2e/src/components/composer.modal.ts","instances":0},{"id":151,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[152,153,156,159,162],"kind":"component","line":3,"name":"PostCard","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":152,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":4,"name":"PostCard.constructor","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":153,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[154,155],"kind":"method","line":10,"name":"PostCard.like","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":154,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":16,"name":"PostCard.like.locator4","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":155,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":20,"name":"PostCard.like.locator8","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":156,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[157,158],"kind":"method","line":24,"name":"PostCard.favorite","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":157,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":30,"name":"PostCard.favorite.locator4","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":158,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":34,"name":"PostCard.favorite.locator8","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":159,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[160,161],"kind":"method","line":38,"name":"PostCard.expectInteractionCounts","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":160,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":39,"name":"PostCard.expectInteractionCounts.locator2","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":161,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":42,"name":"PostCard.expectInteractionCounts.locator5","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":162,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[163],"kind":"method","line":47,"name":"PostCard.expectCommentCount","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":163,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":48,"name":"PostCard.expectCommentCount.locator2","path":"tests/e2e/src/components/post-card.ts","instances":0},{"id":164,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":1,"name":"readURL","path":"tests/e2e/src/config/env.ts","instances":0},{"id":165,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":9,"name":"apiKeyCanBeOmitted","path":"tests/e2e/src/config/midscene-env.ts","instances":0},{"id":166,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":16,"name":"assertMidsceneModelConfigured","path":"tests/e2e/src/config/midscene-env.ts","instances":0},{"id":167,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[172],"kind":"custom_test","line":8,"name":"test","path":"tests/e2e/src/fixtures/midscene-test.ts","instances":0},{"id":168,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":27,"name":"assertSafeTestTarget","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":169,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[170,171],"kind":"custom_test","line":48,"name":"unauthenticatedTest","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":170,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[108],"kind":"fixture","line":50,"name":"api","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":171,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[170,233,248],"kind":"fixture","line":57,"name":"data","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":172,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[169,173,174],"kind":"custom_test","line":65,"name":"test","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":173,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[171],"kind":"fixture","line":66,"name":"actor","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":174,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[173],"kind":"fixture","line":70,"name":"storageState","path":"tests/e2e/src/fixtures/test.ts","instances":0},{"id":175,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[176,177,178,182,189],"kind":"page","line":8,"name":"AuthPage","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":176,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":9,"name":"AuthPage.constructor","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":177,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":11,"name":"AuthPage.gotoLogin","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":178,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[179,180,181],"kind":"method","line":15,"name":"AuthPage.login","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":179,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":16,"name":"AuthPage.login.locator1","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":180,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":17,"name":"AuthPage.login.locator2","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":181,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":18,"name":"AuthPage.login.locator3","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":182,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[183,184,185,186,187,188],"kind":"method","line":21,"name":"AuthPage.expectLoginPage","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":183,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":23,"name":"AuthPage.expectLoginPage.locator3","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":184,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":24,"name":"AuthPage.expectLoginPage.locator5","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":185,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":25,"name":"AuthPage.expectLoginPage.locator7","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":186,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":26,"name":"AuthPage.expectLoginPage.locator9","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":187,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":27,"name":"AuthPage.expectLoginPage.locator11","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":188,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":28,"name":"AuthPage.expectLoginPage.locator13","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":189,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[190],"kind":"method","line":31,"name":"AuthPage.errorMessage","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":190,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":32,"name":"AuthPage.errorMessage.locator1","path":"tests/e2e/src/pages/auth.page.ts","instances":0},{"id":191,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[192,193,194,196,198],"kind":"page","line":6,"name":"FeedPage","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":192,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":7,"name":"FeedPage.composer","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":193,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[138],"kind":"method","line":9,"name":"FeedPage.constructor","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":194,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[195],"kind":"method","line":13,"name":"FeedPage.gotoLatest","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":195,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":15,"name":"FeedPage.gotoLatest.locator3","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":196,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[151,197],"kind":"method","line":18,"name":"FeedPage.post","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":197,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":19,"name":"FeedPage.post.locator1","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":198,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[199,200,201],"kind":"method","line":22,"name":"FeedPage.expectPost","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":199,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":23,"name":"FeedPage.expectPost.locator1","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":200,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":26,"name":"FeedPage.expectPost.locator4","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":201,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":33,"name":"FeedPage.expectPost.locator9","path":"tests/e2e/src/pages/feed.page.ts","instances":0},{"id":202,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[203,204,206,208,209,212],"kind":"page","line":3,"name":"NotificationsPage","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":203,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":4,"name":"NotificationsPage.constructor","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":204,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[205],"kind":"method","line":6,"name":"NotificationsPage.goto","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":205,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":8,"name":"NotificationsPage.goto.locator3","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":206,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[207],"kind":"method","line":11,"name":"NotificationsPage.notification","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":207,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":12,"name":"NotificationsPage.notification.locator1","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":208,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":15,"name":"NotificationsPage.expectText","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":209,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[210,211],"kind":"method","line":19,"name":"NotificationsPage.markRead","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":210,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":21,"name":"NotificationsPage.markRead.locator2","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":211,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":22,"name":"NotificationsPage.markRead.locator4","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":212,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":25,"name":"NotificationsPage.open","path":"tests/e2e/src/pages/notifications.page.ts","instances":0},{"id":213,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[214,215,216,218,221],"kind":"page","line":3,"name":"PostDetailPage","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":214,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":4,"name":"PostDetailPage.constructor","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":215,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":6,"name":"PostDetailPage.goto","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":216,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[217],"kind":"method","line":10,"name":"PostDetailPage.expectPost","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":217,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":11,"name":"PostDetailPage.expectPost.locator2","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":218,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[219,220],"kind":"method","line":14,"name":"PostDetailPage.addComment","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":219,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":15,"name":"PostDetailPage.addComment.locator1","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":220,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":16,"name":"PostDetailPage.addComment.locator2","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":221,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[222],"kind":"method","line":19,"name":"PostDetailPage.expectComment","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":222,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":20,"name":"PostDetailPage.expectComment.locator1","path":"tests/e2e/src/pages/post-detail.page.ts","instances":0},{"id":223,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[224,225,226],"kind":"page","line":3,"name":"ProfilePage","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":224,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":4,"name":"ProfilePage.constructor","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":225,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":6,"name":"ProfilePage.goto","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":226,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[227,228,229],"kind":"method","line":10,"name":"ProfilePage.follow","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":227,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":11,"name":"ProfilePage.follow.locator1","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":228,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":17,"name":"ProfilePage.follow.locator5","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":229,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":20,"name":"ProfilePage.follow.locator9","path":"tests/e2e/src/pages/profile.page.ts","instances":0},{"id":230,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":8,"name":"uniqueUsername","path":"tests/e2e/src/support/data.ts","instances":0},{"id":231,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":14,"name":"uniquePostTitle","path":"tests/e2e/src/support/data.ts","instances":0},{"id":232,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"function","line":18,"name":"newUserInput","path":"tests/e2e/src/support/data.ts","instances":0},{"id":233,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249],"kind":"class","line":29,"name":"TestData","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":234,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":30,"name":"TestData.posts","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":235,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":31,"name":"TestData.likes","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":236,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":32,"name":"TestData.favorites","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":237,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":33,"name":"TestData.follows","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":238,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":35,"name":"TestData.constructor","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":239,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[127,232],"kind":"method","line":37,"name":"TestData.createActor","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":240,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[127,231],"kind":"method","line":48,"name":"TestData.createPost","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":241,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[126],"kind":"method","line":63,"name":"TestData.like","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":242,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[126],"kind":"method","line":68,"name":"TestData.favorite","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":243,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":73,"name":"TestData.trackPost","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":244,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":77,"name":"TestData.trackLike","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":245,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":81,"name":"TestData.trackFavorite","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":246,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":85,"name":"TestData.trackFollow","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":247,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[127],"kind":"method","line":89,"name":"TestData.waitForNotification","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":248,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"method","line":106,"name":"TestData.cleanup","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":249,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[126],"kind":"method","line":143,"name":"TestData.cleanupResult","path":"tests/e2e/src/support/test-data.ts","instances":0},{"id":250,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[169,175,182],"kind":"test","line":6,"name":"UI｜认证 / 未登录访问收藏页会跳转登录页","path":"tests/e2e/tests/auth.spec.ts","instances":1},{"id":251,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[128,134,169,171,175,177,178],"kind":"test","line":14,"name":"UI｜认证 / 用户登录成功，刷新后登录态仍然保留","path":"tests/e2e/tests/auth.spec.ts","instances":1},{"id":252,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[169,171,175,177,178,189],"kind":"test","line":31,"name":"UI｜认证 / 错误密码登录会显示统一错误信息","path":"tests/e2e/tests/auth.spec.ts","instances":1},{"id":253,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[172,191,254],"kind":"test","line":6,"name":"UI｜网络异常 / 动态列表返回500时显示后端错误","path":"tests/e2e/tests/network.spec.ts","instances":1},{"id":254,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":17,"name":"32978a1d44fc7dc2.locator6","path":"tests/e2e/tests/network.spec.ts","instances":0},{"id":255,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[172,191,256],"kind":"test","line":22,"name":"UI｜网络异常 / 动态列表断网时显示网络错误","path":"tests/e2e/tests/network.spec.ts","instances":1},{"id":256,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":29,"name":"f8355e0d5a36f3e3.locator5","path":"tests/e2e/tests/network.spec.ts","instances":0},{"id":257,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[172],"kind":"test","line":34,"name":"UI｜网络异常 / 当前用户接口返回401时清除失效token","path":"tests/e2e/tests/network.spec.ts","instances":1},{"id":258,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[171,172,191,213,259,260],"kind":"test","line":54,"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","path":"tests/e2e/tests/network.spec.ts","instances":1},{"id":259,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":66,"name":"c520356c739db047.locator7","path":"tests/e2e/tests/network.spec.ts","instances":0},{"id":260,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":86,"name":"c520356c739db047.locator16","path":"tests/e2e/tests/network.spec.ts","instances":0},{"id":261,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[150,171,172,173,191,194,198,231],"kind":"test","line":8,"name":"UI｜动态主流程 / 登录用户可以通过页面发布动态","path":"tests/e2e/tests/post-flow.spec.ts","instances":1},{"id":262,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[171,172,173,191,213,215,216,218,221,231,263,264],"kind":"test","line":32,"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","path":"tests/e2e/tests/post-flow.spec.ts","instances":1},{"id":263,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":45,"name":"6b7880950c536deb.locator10","path":"tests/e2e/tests/post-flow.spec.ts","instances":0},{"id":264,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":47,"name":"6b7880950c536deb.locator12","path":"tests/e2e/tests/post-flow.spec.ts","instances":0},{"id":265,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[127,171,172,173,191,213,215,216,231],"kind":"test","line":50,"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","path":"tests/e2e/tests/post-flow.spec.ts","instances":1},{"id":266,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[127,171,172,173,191,196,198,231,267],"kind":"test","line":76,"name":"UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除","path":"tests/e2e/tests/post-flow.spec.ts","instances":1},{"id":267,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[],"kind":"locator","line":87,"name":"b7e384931d933757.locator9","path":"tests/e2e/tests/post-flow.spec.ts","instances":0},{"id":268,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[127,128,171,172,173,191,223,225,226,231],"kind":"test","line":11,"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","path":"tests/e2e/tests/social-flow.spec.ts","instances":1},{"id":269,"sha":"8098b75f112817052ec7312cdc545719b6b1b300","deps":[128,137,171,172,173,202,204,208,209,212,213,231],"kind":"test","line":31,"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","path":"tests/e2e/tests/social-flow.spec.ts","instances":1}],"jobs":{"post":{"flow":"post","sha":"8098b75f112817052ec7312cdc545719b6b1b300","run":"50783347920","runner_digest":"50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367","attempt":"1","source":"web/src/components/ComposerModal.jsx","helper":"tests/e2e/src/components/composer.modal.ts","action":"ComposerModal.submit","variants":{"state":{"target":"a6121a3d26f43f73ecf4e56e3b1f100c17b6bc53","paths":["web/src/components/ComposerModal.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 动态列表返回500时显示后端错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 动态列表断网时显示网络错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以通过页面发布动态","reasons":["dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]}],"args":["tests/network\\.spec\\.ts:22","tests/network\\.spec\\.ts:54","tests/network\\.spec\\.ts:6","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/post\\-flow\\.spec\\.ts:76","tests/post\\-flow\\.spec\\.ts:8","tests/social\\-flow\\.spec\\.ts:11"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":707},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2354},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1761},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1008},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":968},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":970},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1102},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed"],"ms":10230},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2014},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1172},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1090},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2249},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2042}],"execution":[{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1102},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1037},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1091},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed","failed","failed"],"ms":31122},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1554},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1151},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1071},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2202}],"errors":[{"title":"登录用户可以通过页面发布动态","category":"code_bug","paired_waiters":0,"line":33,"file":"post-flow.spec.ts","test_line":8}],"attempts":[],"verified":false,"hit":true},"disabled":{"target":"ffb8dd8a7027f429bad2bd04d6c575640a3ba695","paths":["web/src/components/ComposerModal.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 动态列表返回500时显示后端错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 动态列表断网时显示网络错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以通过页面发布动态","reasons":["dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]}],"args":["tests/network\\.spec\\.ts:22","tests/network\\.spec\\.ts:54","tests/network\\.spec\\.ts:6","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/post\\-flow\\.spec\\.ts:76","tests/post\\-flow\\.spec\\.ts:8","tests/social\\-flow\\.spec\\.ts:11"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":746},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":1899},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1797},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":964},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1032},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":991},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1134},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed"],"ms":4950},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2028},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1208},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1108},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2221},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2038}],"execution":[{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1085},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1012},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1060},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed","failed","failed"],"ms":15098},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1562},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1157},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1106},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1767}],"errors":[{"title":"登录用户可以通过页面发布动态","category":"unknown","paired_waiters":3,"line":25,"file":"post-flow.spec.ts","test_line":8}],"attempts":[],"verified":false,"hit":true},"drift0":{"target":"4e1ef1e5146a86d9a761de3026b5997d7ce41b9a","paths":["web/src/components/ComposerModal.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 动态列表返回500时显示后端错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 动态列表断网时显示网络错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以通过页面发布动态","reasons":["dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]}],"args":["tests/network\\.spec\\.ts:22","tests/network\\.spec\\.ts:54","tests/network\\.spec\\.ts:6","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/post\\-flow\\.spec\\.ts:76","tests/post\\-flow\\.spec\\.ts:8","tests/social\\-flow\\.spec\\.ts:11"],"execution":[{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1206},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1178},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1175},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed","failed","failed"],"ms":14992},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1520},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1131},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1116},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2281}],"errors":[{"title":"登录用户可以通过页面发布动态","category":"script_outdated","paired_waiters":3,"line":25,"file":"post-flow.spec.ts","test_line":8,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/components/composer.modal.ts","line":25,"fingerprint":"123674d7b98b4982ba65513d1a209e534422e4d503562528ba880da157695441","strategy":"button","value":"发布动态内容","within":null,"symbol":"1-d097700f1a22410e26e9df51dbfe8b25d3ac6a40e7ff62c0c4bcee4eee5fc4cd"},"before":"await this.dialog.getByRole(\"button\", { name: \"发布\", exact: true }).click();","after":"await this.dialog.getByRole('button',{name:\"发布动态内容\",exact:true}).click();","sha256":"45dfbc6fd9afe349b941ccc735a6d5626653db6b380596a33b265bff28c4af09","usage":{"prompt_tokens":728,"completion_tokens":236,"duration_ms":1324,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2140}],[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2164}],[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2070}]],"file":[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2168},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1945},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1156},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1116}],"verified":true},"drift1":{"target":"20a86454ed32bef4b69f29b6292562e214975d64","paths":["web/src/components/ComposerModal.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 动态列表返回500时显示后端错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 动态列表断网时显示网络错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以通过页面发布动态","reasons":["dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]}],"args":["tests/network\\.spec\\.ts:22","tests/network\\.spec\\.ts:54","tests/network\\.spec\\.ts:6","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/post\\-flow\\.spec\\.ts:76","tests/post\\-flow\\.spec\\.ts:8","tests/social\\-flow\\.spec\\.ts:11"],"execution":[{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1078},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":979},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1057},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed","failed","failed"],"ms":15086},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1528},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1158},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1085},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1747}],"errors":[{"title":"登录用户可以通过页面发布动态","category":"script_outdated","paired_waiters":3,"line":25,"file":"post-flow.spec.ts","test_line":8,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/components/composer.modal.ts","line":25,"fingerprint":"123674d7b98b4982ba65513d1a209e534422e4d503562528ba880da157695441","strategy":"button","value":"确认发布","within":null,"symbol":"1-d097700f1a22410e26e9df51dbfe8b25d3ac6a40e7ff62c0c4bcee4eee5fc4cd"},"before":"await this.dialog.getByRole(\"button\", { name: \"发布\", exact: true }).click();","after":"await this.dialog.getByRole('button',{name:\"确认发布\",exact:true}).click();","sha256":"e1ee708b67a3787c86962b8ac6b88fa021f65d8621ab23f5472a49e2a274db1d","usage":{"prompt_tokens":727,"completion_tokens":254,"duration_ms":1458,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2126}],[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2149}],[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2148}]],"file":[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2159},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1879},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1127},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1083}],"verified":true},"drift2":{"target":"c4488714e0bb57e74844915ae8b9a3a8fba668b7","paths":["web/src/components/ComposerModal.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 动态列表返回500时显示后端错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 动态列表断网时显示网络错误","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以通过页面发布动态","reasons":["dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]},{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"]}],"args":["tests/network\\.spec\\.ts:22","tests/network\\.spec\\.ts:54","tests/network\\.spec\\.ts:6","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/post\\-flow\\.spec\\.ts:76","tests/post\\-flow\\.spec\\.ts:8","tests/social\\-flow\\.spec\\.ts:11"],"execution":[{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1076},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1049},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1092},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["failed","failed","failed"],"ms":15068},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2044},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1162},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1131},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1783}],"errors":[{"title":"登录用户可以通过页面发布动态","category":"script_outdated","paired_waiters":3,"line":25,"file":"post-flow.spec.ts","test_line":8,"eligible":true}],"attempts":[{"layer":"L1","failure":"ValueError","usage":{"prompt_tokens":722,"completion_tokens":309,"duration_ms":1812,"tool_steps":0},"trace":[]},{"layer":"L2","op":{"op":"replace_locator","file":"tests/e2e/src/components/composer.modal.ts","line":25,"fingerprint":"123674d7b98b4982ba65513d1a209e534422e4d503562528ba880da157695441","strategy":"button","value":"提交动态","within":null,"symbol":"1-d097700f1a22410e26e9df51dbfe8b25d3ac6a40e7ff62c0c4bcee4eee5fc4cd"},"before":"await this.dialog.getByRole(\"button\", { name: \"发布\", exact: true }).click();","after":"await this.dialog.getByRole('button',{name:\"提交动态\",exact:true}).click();","sha256":"cfeb14b6ccdc1008b90ad6bba05a79adfc3b10c75fedda4c9d43f4dcb1b42c12","usage":{"prompt_tokens":805,"completion_tokens":339,"duration_ms":2906,"tool_steps":2},"trace":["browser_navigate ok","browser_snapshot ok"]}],"repeat":[[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2107}],[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2178}],[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2153}]],"file":[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2105},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1834},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1160},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1071}],"verified":true}},"baseline":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":708},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2346},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1778},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":981},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":986},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":984},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1081},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2114},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1445},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1123},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1033},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1771},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2216}],"cleanup":"88fdcfa21b3086ae9c0232beddc1baada7b7424c54fad5b5b9465c6d66c9f989"},"comment":{"flow":"comment","sha":"8098b75f112817052ec7312cdc545719b6b1b300","run":"50783347920","runner_digest":"50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367","attempt":"1","source":"web/src/pages/PostDetailPage.jsx","helper":"tests/e2e/src/pages/post-detail.page.ts","action":"PostDetailPage.addComment","variants":{"state":{"target":"40ecc99e5ca95124660929bdaad8207adcc51cc4","paths":["web/src/pages/PostDetailPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]}],"args":["tests/network\\.spec\\.ts:54","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/social\\-flow\\.spec\\.ts:31"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":861},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2144},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1860},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1154},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1138},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":1122},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1251},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2172},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed"],"ms":10489},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1441},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1316},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1916},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2331}],"execution":[{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1326},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed","failed","failed"],"ms":31123},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1458},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2273}],"errors":[{"title":"登录用户可以在动态详情页发表评论","category":"code_bug","paired_waiters":0,"line":47,"file":"post-flow.spec.ts","test_line":32}],"attempts":[],"verified":false,"hit":true},"disabled":{"target":"1cf27a505b6e37640f7d1888f0ded7b81dbd96b3","paths":["web/src/pages/PostDetailPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]}],"args":["tests/network\\.spec\\.ts:54","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/social\\-flow\\.spec\\.ts:31"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":856},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2119},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1870},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1127},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1180},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":1144},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1293},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2185},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed"],"ms":5237},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1463},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1269},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2088},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2230}],"execution":[{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1339},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed","failed","failed"],"ms":15792},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1425},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2237}],"errors":[{"title":"登录用户可以在动态详情页发表评论","category":"unknown","paired_waiters":0,"line":16,"file":"post-flow.spec.ts","test_line":32}],"attempts":[],"verified":false,"hit":true},"drift0":{"target":"1bbef7750db50469b05ae8223bd8db5d8ec73ba9","paths":["web/src/pages/PostDetailPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]}],"args":["tests/network\\.spec\\.ts:54","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/social\\-flow\\.spec\\.ts:31"],"execution":[{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1355},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed","failed","failed"],"ms":15925},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1490},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2297}],"errors":[{"title":"登录用户可以在动态详情页发表评论","category":"script_outdated","paired_waiters":0,"line":16,"file":"post-flow.spec.ts","test_line":32,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/pages/post-detail.page.ts","line":16,"fingerprint":"498f146c5042dcdfd71cfd1693cc6897ea067e0b69d5b41da9ee2b41d2a9b6dd","strategy":"button","value":"提交评论","within":null,"symbol":"1-1acfba4df352f785d0ecc2f08874bd0dfe8bad88f4f35b8ad3f54b983318ba6b"},"before":"await this.page.getByRole(\"button\", { name: \"发表评论\" }).click();","after":"await this.page.getByRole('button',{name:\"提交评论\",exact:true}).click();","sha256":"20ab047d8407872eb29c4e054821c28406cada3890fe6a86141eafea2ea612d3","usage":{"prompt_tokens":726,"completion_tokens":232,"duration_ms":1566,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1741}],[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1741}],[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2228}]],"file":[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2174},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2131},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1294},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1283}],"verified":true},"drift1":{"target":"529e3c8246cf00f7860ffd53ed0af4afd5973d31","paths":["web/src/pages/PostDetailPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]}],"args":["tests/network\\.spec\\.ts:54","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/social\\-flow\\.spec\\.ts:31"],"execution":[{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1408},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed","failed","failed"],"ms":15766},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1482},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2253}],"errors":[{"title":"登录用户可以在动态详情页发表评论","category":"script_outdated","paired_waiters":0,"line":16,"file":"post-flow.spec.ts","test_line":32,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/pages/post-detail.page.ts","line":16,"fingerprint":"498f146c5042dcdfd71cfd1693cc6897ea067e0b69d5b41da9ee2b41d2a9b6dd","strategy":"button","value":"发布评论","within":null,"symbol":"1-1acfba4df352f785d0ecc2f08874bd0dfe8bad88f4f35b8ad3f54b983318ba6b"},"before":"await this.page.getByRole(\"button\", { name: \"发表评论\" }).click();","after":"await this.page.getByRole('button',{name:\"发布评论\",exact:true}).click();","sha256":"12024ebcfcd7bd6a56f69b4cf446b34c1745c3225117bbc03ae15724f0b10d64","usage":{"prompt_tokens":726,"completion_tokens":204,"duration_ms":1372,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1714}],[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1727}],[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2208}]],"file":[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2199},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2119},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1427},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1238}],"verified":true},"drift2":{"target":"ecd79ea37b1519f5793e547bb8da418104adb942","paths":["web/src/pages/PostDetailPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜网络异常 / 点赞接口返回500时乐观更新会回滚","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 登录用户可以在动态详情页发表评论","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致","reasons":["dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"]},{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"]}],"args":["tests/network\\.spec\\.ts:54","tests/post\\-flow\\.spec\\.ts:32","tests/post\\-flow\\.spec\\.ts:50","tests/social\\-flow\\.spec\\.ts:31"],"execution":[{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1381},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["failed","failed","failed"],"ms":15768},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1376},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2303}],"errors":[{"title":"登录用户可以在动态详情页发表评论","category":"script_outdated","paired_waiters":0,"line":16,"file":"post-flow.spec.ts","test_line":32,"eligible":true}],"attempts":[{"layer":"L1","failure":"ValueError","usage":{"prompt_tokens":721,"completion_tokens":228,"duration_ms":1194,"tool_steps":0},"trace":[]},{"layer":"L2","op":{"op":"replace_locator","file":"tests/e2e/src/pages/post-detail.page.ts","line":16,"fingerprint":"498f146c5042dcdfd71cfd1693cc6897ea067e0b69d5b41da9ee2b41d2a9b6dd","strategy":"button","value":"发送评论","within":null,"symbol":"1-1acfba4df352f785d0ecc2f08874bd0dfe8bad88f4f35b8ad3f54b983318ba6b"},"before":"await this.page.getByRole(\"button\", { name: \"发表评论\" }).click();","after":"await this.page.getByRole('button',{name:\"发送评论\",exact:true}).click();","sha256":"d197c26a0cc9d393d69c440101364f0ba001075762128e6500a6320dea58029e","usage":{"prompt_tokens":805,"completion_tokens":203,"duration_ms":2546,"tool_steps":2},"trace":["browser_navigate ok","browser_snapshot ok"]}],"repeat":[[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2209}],[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1743}],[{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2222}]],"file":[{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2329},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1656},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1346},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1240}],"verified":true}},"baseline":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":799},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2126},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1902},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1134},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1166},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":1710},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1470},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2267},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2189},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1591},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1450},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2128},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2331}],"cleanup":"1c3f002f0be005ede99baa27b3396c704b6777183e720e71b14dc40e6d3b6d96"},"follow":{"flow":"follow","sha":"8098b75f112817052ec7312cdc545719b6b1b300","run":"50783347920","runner_digest":"50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367","attempt":"1","source":"web/src/pages/ProfilePage.jsx","helper":"tests/e2e/src/pages/profile.page.ts","action":"ProfilePage.follow","variants":{"state":{"target":"047045e5ea9532896e03a2e4cb6e7b9c0f8100e7","paths":["web/src/pages/ProfilePage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:11"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":717},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2404},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1699},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":959},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":941},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":966},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1124},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":1955},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1894},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1142},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1106},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed"],"ms":9747},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2099}],"execution":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed","failed","failed"],"ms":29497}],"errors":[{"title":"关注开发者后，可以在关注流看到其动态","category":"code_bug","paired_waiters":0,"line":20,"file":"social-flow.spec.ts","test_line":11}],"attempts":[],"verified":false,"hit":true},"disabled":{"target":"8c536a4548b6b76b6ca40db870ed8d30347656e6","paths":["web/src/pages/ProfilePage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:11"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":770},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":1833},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1323},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1108},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":948},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":964},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1088},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2042},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1495},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1212},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1074},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed"],"ms":4948},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2179}],"execution":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed","failed","failed"],"ms":15157}],"errors":[{"title":"关注开发者后，可以在关注流看到其动态","category":"unknown","paired_waiters":3,"line":17,"file":"social-flow.spec.ts","test_line":11}],"attempts":[],"verified":false,"hit":true},"drift0":{"target":"649b0989f0048767409923e013120c4e928ac2d0","paths":["web/src/pages/ProfilePage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:11"],"execution":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed","failed","failed"],"ms":15738}],"errors":[{"title":"关注开发者后，可以在关注流看到其动态","category":"script_outdated","paired_waiters":3,"line":17,"file":"social-flow.spec.ts","test_line":11,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/pages/profile.page.ts","line":17,"fingerprint":"39203e00da744217747d54a6b417e5b699dd851ce11e4cf6ec7ce4986168f276","strategy":"button","value":"订阅开发者","within":null,"symbol":"1-0fba85132722787c023e752e0b2ebdde649b4e30f1185e92ab57dd39e9eaa65a"},"before":"await profile.getByRole(\"button\", { name: /^关注(?:\\s|$)/ }).click();","after":"await profile.getByRole('button',{name:\"订阅开发者\",exact:true}).click();","sha256":"341c68c72476ca5b402adedb1997b7d87224f1df2d75b7d6e9ea48cd00558bac","usage":{"prompt_tokens":1476,"completion_tokens":1253,"duration_ms":6063,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1881}],[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2017}],[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1887}]],"file":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1987},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2183}],"verified":true},"drift1":{"target":"720467d5b8dd45f084b2c3cb445f6c6724257446","paths":["web/src/pages/ProfilePage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:11"],"execution":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed","failed","failed"],"ms":14944}],"errors":[{"title":"关注开发者后，可以在关注流看到其动态","category":"script_outdated","paired_waiters":3,"line":17,"file":"social-flow.spec.ts","test_line":11,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/pages/profile.page.ts","line":17,"fingerprint":"39203e00da744217747d54a6b417e5b699dd851ce11e4cf6ec7ce4986168f276","strategy":"button","value":"添加关注","within":null,"symbol":"1-0fba85132722787c023e752e0b2ebdde649b4e30f1185e92ab57dd39e9eaa65a"},"before":"await profile.getByRole(\"button\", { name: /^关注(?:\\s|$)/ }).click();","after":"await profile.getByRole('button',{name:\"添加关注\",exact:true}).click();","sha256":"3d7806b19d55907841ffcc3423653272346245b2808cb5dcfe66e343cddde945","usage":{"prompt_tokens":1105,"completion_tokens":584,"duration_ms":3068,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1959}],[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1887}],[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1765}]],"file":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1794},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2074}],"verified":true},"drift2":{"target":"5cdfe726f4d3decc9127a98a0c7f2d79f13e2d15","paths":["web/src/pages/ProfilePage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态","reasons":["dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:11"],"execution":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["failed","failed","failed"],"ms":15026}],"errors":[{"title":"关注开发者后，可以在关注流看到其动态","category":"script_outdated","paired_waiters":3,"line":17,"file":"social-flow.spec.ts","test_line":11,"eligible":true}],"attempts":[{"layer":"L1","failure":"ValueError","usage":{"prompt_tokens":728,"completion_tokens":389,"duration_ms":1721,"tool_steps":0},"trace":[]},{"layer":"L2","op":{"op":"replace_locator","file":"tests/e2e/src/pages/profile.page.ts","line":17,"fingerprint":"39203e00da744217747d54a6b417e5b699dd851ce11e4cf6ec7ce4986168f276","strategy":"button","value":"立即关注","within":null,"symbol":"1-0fba85132722787c023e752e0b2ebdde649b4e30f1185e92ab57dd39e9eaa65a"},"before":"await profile.getByRole(\"button\", { name: /^关注(?:\\s|$)/ }).click();","after":"await profile.getByRole('button',{name:\"立即关注\",exact:true}).click();","sha256":"2c08e1d1c1b61b564001d9324a0666e3f7f676742fb737d3fe25bddf58e3762f","usage":{"prompt_tokens":811,"completion_tokens":323,"duration_ms":2973,"tool_steps":2},"trace":["browser_navigate ok","browser_snapshot ok"]}],"repeat":[[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2014}],[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1877}],[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1863}]],"file":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1964},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2204}],"verified":true}},"baseline":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":829},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2284},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1697},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":926},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":957},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":956},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1514},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2293},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1563},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1333},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1186},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":1766},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2104}],"cleanup":"446141a13f68d2705dd4d703493c5d424401331829131235129a6d35ff5f4c75"},"notify":{"flow":"notify","sha":"8098b75f112817052ec7312cdc545719b6b1b300","run":"50783347920","runner_digest":"50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367","attempt":"1","source":"web/src/pages/NotificationsPage.jsx","helper":"tests/e2e/src/pages/notifications.page.ts","action":"NotificationsPage.markRead","variants":{"state":{"target":"43b2c9bad41abd31e021b1c148951be855d19d71","paths":["web/src/pages/NotificationsPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:31"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":847},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2687},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1947},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1164},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1200},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":1150},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1301},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2322},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":1643},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1387},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1348},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2119},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed"],"ms":10508}],"execution":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed","failed","failed"],"ms":31854}],"errors":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","category":"code_bug","paired_waiters":0,"line":22,"file":"social-flow.spec.ts","test_line":31}],"attempts":[],"verified":false,"hit":true},"disabled":{"target":"d03504069352b18ab5e89643914a36724dd7ab33","paths":["web/src/pages/NotificationsPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:31"],"control":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":863},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2086},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1911},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1188},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1167},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":1128},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1370},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2249},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2144},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1427},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1335},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2116},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed"],"ms":5356}],"execution":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed","failed","failed"],"ms":16342}],"errors":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","category":"unknown","paired_waiters":0,"line":21,"file":"social-flow.spec.ts","test_line":31}],"attempts":[],"verified":false,"hit":true},"drift0":{"target":"2a0aab8095777f56f4c552ea7f607d3246628b4f","paths":["web/src/pages/NotificationsPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:31"],"execution":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed","failed","failed"],"ms":16992}],"errors":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","category":"script_outdated","paired_waiters":0,"line":21,"file":"social-flow.spec.ts","test_line":31,"eligible":true}],"attempts":[{"layer":"L1","failure":"ValueError","usage":{"prompt_tokens":732,"completion_tokens":564,"duration_ms":2375,"tool_steps":0},"trace":[]},{"layer":"L2","op":{"op":"replace_locator","file":"tests/e2e/src/pages/notifications.page.ts","line":21,"fingerprint":"f31764d6f6f976a5f37660a7c25cdb53f13add850e33e9f70660527d2ce6632f","strategy":"button","value":"设为已读","within":null,"symbol":"1-be16e89e5803608729acea0ed0b0a82e8c2020b716512c46ba904391edf2557f"},"before":"await item.getByRole(\"button\", { name: \"标记已读\" }).click();","after":"await item.getByRole('button',{name:\"设为已读\",exact:true}).click();","sha256":"50fbf2057a607de00966ac8eb8fa5d5a63cc08e73dddd4b5093183f68adeb6ab","usage":{"prompt_tokens":818,"completion_tokens":229,"duration_ms":2604,"tool_steps":2},"trace":["browser_navigate ok","browser_snapshot ok"]}],"repeat":[[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2252}],[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2422}],[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2424}]],"file":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2069},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2296}],"verified":true},"drift1":{"target":"6c34b714a199a0feac77dbbcb7b7611d5ccaffae","paths":["web/src/pages/NotificationsPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:31"],"execution":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed","failed","failed"],"ms":16347}],"errors":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","category":"script_outdated","paired_waiters":0,"line":21,"file":"social-flow.spec.ts","test_line":31,"eligible":true}],"attempts":[{"layer":"L1","op":{"op":"replace_locator","file":"tests/e2e/src/pages/notifications.page.ts","line":21,"fingerprint":"f31764d6f6f976a5f37660a7c25cdb53f13add850e33e9f70660527d2ce6632f","strategy":"button","value":"标为已读","within":null,"symbol":"1-be16e89e5803608729acea0ed0b0a82e8c2020b716512c46ba904391edf2557f"},"before":"await item.getByRole(\"button\", { name: \"标记已读\" }).click();","after":"await item.getByRole('button',{name:\"标为已读\",exact:true}).click();","sha256":"8f3c442e19f2e383fdbdb8b8495bcbb73d1a4d7786c4cdd2a9fe0fb2d2766f2c","usage":{"prompt_tokens":733,"completion_tokens":261,"duration_ms":1418,"tool_steps":0},"trace":[]}],"repeat":[[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2430}],[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2477}],[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2457}]],"file":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2119},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2372}],"verified":true},"drift2":{"target":"3b3c1ce7754af5d20c5dad90096d4e8aaf1dd34d","paths":["web/src/pages/NotificationsPage.jsx"],"full":false,"reasons":[],"selected":[{"name":"UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态","reasons":["dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"]}],"args":["tests/social\\-flow\\.spec\\.ts:31"],"execution":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["failed","failed","failed"],"ms":16384}],"errors":[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","category":"script_outdated","paired_waiters":0,"line":21,"file":"social-flow.spec.ts","test_line":31,"eligible":true}],"attempts":[{"layer":"L1","failure":"ValueError","usage":{"prompt_tokens":726,"completion_tokens":358,"duration_ms":1730,"tool_steps":0},"trace":[]},{"layer":"L2","op":{"op":"replace_locator","file":"tests/e2e/src/pages/notifications.page.ts","line":21,"fingerprint":"f31764d6f6f976a5f37660a7c25cdb53f13add850e33e9f70660527d2ce6632f","strategy":"button","value":"确认已读","within":null,"symbol":"1-be16e89e5803608729acea0ed0b0a82e8c2020b716512c46ba904391edf2557f"},"before":"await item.getByRole(\"button\", { name: \"标记已读\" }).click();","after":"await item.getByRole('button',{name:\"确认已读\",exact:true}).click();","sha256":"14eddfc85ddfcc9fd91678545a4b9af4af9ec6a7d0de6484ab63a9638224dd77","usage":{"prompt_tokens":812,"completion_tokens":310,"duration_ms":2521,"tool_steps":2},"trace":["browser_navigate ok","browser_snapshot ok"]}],"repeat":[[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2457}],[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2469}],[{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2480}]],"file":[{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2211},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2302}],"verified":true}},"baseline":[{"title":"未登录访问收藏页会跳转登录页","file":"auth.spec.ts","line":6,"statuses":["passed"],"ms":852},{"title":"用户登录成功，刷新后登录态仍然保留","file":"auth.spec.ts","line":14,"statuses":["passed"],"ms":2572},{"title":"错误密码登录会显示统一错误信息","file":"auth.spec.ts","line":31,"statuses":["passed"],"ms":1455},{"title":"动态列表返回500时显示后端错误","file":"network.spec.ts","line":6,"statuses":["passed"],"ms":1244},{"title":"动态列表断网时显示网络错误","file":"network.spec.ts","line":22,"statuses":["passed"],"ms":1196},{"title":"当前用户接口返回401时清除失效token","file":"network.spec.ts","line":34,"statuses":["passed"],"ms":1402},{"title":"点赞接口返回500时乐观更新会回滚","file":"network.spec.ts","line":54,"statuses":["passed"],"ms":1292},{"title":"登录用户可以通过页面发布动态","file":"post-flow.spec.ts","line":8,"statuses":["passed"],"ms":2246},{"title":"登录用户可以在动态详情页发表评论","file":"post-flow.spec.ts","line":32,"statuses":["passed"],"ms":2172},{"title":"点赞和收藏后，页面状态与接口数据一致","file":"post-flow.spec.ts","line":50,"statuses":["passed"],"ms":1398},{"title":"在收藏页取消收藏后，动态会从列表移除","file":"post-flow.spec.ts","line":76,"statuses":["passed"],"ms":1289},{"title":"关注开发者后，可以在关注流看到其动态","file":"social-flow.spec.ts","line":11,"statuses":["passed"],"ms":2026},{"title":"作者可以查看点赞通知、标记已读并打开关联动态","file":"social-flow.spec.ts","line":31,"statuses":["passed"],"ms":2417}],"cleanup":"d7567c04a78a3bd475ae175c0e4eed04c4995f7aede0dc8357860013cbfb03dc"}},"deltas":{"post":{"state":["api.createPost(form)","api.createPost({...form, tags: \"\"})"],"disabled":["disabled={submitting}","disabled={true}"],"drift0":["disabled={submitting}","aria-label=\"发布动态内容\" disabled={submitting}"],"drift1":["disabled={submitting}","aria-label=\"确认发布\" disabled={submitting}"],"drift2":["disabled={submitting}","aria-label=\"提交动态\" disabled={submitting}"]},"comment":{"state":["      setContent(\"\");","      setContent(submittedContent);"],"disabled":["disabled={commentSubmitting}","disabled={true}"],"drift0":["disabled={commentSubmitting}","aria-label=\"提交评论\" disabled={commentSubmitting}"],"drift1":["disabled={commentSubmitting}","aria-label=\"发布评论\" disabled={commentSubmitting}"],"drift2":["disabled={commentSubmitting}","aria-label=\"发送评论\" disabled={commentSubmitting}"]},"follow":{"state":["setFollowed(nextFollowed);","setFollowed(false);"],"disabled":["disabled={followSubmitting}","disabled={true}"],"drift0":["aria-label={`${followed ? \"取消关注\" : \"关注\"} ${profileName}`}","aria-label={followed ? `取消关注 ${profileName}` : \"订阅开发者\"}"],"drift1":["aria-label={`${followed ? \"取消关注\" : \"关注\"} ${profileName}`}","aria-label={followed ? `取消关注 ${profileName}` : \"添加关注\"}"],"drift2":["aria-label={`${followed ? \"取消关注\" : \"关注\"} ${profileName}`}","aria-label={followed ? `取消关注 ${profileName}` : \"立即关注\"}"]},"notify":{"state":["item.id === id ?","item.id !== id ?"],"disabled":["onClick={() => markRead(item.id)}","disabled onClick={() => markRead(item.id)}"],"drift0":["onClick={() => markRead(item.id)}","aria-label=\"设为已读\" onClick={() => markRead(item.id)}"],"drift1":["onClick={() => markRead(item.id)}","aria-label=\"标为已读\" onClick={() => markRead(item.id)}"],"drift2":["onClick={() => markRead(item.id)}","aria-label=\"确认已读\" onClick={() => markRead(item.id)}"]}},"pr":2,"quality":50774648455,"checks":[{"completedAt":"2026-12-21T09:55:57Z","conclusion":"success","name":"pytest API regression","startedAt":"2026-12-21T09:54:33Z","passed":46,"seconds":3.35},{"completedAt":"2026-12-21T09:56:44Z","conclusion":"success","name":"Playwright UI regression","startedAt":"2026-12-21T09:54:33Z","passed":13,"seconds":28.5},{"completedAt":"2026-12-21T09:54:54Z","conclusion":"success","name":"Unit tests and web build","startedAt":"2026-12-21T09:54:33Z"}],"metrics":{"injected":8,"detected":8,"recalled":8,"selected":28,"total":104,"drifts":12,"triggered":12,"healed":12,"l1":7,"l1_attempts":12,"l2":5,"l2_attempts":5,"false_heals":0,"negative_proposals":0}}
+  </script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      D = JSON.parse($("payload").textContent),
+      { catalog, jobs, metrics: m } = D;
+    const esc = (x) =>
+      String(x ?? "").replace(
+        /[&<>"']/g,
+        (s) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[s],
+      );
+    function useThemeMode(mode) {
+      document.documentElement.dataset.theme = mode;
+      $("theme").textContent = mode === "dark" ? "浅色" : "深色";
+      try {
+        localStorage.setItem("aitp-theme", mode);
+      } catch {}
+    }
+    try {
+      useThemeMode(
+        localStorage.getItem("aitp-theme") === "light" ? "light" : "dark",
+      );
+    } catch {}
+    $("theme").onclick = () =>
+      useThemeMode(
+        document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+      );
+    const flows = {
+        post: "发帖",
+        comment: "评论",
+        follow: "关注",
+        notify: "通知",
+      },
+      labels = {
+        state: "业务状态异常",
+        disabled: "操作按钮禁用",
+        drift0: "定位器变更 A",
+        drift1: "定位器变更 B",
+        drift2: "定位器变更 C · 截短快照",
+      };
+    const git = "https://github.com/1KURA-hub/devflow-test/",
+      link = (path, text) =>
+        '<a target="_blank" rel="noopener" href="' +
+        git +
+        esc(path) +
+        '">' +
+        esc(text) +
+        " ↗</a>";
+    const rate = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "—");
+    const kpi = (name, v, sub) =>
+      '<div class="kpi"><p>' +
+      name +
+      "</p><strong>" +
+      v +
+      "</strong><small>" +
+      sub +
+      "</small></div>";
+    const tests = catalog.filter((x) => x.kind === "test"),
+      sum = (xs) => xs.reduce((n, x) => n + x.instances, 0);
+    const group = (title, body, open = false) =>
+      "<details " +
+      (open ? "open" : "") +
+      "><summary>" +
+      title +
+      "</summary><div>" +
+      body +
+      "</div></details>";
+    const panel = (x) => '<div class="panel">' + x + "</div>";
+    const title = (s, v) =>
+      '<div class="row"><h2>' +
+      s +
+      '</h2><span class="spacer"></span>' +
+      v +
+      "</div>";
+    const lines = (rows) =>
+      rows
+        .map(
+          (r) =>
+            '<div class="line">' +
+            esc(r.title) +
+            '<small class="' +
+            (r.statuses.at(-1) === "passed" ? "ok" : "bad") +
+            '">' +
+            r.statuses.map(esc).join(" → ") +
+            "</small><small>" +
+            Number(r.ms) +
+            " ms</small></div>",
+        )
+        .join("");
+    const all = Object.entries(jobs);
+    $("rev").textContent =
+      "MAIN  /  " +
+      catalog[0].sha.slice(0, 8) +
+      "   ·   " +
+      catalog.length +
+      " 个代码符号";
+    $("links").innerHTML =
+      link("actions/runs/" + D.quality, "主线 CI") +
+      (D.pr ? "　" + link("pull/" + D.pr, "Draft PR #" + D.pr) : "");
+    $("metrics").innerHTML =
+      kpi("Git 测试定义", tests.length, sum(tests) + " 个参数化后实例") +
+      (m
+        ? kpi(
+            "缺陷召回率",
+            rate(m.recalled, m.detected),
+            m.recalled + " / " + m.detected + " 个全量检出缺陷",
+          ) +
+          kpi(
+            "自愈成功率",
+            rate(m.healed, m.drifts),
+            m.healed + " / " + m.drifts + " 个定位器变更",
+          ) +
+          kpi(
+            "误修率",
+            rate(m.false_heals, m.detected),
+            m.false_heals + " / " + m.detected + " 个产品缺陷",
+          )
+        : kpi(
+            "API 实例",
+            sum(tests.filter((t) => t.path.startsWith("tests/api"))),
+            "pytest",
+          ) +
+          kpi(
+            "UI 实例",
+            sum(tests.filter((t) => t.path.startsWith("tests/e2e"))),
+            "Playwright",
+          ) +
+          kpi(
+            "依赖关系",
+            catalog.reduce((a, x) => a + x.deps.length, 0),
+            "来自已发布的 Git 快照",
+          ));
+    function overview() {
+      const intro =
+        "<h2>执行记录</h2>" +
+        panel(
+          '<div class="pad"><p>DevFlow 主线 · ' +
+            link("actions/runs/" + D.quality, "查看完整检查") +
+            "</p>" +
+            D.checks
+              .map(
+                (x) =>
+                  '<div class="line">' +
+                  esc(x.name) +
+                  "　" +
+                  (x.passed
+                    ? x.passed + " / " + x.passed + "　" + x.seconds + " s　"
+                    : "") +
+                  '<span class="ok">通过</span></div>',
+              )
+              .join("") +
+            "</div>",
+        );
+      if (!m) return intro;
+      return (
+        '<div class="split"><div><h2>每个场景选中的 UI 用例</h2>' +
+        panel(
+          '<div class="pad">' +
+            all
+              .map(([f, j]) => {
+                const n = j.variants.state.execution.length;
+                return (
+                  '<div class="metric"><a href="#runs/' +
+                  f +
+                  '">' +
+                  flows[f] +
+                  ' →</a><div class="bar"><i style="width:' +
+                  (100 * n) / j.baseline.length +
+                  '%"></i></div><span class="mono">' +
+                  n +
+                  " / " +
+                  j.baseline.length +
+                  "</span></div>"
+                );
+              })
+              .join("") +
+            "<p>按 " +
+            m.injected +
+            " 个产品缺陷对照统计，共执行 " +
+            m.selected +
+            " / " +
+            m.total +
+            " 条，减少 " +
+            rate(m.total - m.selected, m.total) +
+            "。</p></div>",
+        ) +
+        "</div><div><h2>自愈验证</h2>" +
+        panel(
+          '<div class="pad"><div class="line">L1 模型定位　<b>' +
+            m.l1 + " / " + m.l1_attempts +
+            ' 个通过</b></div><div class="line">L2 只读浏览器探索　<b>' +
+            m.l2 +
+            " / " +
+            m.l2_attempts +
+            ' 个通过</b></div><div class="line">产品缺陷上的候选补丁　' +
+            m.negative_proposals +
+            " 个</div><p>每个通过的补丁均须满足目标用例 3 次禁重试通过、关联文件全量通过及环境清理。</p></div>",
+        ) +
+        "</div></div>" +
+        intro +
+        "<h2>评测范围</h2><p>在 GitHub Actions 临时提交中注入受控产品缺陷和无障碍名称变更。选集使用预先声明的业务文件与页面对象映射，以及反向依赖。每个缺陷单独运行全量对照，按失败用例交集判定召回。误修指在产品缺陷上通过验证的脚本修复。L2 只读取失败现场的脱敏按钮副本。数据来自同一应用的受控演练，不能外推为线上自然故障表现。</p>"
+      );
+    }
+    function catalogView() {
+      $("view").innerHTML =
+        '<div class="row"><input id="search" placeholder="搜索测试名、路径或符号" aria-label="搜索"><select id="filter" aria-label="类型"><option value="tests">全部用例</option><option value="api">API</option><option value="e2e">UI</option><option value="all">全部代码符号</option></select><span id="count"></span></div><div id="list"></div>';
+      function refresh() {
+        const q = $("search").value.toLowerCase(),
+          mode = $("filter").value;
+        const xs = catalog.filter(
+          (x) =>
+            (mode === "all" ||
+              (x.kind === "test" &&
+                (mode === "tests" || x.path.startsWith("tests/" + mode)))) &&
+            (x.name + " " + x.path).toLowerCase().includes(q),
+        );
+        $("count").textContent = xs.length + " 项";
+        const refs = (ys) =>
+          ys
+            .map(
+              (y) =>
+                '<div class="line">' +
+                esc(y.name) +
+                " <small>" +
+                esc(y.path) +
+                ":" +
+                y.line +
+                "</small></div>",
+            )
+            .join("") || "<small>无直接引用</small>";
+        $("list").innerHTML = panel(
+          xs
+            .map((x) =>
+              group(
+                esc(x.name) +
+                  " <small>" +
+                  (x.kind === "test" ? x.instances + " 实例" : esc(x.kind)) +
+                  " · " +
+                  x.deps.length +
+                  " 依赖</small>",
+                "<code>" +
+                  esc(x.path) +
+                  ":" +
+                  x.line +
+                  "</code><h3>直接依赖</h3>" +
+                  refs(catalog.filter((y) => x.deps.includes(y.id))) +
+                  "<h3>调用方</h3>" +
+                  refs(catalog.filter((y) => y.deps.includes(x.id))),
+              ),
+            )
+            .join("") || '<div class="pad">未找到匹配的符号</div>',
+        );
+      }
+      $("search").oninput = refresh;
+      $("filter").onchange = refresh;
+      refresh();
+    }
+    function inspect(f, heal) {
+      const j = jobs[f],
+        rows = Object.entries(j.variants);
+      return (
+        '<div class="row">' +
+        all
+          .map(
+            ([key]) =>
+              '<a class="' +
+              (key === f ? "pill" : "") +
+              '" href="#' +
+              (heal ? "heal" : "runs") +
+              "/" +
+              key +
+              '">' +
+              flows[key] +
+              "</a>",
+          )
+          .join("") +
+        '<span class="spacer"></span>' +
+        link("actions/runs/" + j.run, "Actions #" + j.run) +
+        "</div><h2>" +
+        esc(j.action) +
+        "</h2><code>" +
+        esc(j.source) +
+        " → " +
+        esc(j.helper) +
+        "</code>" +
+        panel(group("干净基线 · "+j.baseline.length+" 条",lines(j.baseline))) +
+        panel(
+          rows
+            .filter(([k]) => !heal || k.startsWith("drift"))
+            .map(([k, r], idx) => {
+              const cause = {
+                post: "发帖请求丢失标签",
+                comment: "发送后未清空评论框",
+                follow: "关注成功后页面状态未更新",
+                notify: "已读状态更新到错误通知",
+              };
+              let body =
+                "<p>" +
+                (k === "state"
+                  ? cause[f]
+                  : k === "disabled"
+                    ? "目标按钮被禁用"
+                    : "操作按钮的无障碍名称发生变化") +
+                '</p><small class="mono">Git ' +
+                esc(j.sha.slice(0, 8)) +
+                " → " +
+                esc(r.target.slice(0, 8)) +
+                " · CI 临时提交</small>" +
+                '<code class="del">− ' + esc(D.deltas[f][k][0]) +
+                '</code><code class="add">+ ' + esc(D.deltas[f][k][1]) + '</code>';
+              if (!heal)
+                body +=
+                  "<h3>选集依据</h3>" +
+                  r.selected
+                    .map(
+                      (t) =>
+                        '<div class="line">' +
+                        esc(t.name) +
+                        "<br><small>" +
+                        esc(t.reasons.join(" · ")) +
+                        "</small></div>",
+                    )
+                    .join("") +
+                  "<h3>选集运行</h3>" +
+                  lines(r.execution) +
+                  (r.control
+                    ? group("全量对照 · " + r.control.length, lines(r.control))
+                    : "");
+              else
+                body +=
+                  lines(
+                    r.execution.filter(
+                      (x) =>
+                        x.statuses.includes("failed") ||
+                        x.statuses.includes("timedOut"),
+                    ),
+                  ) +
+                  r.attempts
+                    .map(
+                      (a) =>
+                        "<p>" +
+                        esc(a.layer) +
+                        " · " +
+                        (a.failure ? esc(a.failure) : "候选补丁") +
+                        " · " +
+                        a.usage.duration_ms +
+                        " ms　" +
+                        esc(a.trace.join(" → ")) +
+                        "</p>" +
+                        (a.op
+                          ? '<code class="del">− ' +
+                            esc(a.before) +
+                            '</code><code class="add">+ ' +
+                            esc(a.after) +
+                            "</code>"
+                          : ""),
+                    )
+                    .join("") +
+                  (r.repeat
+                    ? "<h3>目标复测 · 禁重试</h3>" +
+                      r.repeat
+                        .map((x, i) => "第 " + (i + 1) + " 次" + lines(x))
+                        .join("") +
+                      "<h3>关联回归</h3>" +
+                      lines(r.file)
+                    : "<p>没有进入验证的候选</p>");
+              return group(
+                labels[k] +
+                  "　" +
+                  (heal
+                    ? r.verified
+                      ? '<span class="ok">已验证</span>'
+                      : "未通过"
+                    : (r.control ? (r.hit ? "选集检出" : "未命中") : "演练") +
+                      " · " +
+                      r.execution.length +
+                      " 条"),
+                body,
+                idx === 0,
+              );
+            })
+            .join(""),
+        )
+      );
+    }
+    function clusters() {
+      const map = new Map();
+      for (const [f, j] of all)
+        for (const [k, r] of Object.entries(j.variants))
+          for (const e of r.errors) {
+            const where =
+              e.category === "script_outdated"
+                ? j.action
+                : e.file + ":" + e.line;
+            const key = [flows[f], e.category, where].join(" · ");
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push({ f, k, e, r });
+          }
+      return (
+        "<h2>失败归并 · " +
+        map.size +
+        " 组</h2><p>按业务场景、实际分诊类别和失败位置归并。未知原因保留为 unknown，注入条件单独列出。</p>" +
+        panel(
+          [...map]
+            .map(([key, xs]) =>
+              group(
+                esc(key) + "　" + xs.length + " 条",
+                xs
+                  .map(
+                    ({ f, k, e, r }) =>
+                      '<div class="line">' +
+                      esc(e.title) +
+                      ' · <a href="#runs/' +
+                      f +
+                      '">' +
+                      labels[k] +
+                      "</a> · " +
+                      esc(e.category) +
+                      "</div>",
+                  )
+                  .join(""),
+              ),
+            )
+            .join(""),
+        )
+      );
+    }
+    function render() {
+      const [tab, flow] = location.hash.slice(1).split("/"),
+        pages = {
+          overview: "概览",
+          catalog: "用例与依赖",
+          ...(m
+            ? { runs: "变更回归", clusters: "失败聚类", heal: "自愈 Diff" }
+            : {}),
+        };
+      const active = Object.hasOwn(pages, tab);
+      $("entry").hidden = active;
+      $("workspace").hidden = $("hero").hidden = !active;
+      if (!active) return;
+      $("tabs").innerHTML = Object.entries(pages)
+        .map(
+          ([k, v]) =>
+            '<a href="#' +
+            k +
+            '" class="' +
+            (k === tab ? "active" : "") +
+            '">' +
+            v +
+            "</a>",
+        )
+        .join("");
+      if (tab === "catalog") catalogView();
+      else
+        $("view").innerHTML =
+          tab === "overview"
+            ? overview()
+            : tab === "clusters"
+              ? clusters()
+              : inspect(
+                  Object.hasOwn(jobs, flow) ? flow : all[0][0],
+                  tab === "heal",
+                );
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", render);
+    render();
+  </script>
+</html>

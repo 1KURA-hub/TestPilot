@@ -37,7 +37,8 @@ export function AnalysisPanel({
   onSelectResult,
 }: AnalysisPanelProps) {
   const { message } = AntdApp.useApp();
-  const { refreshSession } = useSession();
+  const { refreshSession, isReadOnly } = useSession();
+  const effectiveReadOnly = readOnly || isReadOnly;
 
   const [reanalyzing, setReanalyzing] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -112,7 +113,7 @@ export function AnalysisPanel({
     return (
       <div className="empty">
         <div>当前运行尚未生成根因分析</div>
-        {!readOnly ? (
+        {!effectiveReadOnly ? (
           <button
             type="button"
             className="btn mini primary"
@@ -136,7 +137,7 @@ export function AnalysisPanel({
     return (
       <div className="empty">
         <div className="bad">根因分析执行失败</div>
-        {!readOnly ? (
+        {!effectiveReadOnly ? (
           <button
             type="button"
             className="btn mini primary"
@@ -156,7 +157,7 @@ export function AnalysisPanel({
     return (
       <div className="empty">
         <div className="ok">本次运行无失败用例，无需根因分析</div>
-        {!readOnly ? (
+        {!effectiveReadOnly ? (
           <button
             type="button"
             className="btn mini"
@@ -229,7 +230,7 @@ export function AnalysisPanel({
                     <span />
                   )}
 
-                  {readOnly ? null : cluster.kb_doc_id !== null ? (
+                  {effectiveReadOnly ? null : cluster.kb_doc_id !== null ? (
                     <span className="pill ok">已写入</span>
                   ) : (
                     <button
@@ -293,7 +294,7 @@ export function AnalysisPanel({
         })
       )}
 
-      {!readOnly ? (
+      {!effectiveReadOnly ? (
         <div className="between" style={{ paddingTop: 12 }}>
           <span className="hint">
             {analysis.summary

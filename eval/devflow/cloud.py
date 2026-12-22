@@ -17,7 +17,7 @@ from aitp_ci.cli import api
 from aitp_ci.indexer import Index
 from aitp_ci.inspection import github_payload, scan
 from aitp_ci.regression import selectors
-from aitp_ci.sync import collected
+from aitp_ci.sync import changes, collected
 from aitp_protocol.inspection import ReportLocation
 from evidence import extract
 
@@ -27,7 +27,8 @@ repo = Path.cwd()
 rid = int(env["AITP_REPOSITORY_ID"])
 base = f"repositories/{rid}"
 task = env["TASK"]
-drill = bool(task and task == env.get("DRILL_TASK"))
+limited = bool(task and task == env.get("LIMITED_TASK"))
+drill = limited or bool(task and task == env.get("DRILL_TASK"))
 endpoint = f"{base}/regressions/{int(task)}" if task else ""
 roots = ["tests/api", "tests/e2e"]
 grant = tmp / "grant.json"
@@ -58,6 +59,16 @@ def source():
 
 def sync():
     info = source()
+    before = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text()).get("before")
+    if info.event == "workflow_dispatch":
+        parent = subprocess.run(
+            ["git", "rev-parse", "--verify", "HEAD^"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        before = parent.stdout.strip() if not parent.returncode else None
+    diff = changes(repo, before, info.commit_sha)
     api("POST", base + "/inspect", json=info.model_dump())
     for cfg in info.description.roots:
         index = Index(repo, cfg)
@@ -67,6 +78,7 @@ def sync():
             batch = dict(
                 info.model_dump(exclude={"event", "description"}),
                 version=1,
+                changes=diff.model_dump() if diff else None,
                 root=cfg.root,
                 framework=cfg.framework,
                 part=i // 20,
@@ -223,7 +235,9 @@ def upload():
             execution_url=f"https://github.com/{github}/actions/runs/{env['GITHUB_RUN_ID']}",
         )
         if drill:
-            fields["environment"] = "login-locator-drill"
+            fields["environment"] = (
+                "login-limited-drill" if limited else "login-locator-drill"
+            )
         result = api(
             "POST",
             "builds",
@@ -251,13 +265,41 @@ def close():
 def repair():
     from aitp_ci.repair import repair as propose
 
-    result = asyncio.run(
-        propose(
-            SimpleNamespace(
-                build_id=int(env["BUILD"]), no_pr=True, output=folder, max_layer="L1"
-            )
-        )
+    args = SimpleNamespace(
+        build_id=int(env["BUILD"]), no_pr=True, output=folder, max_layer="L1"
     )
+    if limited:
+        # Keep the original uploaded report intact. Bound the model input to
+        # the prefix before the submit button, simulating a truncated accessibility attachment.
+        from evidence import limit_snapshot
+
+        limit_snapshot(repo / "aitp-report.json")
+    result = asyncio.run(propose(args))
+    if limited and result and not folder.exists():
+        from functools import partial
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        dist = tmp / "login-variant/dist"
+        if not (dist / "index.html").is_file():
+            raise ValueError("Missing login preview")
+
+        class Preview(SimpleHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/login":
+                    self.path = "/index.html"
+                super().do_GET()
+
+        handler = partial(Preview, directory=str(dist))
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+            env["AITP_TARGET_BASE"] = f"http://127.0.0.1:{server.server_port}"
+            env["AITP_PREVIEW_URL"] = env["AITP_TARGET_BASE"] + "/login"
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                args.max_layer = "L2"
+                result = asyncio.run(propose(args))
+            finally:
+                server.shutdown()
     if folder.exists():
         export("CANDIDATE", "yes")
     return result

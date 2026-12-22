@@ -1,0 +1,4326 @@
+{
+  "metrics": {
+    "injected": 8,
+    "detected": 8,
+    "recalled": 8,
+    "selected": 28,
+    "total": 104,
+    "drifts": 12,
+    "triggered": 12,
+    "healed": 12,
+    "l1": 7,
+    "l1_attempts": 12,
+    "l2": 5,
+    "l2_attempts": 5,
+    "false_heals": 0,
+    "negative_proposals": 0
+  },
+  "jobs": {
+    "post": {
+      "flow": "post",
+      "sha": "8098b75f112817052ec7312cdc545719b6b1b300",
+      "run": "50783347920",
+      "runner_digest": "50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367",
+      "attempt": "1",
+      "source": "web/src/components/ComposerModal.jsx",
+      "helper": "tests/e2e/src/components/composer.modal.ts",
+      "action": "ComposerModal.submit",
+      "variants": {
+        "state": {
+          "target": "a6121a3d26f43f73ecf4e56e3b1f100c17b6bc53",
+          "paths": [
+            "web/src/components/ComposerModal.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 动态列表返回500时显示后端错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 动态列表断网时显示网络错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以通过页面发布动态",
+              "reasons": [
+                "dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:22",
+            "tests/network\\.spec\\.ts:54",
+            "tests/network\\.spec\\.ts:6",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/post\\-flow\\.spec\\.ts:76",
+            "tests/post\\-flow\\.spec\\.ts:8",
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 707
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2354
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1761
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1008
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 968
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 970
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1102
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 10230
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2014
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1172
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1090
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2249
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2042
+            }
+          ],
+          "execution": [
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1102
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1037
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1091
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 31122
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1554
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1151
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1071
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2202
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "category": "code_bug",
+              "paired_waiters": 0,
+              "line": 33,
+              "file": "post-flow.spec.ts",
+              "test_line": 8
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "disabled": {
+          "target": "ffb8dd8a7027f429bad2bd04d6c575640a3ba695",
+          "paths": [
+            "web/src/components/ComposerModal.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 动态列表返回500时显示后端错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 动态列表断网时显示网络错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以通过页面发布动态",
+              "reasons": [
+                "dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:22",
+            "tests/network\\.spec\\.ts:54",
+            "tests/network\\.spec\\.ts:6",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/post\\-flow\\.spec\\.ts:76",
+            "tests/post\\-flow\\.spec\\.ts:8",
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 746
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1899
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1797
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 964
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1032
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 991
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1134
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 4950
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2028
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1208
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1108
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2221
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2038
+            }
+          ],
+          "execution": [
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1085
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1012
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1060
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15098
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1562
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1157
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1106
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1767
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "category": "unknown",
+              "paired_waiters": 3,
+              "line": 25,
+              "file": "post-flow.spec.ts",
+              "test_line": 8
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "drift0": {
+          "target": "4e1ef1e5146a86d9a761de3026b5997d7ce41b9a",
+          "paths": [
+            "web/src/components/ComposerModal.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 动态列表返回500时显示后端错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 动态列表断网时显示网络错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以通过页面发布动态",
+              "reasons": [
+                "dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:22",
+            "tests/network\\.spec\\.ts:54",
+            "tests/network\\.spec\\.ts:6",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/post\\-flow\\.spec\\.ts:76",
+            "tests/post\\-flow\\.spec\\.ts:8",
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "execution": [
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1206
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1178
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1175
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 14992
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1520
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1131
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1116
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2281
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "category": "script_outdated",
+              "paired_waiters": 3,
+              "line": 25,
+              "file": "post-flow.spec.ts",
+              "test_line": 8,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/components/composer.modal.ts",
+                "line": 25,
+                "fingerprint": "123674d7b98b4982ba65513d1a209e534422e4d503562528ba880da157695441",
+                "strategy": "button",
+                "value": "发布动态内容",
+                "within": null,
+                "symbol": "1-d097700f1a22410e26e9df51dbfe8b25d3ac6a40e7ff62c0c4bcee4eee5fc4cd"
+              },
+              "before": "await this.dialog.getByRole(\"button\", { name: \"发布\", exact: true }).click();",
+              "after": "await this.dialog.getByRole('button',{name:\"发布动态内容\",exact:true}).click();",
+              "sha256": "45dfbc6fd9afe349b941ccc735a6d5626653db6b380596a33b265bff28c4af09",
+              "usage": {
+                "prompt_tokens": 728,
+                "completion_tokens": 236,
+                "duration_ms": 1324,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2140
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2164
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2070
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2168
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1945
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1156
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1116
+            }
+          ],
+          "verified": true
+        },
+        "drift1": {
+          "target": "20a86454ed32bef4b69f29b6292562e214975d64",
+          "paths": [
+            "web/src/components/ComposerModal.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 动态列表返回500时显示后端错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 动态列表断网时显示网络错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以通过页面发布动态",
+              "reasons": [
+                "dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:22",
+            "tests/network\\.spec\\.ts:54",
+            "tests/network\\.spec\\.ts:6",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/post\\-flow\\.spec\\.ts:76",
+            "tests/post\\-flow\\.spec\\.ts:8",
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "execution": [
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1078
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 979
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1057
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15086
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1528
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1158
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1085
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1747
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "category": "script_outdated",
+              "paired_waiters": 3,
+              "line": 25,
+              "file": "post-flow.spec.ts",
+              "test_line": 8,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/components/composer.modal.ts",
+                "line": 25,
+                "fingerprint": "123674d7b98b4982ba65513d1a209e534422e4d503562528ba880da157695441",
+                "strategy": "button",
+                "value": "确认发布",
+                "within": null,
+                "symbol": "1-d097700f1a22410e26e9df51dbfe8b25d3ac6a40e7ff62c0c4bcee4eee5fc4cd"
+              },
+              "before": "await this.dialog.getByRole(\"button\", { name: \"发布\", exact: true }).click();",
+              "after": "await this.dialog.getByRole('button',{name:\"确认发布\",exact:true}).click();",
+              "sha256": "e1ee708b67a3787c86962b8ac6b88fa021f65d8621ab23f5472a49e2a274db1d",
+              "usage": {
+                "prompt_tokens": 727,
+                "completion_tokens": 254,
+                "duration_ms": 1458,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2126
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2149
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2148
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2159
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1879
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1127
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1083
+            }
+          ],
+          "verified": true
+        },
+        "drift2": {
+          "target": "c4488714e0bb57e74844915ae8b9a3a8fba668b7",
+          "paths": [
+            "web/src/components/ComposerModal.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 动态列表返回500时显示后端错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 动态列表断网时显示网络错误",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以通过页面发布动态",
+              "reasons": [
+                "dependency:ComposerModal.publish → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 在收藏页取消收藏后，动态会从列表移除",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:FeedPage → dependency:FeedPage.constructor → dependency:ComposerModal → note:1 git:web/src/components/ComposerModal.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:22",
+            "tests/network\\.spec\\.ts:54",
+            "tests/network\\.spec\\.ts:6",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/post\\-flow\\.spec\\.ts:76",
+            "tests/post\\-flow\\.spec\\.ts:8",
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "execution": [
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1076
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1049
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1092
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15068
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2044
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1162
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1131
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1783
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "category": "script_outdated",
+              "paired_waiters": 3,
+              "line": 25,
+              "file": "post-flow.spec.ts",
+              "test_line": 8,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "failure": "ValueError",
+              "usage": {
+                "prompt_tokens": 722,
+                "completion_tokens": 309,
+                "duration_ms": 1812,
+                "tool_steps": 0
+              },
+              "trace": []
+            },
+            {
+              "layer": "L2",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/components/composer.modal.ts",
+                "line": 25,
+                "fingerprint": "123674d7b98b4982ba65513d1a209e534422e4d503562528ba880da157695441",
+                "strategy": "button",
+                "value": "提交动态",
+                "within": null,
+                "symbol": "1-d097700f1a22410e26e9df51dbfe8b25d3ac6a40e7ff62c0c4bcee4eee5fc4cd"
+              },
+              "before": "await this.dialog.getByRole(\"button\", { name: \"发布\", exact: true }).click();",
+              "after": "await this.dialog.getByRole('button',{name:\"提交动态\",exact:true}).click();",
+              "sha256": "cfeb14b6ccdc1008b90ad6bba05a79adfc3b10c75fedda4c9d43f4dcb1b42c12",
+              "usage": {
+                "prompt_tokens": 805,
+                "completion_tokens": 339,
+                "duration_ms": 2906,
+                "tool_steps": 2
+              },
+              "trace": [
+                "browser_navigate ok",
+                "browser_snapshot ok"
+              ]
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2107
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2178
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以通过页面发布动态",
+                "file": "post-flow.spec.ts",
+                "line": 8,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2153
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2105
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1834
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1160
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1071
+            }
+          ],
+          "verified": true
+        }
+      },
+      "baseline": [
+        {
+          "title": "未登录访问收藏页会跳转登录页",
+          "file": "auth.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 708
+        },
+        {
+          "title": "用户登录成功，刷新后登录态仍然保留",
+          "file": "auth.spec.ts",
+          "line": 14,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2346
+        },
+        {
+          "title": "错误密码登录会显示统一错误信息",
+          "file": "auth.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1778
+        },
+        {
+          "title": "动态列表返回500时显示后端错误",
+          "file": "network.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 981
+        },
+        {
+          "title": "动态列表断网时显示网络错误",
+          "file": "network.spec.ts",
+          "line": 22,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 986
+        },
+        {
+          "title": "当前用户接口返回401时清除失效token",
+          "file": "network.spec.ts",
+          "line": 34,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 984
+        },
+        {
+          "title": "点赞接口返回500时乐观更新会回滚",
+          "file": "network.spec.ts",
+          "line": 54,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1081
+        },
+        {
+          "title": "登录用户可以通过页面发布动态",
+          "file": "post-flow.spec.ts",
+          "line": 8,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2114
+        },
+        {
+          "title": "登录用户可以在动态详情页发表评论",
+          "file": "post-flow.spec.ts",
+          "line": 32,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1445
+        },
+        {
+          "title": "点赞和收藏后，页面状态与接口数据一致",
+          "file": "post-flow.spec.ts",
+          "line": 50,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1123
+        },
+        {
+          "title": "在收藏页取消收藏后，动态会从列表移除",
+          "file": "post-flow.spec.ts",
+          "line": 76,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1033
+        },
+        {
+          "title": "关注开发者后，可以在关注流看到其动态",
+          "file": "social-flow.spec.ts",
+          "line": 11,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1771
+        },
+        {
+          "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+          "file": "social-flow.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2216
+        }
+      ],
+      "cleanup": "88fdcfa21b3086ae9c0232beddc1baada7b7424c54fad5b5b9465c6d66c9f989"
+    },
+    "comment": {
+      "flow": "comment",
+      "sha": "8098b75f112817052ec7312cdc545719b6b1b300",
+      "run": "50783347920",
+      "runner_digest": "50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367",
+      "attempt": "1",
+      "source": "web/src/pages/PostDetailPage.jsx",
+      "helper": "tests/e2e/src/pages/post-detail.page.ts",
+      "action": "PostDetailPage.addComment",
+      "variants": {
+        "state": {
+          "target": "40ecc99e5ca95124660929bdaad8207adcc51cc4",
+          "paths": [
+            "web/src/pages/PostDetailPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:54",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 861
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2144
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1860
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1154
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1138
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1122
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1251
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2172
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 10489
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1441
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1316
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1916
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2331
+            }
+          ],
+          "execution": [
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1326
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 31123
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1458
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2273
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "category": "code_bug",
+              "paired_waiters": 0,
+              "line": 47,
+              "file": "post-flow.spec.ts",
+              "test_line": 32
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "disabled": {
+          "target": "1cf27a505b6e37640f7d1888f0ded7b81dbd96b3",
+          "paths": [
+            "web/src/pages/PostDetailPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:54",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 856
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2119
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1870
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1127
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1180
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1144
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1293
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2185
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 5237
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1463
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1269
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2088
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2230
+            }
+          ],
+          "execution": [
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1339
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15792
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1425
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2237
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "category": "unknown",
+              "paired_waiters": 0,
+              "line": 16,
+              "file": "post-flow.spec.ts",
+              "test_line": 32
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "drift0": {
+          "target": "1bbef7750db50469b05ae8223bd8db5d8ec73ba9",
+          "paths": [
+            "web/src/pages/PostDetailPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:54",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "execution": [
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1355
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15925
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1490
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2297
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "category": "script_outdated",
+              "paired_waiters": 0,
+              "line": 16,
+              "file": "post-flow.spec.ts",
+              "test_line": 32,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/post-detail.page.ts",
+                "line": 16,
+                "fingerprint": "498f146c5042dcdfd71cfd1693cc6897ea067e0b69d5b41da9ee2b41d2a9b6dd",
+                "strategy": "button",
+                "value": "提交评论",
+                "within": null,
+                "symbol": "1-1acfba4df352f785d0ecc2f08874bd0dfe8bad88f4f35b8ad3f54b983318ba6b"
+              },
+              "before": "await this.page.getByRole(\"button\", { name: \"发表评论\" }).click();",
+              "after": "await this.page.getByRole('button',{name:\"提交评论\",exact:true}).click();",
+              "sha256": "20ab047d8407872eb29c4e054821c28406cada3890fe6a86141eafea2ea612d3",
+              "usage": {
+                "prompt_tokens": 726,
+                "completion_tokens": 232,
+                "duration_ms": 1566,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1741
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1741
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2228
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2174
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2131
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1294
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1283
+            }
+          ],
+          "verified": true
+        },
+        "drift1": {
+          "target": "529e3c8246cf00f7860ffd53ed0af4afd5973d31",
+          "paths": [
+            "web/src/pages/PostDetailPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:54",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "execution": [
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1408
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15766
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1482
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2253
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "category": "script_outdated",
+              "paired_waiters": 0,
+              "line": 16,
+              "file": "post-flow.spec.ts",
+              "test_line": 32,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/post-detail.page.ts",
+                "line": 16,
+                "fingerprint": "498f146c5042dcdfd71cfd1693cc6897ea067e0b69d5b41da9ee2b41d2a9b6dd",
+                "strategy": "button",
+                "value": "发布评论",
+                "within": null,
+                "symbol": "1-1acfba4df352f785d0ecc2f08874bd0dfe8bad88f4f35b8ad3f54b983318ba6b"
+              },
+              "before": "await this.page.getByRole(\"button\", { name: \"发表评论\" }).click();",
+              "after": "await this.page.getByRole('button',{name:\"发布评论\",exact:true}).click();",
+              "sha256": "12024ebcfcd7bd6a56f69b4cf446b34c1745c3225117bbc03ae15724f0b10d64",
+              "usage": {
+                "prompt_tokens": 726,
+                "completion_tokens": 204,
+                "duration_ms": 1372,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1714
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1727
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2208
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2199
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2119
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1427
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1238
+            }
+          ],
+          "verified": true
+        },
+        "drift2": {
+          "target": "ecd79ea37b1519f5793e547bb8da418104adb942",
+          "paths": [
+            "web/src/pages/PostDetailPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜网络异常 / 点赞接口返回500时乐观更新会回滚",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 登录用户可以在动态详情页发表评论",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜动态主流程 / 点赞和收藏后，页面状态与接口数据一致",
+              "reasons": [
+                "dependency:PostDetailPage.goto → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            },
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:PostDetailPage → note:1 git:web/src/pages/PostDetailPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/network\\.spec\\.ts:54",
+            "tests/post\\-flow\\.spec\\.ts:32",
+            "tests/post\\-flow\\.spec\\.ts:50",
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "execution": [
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1381
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15768
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1376
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2303
+            }
+          ],
+          "errors": [
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "category": "script_outdated",
+              "paired_waiters": 0,
+              "line": 16,
+              "file": "post-flow.spec.ts",
+              "test_line": 32,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "failure": "ValueError",
+              "usage": {
+                "prompt_tokens": 721,
+                "completion_tokens": 228,
+                "duration_ms": 1194,
+                "tool_steps": 0
+              },
+              "trace": []
+            },
+            {
+              "layer": "L2",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/post-detail.page.ts",
+                "line": 16,
+                "fingerprint": "498f146c5042dcdfd71cfd1693cc6897ea067e0b69d5b41da9ee2b41d2a9b6dd",
+                "strategy": "button",
+                "value": "发送评论",
+                "within": null,
+                "symbol": "1-1acfba4df352f785d0ecc2f08874bd0dfe8bad88f4f35b8ad3f54b983318ba6b"
+              },
+              "before": "await this.page.getByRole(\"button\", { name: \"发表评论\" }).click();",
+              "after": "await this.page.getByRole('button',{name:\"发送评论\",exact:true}).click();",
+              "sha256": "d197c26a0cc9d393d69c440101364f0ba001075762128e6500a6320dea58029e",
+              "usage": {
+                "prompt_tokens": 805,
+                "completion_tokens": 203,
+                "duration_ms": 2546,
+                "tool_steps": 2
+              },
+              "trace": [
+                "browser_navigate ok",
+                "browser_snapshot ok"
+              ]
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2209
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1743
+              }
+            ],
+            [
+              {
+                "title": "登录用户可以在动态详情页发表评论",
+                "file": "post-flow.spec.ts",
+                "line": 32,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2222
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2329
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1656
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1346
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1240
+            }
+          ],
+          "verified": true
+        }
+      },
+      "baseline": [
+        {
+          "title": "未登录访问收藏页会跳转登录页",
+          "file": "auth.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 799
+        },
+        {
+          "title": "用户登录成功，刷新后登录态仍然保留",
+          "file": "auth.spec.ts",
+          "line": 14,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2126
+        },
+        {
+          "title": "错误密码登录会显示统一错误信息",
+          "file": "auth.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1902
+        },
+        {
+          "title": "动态列表返回500时显示后端错误",
+          "file": "network.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1134
+        },
+        {
+          "title": "动态列表断网时显示网络错误",
+          "file": "network.spec.ts",
+          "line": 22,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1166
+        },
+        {
+          "title": "当前用户接口返回401时清除失效token",
+          "file": "network.spec.ts",
+          "line": 34,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1710
+        },
+        {
+          "title": "点赞接口返回500时乐观更新会回滚",
+          "file": "network.spec.ts",
+          "line": 54,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1470
+        },
+        {
+          "title": "登录用户可以通过页面发布动态",
+          "file": "post-flow.spec.ts",
+          "line": 8,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2267
+        },
+        {
+          "title": "登录用户可以在动态详情页发表评论",
+          "file": "post-flow.spec.ts",
+          "line": 32,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2189
+        },
+        {
+          "title": "点赞和收藏后，页面状态与接口数据一致",
+          "file": "post-flow.spec.ts",
+          "line": 50,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1591
+        },
+        {
+          "title": "在收藏页取消收藏后，动态会从列表移除",
+          "file": "post-flow.spec.ts",
+          "line": 76,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1450
+        },
+        {
+          "title": "关注开发者后，可以在关注流看到其动态",
+          "file": "social-flow.spec.ts",
+          "line": 11,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2128
+        },
+        {
+          "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+          "file": "social-flow.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2331
+        }
+      ],
+      "cleanup": "1c3f002f0be005ede99baa27b3396c704b6777183e720e71b14dc40e6d3b6d96"
+    },
+    "follow": {
+      "flow": "follow",
+      "sha": "8098b75f112817052ec7312cdc545719b6b1b300",
+      "run": "50783347920",
+      "runner_digest": "50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367",
+      "attempt": "1",
+      "source": "web/src/pages/ProfilePage.jsx",
+      "helper": "tests/e2e/src/pages/profile.page.ts",
+      "action": "ProfilePage.follow",
+      "variants": {
+        "state": {
+          "target": "047045e5ea9532896e03a2e4cb6e7b9c0f8100e7",
+          "paths": [
+            "web/src/pages/ProfilePage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 717
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2404
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1699
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 959
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 941
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 966
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1124
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1955
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1894
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1142
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1106
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 9747
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2099
+            }
+          ],
+          "execution": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 29497
+            }
+          ],
+          "errors": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "category": "code_bug",
+              "paired_waiters": 0,
+              "line": 20,
+              "file": "social-flow.spec.ts",
+              "test_line": 11
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "disabled": {
+          "target": "8c536a4548b6b76b6ca40db870ed8d30347656e6",
+          "paths": [
+            "web/src/pages/ProfilePage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 770
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1833
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1323
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1108
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 948
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 964
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1088
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2042
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1495
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1212
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1074
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 4948
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2179
+            }
+          ],
+          "execution": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15157
+            }
+          ],
+          "errors": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "category": "unknown",
+              "paired_waiters": 3,
+              "line": 17,
+              "file": "social-flow.spec.ts",
+              "test_line": 11
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "drift0": {
+          "target": "649b0989f0048767409923e013120c4e928ac2d0",
+          "paths": [
+            "web/src/pages/ProfilePage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "execution": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15738
+            }
+          ],
+          "errors": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "category": "script_outdated",
+              "paired_waiters": 3,
+              "line": 17,
+              "file": "social-flow.spec.ts",
+              "test_line": 11,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/profile.page.ts",
+                "line": 17,
+                "fingerprint": "39203e00da744217747d54a6b417e5b699dd851ce11e4cf6ec7ce4986168f276",
+                "strategy": "button",
+                "value": "订阅开发者",
+                "within": null,
+                "symbol": "1-0fba85132722787c023e752e0b2ebdde649b4e30f1185e92ab57dd39e9eaa65a"
+              },
+              "before": "await profile.getByRole(\"button\", { name: /^关注(?:\\s|$)/ }).click();",
+              "after": "await profile.getByRole('button',{name:\"订阅开发者\",exact:true}).click();",
+              "sha256": "341c68c72476ca5b402adedb1997b7d87224f1df2d75b7d6e9ea48cd00558bac",
+              "usage": {
+                "prompt_tokens": 1476,
+                "completion_tokens": 1253,
+                "duration_ms": 6063,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1881
+              }
+            ],
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2017
+              }
+            ],
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1887
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1987
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2183
+            }
+          ],
+          "verified": true
+        },
+        "drift1": {
+          "target": "720467d5b8dd45f084b2c3cb445f6c6724257446",
+          "paths": [
+            "web/src/pages/ProfilePage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "execution": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 14944
+            }
+          ],
+          "errors": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "category": "script_outdated",
+              "paired_waiters": 3,
+              "line": 17,
+              "file": "social-flow.spec.ts",
+              "test_line": 11,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/profile.page.ts",
+                "line": 17,
+                "fingerprint": "39203e00da744217747d54a6b417e5b699dd851ce11e4cf6ec7ce4986168f276",
+                "strategy": "button",
+                "value": "添加关注",
+                "within": null,
+                "symbol": "1-0fba85132722787c023e752e0b2ebdde649b4e30f1185e92ab57dd39e9eaa65a"
+              },
+              "before": "await profile.getByRole(\"button\", { name: /^关注(?:\\s|$)/ }).click();",
+              "after": "await profile.getByRole('button',{name:\"添加关注\",exact:true}).click();",
+              "sha256": "3d7806b19d55907841ffcc3423653272346245b2808cb5dcfe66e343cddde945",
+              "usage": {
+                "prompt_tokens": 1105,
+                "completion_tokens": 584,
+                "duration_ms": 3068,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1959
+              }
+            ],
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1887
+              }
+            ],
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1765
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1794
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2074
+            }
+          ],
+          "verified": true
+        },
+        "drift2": {
+          "target": "5cdfe726f4d3decc9127a98a0c7f2d79f13e2d15",
+          "paths": [
+            "web/src/pages/ProfilePage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 关注开发者后，可以在关注流看到其动态",
+              "reasons": [
+                "dependency:ProfilePage.goto → note:1 git:web/src/pages/ProfilePage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:11"
+          ],
+          "execution": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 15026
+            }
+          ],
+          "errors": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "category": "script_outdated",
+              "paired_waiters": 3,
+              "line": 17,
+              "file": "social-flow.spec.ts",
+              "test_line": 11,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "failure": "ValueError",
+              "usage": {
+                "prompt_tokens": 728,
+                "completion_tokens": 389,
+                "duration_ms": 1721,
+                "tool_steps": 0
+              },
+              "trace": []
+            },
+            {
+              "layer": "L2",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/profile.page.ts",
+                "line": 17,
+                "fingerprint": "39203e00da744217747d54a6b417e5b699dd851ce11e4cf6ec7ce4986168f276",
+                "strategy": "button",
+                "value": "立即关注",
+                "within": null,
+                "symbol": "1-0fba85132722787c023e752e0b2ebdde649b4e30f1185e92ab57dd39e9eaa65a"
+              },
+              "before": "await profile.getByRole(\"button\", { name: /^关注(?:\\s|$)/ }).click();",
+              "after": "await profile.getByRole('button',{name:\"立即关注\",exact:true}).click();",
+              "sha256": "2c08e1d1c1b61b564001d9324a0666e3f7f676742fb737d3fe25bddf58e3762f",
+              "usage": {
+                "prompt_tokens": 811,
+                "completion_tokens": 323,
+                "duration_ms": 2973,
+                "tool_steps": 2
+              },
+              "trace": [
+                "browser_navigate ok",
+                "browser_snapshot ok"
+              ]
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2014
+              }
+            ],
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1877
+              }
+            ],
+            [
+              {
+                "title": "关注开发者后，可以在关注流看到其动态",
+                "file": "social-flow.spec.ts",
+                "line": 11,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 1863
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1964
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2204
+            }
+          ],
+          "verified": true
+        }
+      },
+      "baseline": [
+        {
+          "title": "未登录访问收藏页会跳转登录页",
+          "file": "auth.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 829
+        },
+        {
+          "title": "用户登录成功，刷新后登录态仍然保留",
+          "file": "auth.spec.ts",
+          "line": 14,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2284
+        },
+        {
+          "title": "错误密码登录会显示统一错误信息",
+          "file": "auth.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1697
+        },
+        {
+          "title": "动态列表返回500时显示后端错误",
+          "file": "network.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 926
+        },
+        {
+          "title": "动态列表断网时显示网络错误",
+          "file": "network.spec.ts",
+          "line": 22,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 957
+        },
+        {
+          "title": "当前用户接口返回401时清除失效token",
+          "file": "network.spec.ts",
+          "line": 34,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 956
+        },
+        {
+          "title": "点赞接口返回500时乐观更新会回滚",
+          "file": "network.spec.ts",
+          "line": 54,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1514
+        },
+        {
+          "title": "登录用户可以通过页面发布动态",
+          "file": "post-flow.spec.ts",
+          "line": 8,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2293
+        },
+        {
+          "title": "登录用户可以在动态详情页发表评论",
+          "file": "post-flow.spec.ts",
+          "line": 32,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1563
+        },
+        {
+          "title": "点赞和收藏后，页面状态与接口数据一致",
+          "file": "post-flow.spec.ts",
+          "line": 50,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1333
+        },
+        {
+          "title": "在收藏页取消收藏后，动态会从列表移除",
+          "file": "post-flow.spec.ts",
+          "line": 76,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1186
+        },
+        {
+          "title": "关注开发者后，可以在关注流看到其动态",
+          "file": "social-flow.spec.ts",
+          "line": 11,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1766
+        },
+        {
+          "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+          "file": "social-flow.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2104
+        }
+      ],
+      "cleanup": "446141a13f68d2705dd4d703493c5d424401331829131235129a6d35ff5f4c75"
+    },
+    "notify": {
+      "flow": "notify",
+      "sha": "8098b75f112817052ec7312cdc545719b6b1b300",
+      "run": "50783347920",
+      "runner_digest": "50c60d65c40e9feac4aebdf31c06c48c2cdcda3b880beea72efd8c0d4eda5367",
+      "attempt": "1",
+      "source": "web/src/pages/NotificationsPage.jsx",
+      "helper": "tests/e2e/src/pages/notifications.page.ts",
+      "action": "NotificationsPage.markRead",
+      "variants": {
+        "state": {
+          "target": "43b2c9bad41abd31e021b1c148951be855d19d71",
+          "paths": [
+            "web/src/pages/NotificationsPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 847
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2687
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1947
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1164
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1200
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1150
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1301
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2322
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1643
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1387
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1348
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2119
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 10508
+            }
+          ],
+          "execution": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 31854
+            }
+          ],
+          "errors": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "category": "code_bug",
+              "paired_waiters": 0,
+              "line": 22,
+              "file": "social-flow.spec.ts",
+              "test_line": 31
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "disabled": {
+          "target": "d03504069352b18ab5e89643914a36724dd7ab33",
+          "paths": [
+            "web/src/pages/NotificationsPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "control": [
+            {
+              "title": "未登录访问收藏页会跳转登录页",
+              "file": "auth.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 863
+            },
+            {
+              "title": "用户登录成功，刷新后登录态仍然保留",
+              "file": "auth.spec.ts",
+              "line": 14,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2086
+            },
+            {
+              "title": "错误密码登录会显示统一错误信息",
+              "file": "auth.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1911
+            },
+            {
+              "title": "动态列表返回500时显示后端错误",
+              "file": "network.spec.ts",
+              "line": 6,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1188
+            },
+            {
+              "title": "动态列表断网时显示网络错误",
+              "file": "network.spec.ts",
+              "line": 22,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1167
+            },
+            {
+              "title": "当前用户接口返回401时清除失效token",
+              "file": "network.spec.ts",
+              "line": 34,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1128
+            },
+            {
+              "title": "点赞接口返回500时乐观更新会回滚",
+              "file": "network.spec.ts",
+              "line": 54,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1370
+            },
+            {
+              "title": "登录用户可以通过页面发布动态",
+              "file": "post-flow.spec.ts",
+              "line": 8,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2249
+            },
+            {
+              "title": "登录用户可以在动态详情页发表评论",
+              "file": "post-flow.spec.ts",
+              "line": 32,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2144
+            },
+            {
+              "title": "点赞和收藏后，页面状态与接口数据一致",
+              "file": "post-flow.spec.ts",
+              "line": 50,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1427
+            },
+            {
+              "title": "在收藏页取消收藏后，动态会从列表移除",
+              "file": "post-flow.spec.ts",
+              "line": 76,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 1335
+            },
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2116
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed"
+              ],
+              "ms": 5356
+            }
+          ],
+          "execution": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 16342
+            }
+          ],
+          "errors": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "category": "unknown",
+              "paired_waiters": 0,
+              "line": 21,
+              "file": "social-flow.spec.ts",
+              "test_line": 31
+            }
+          ],
+          "attempts": [],
+          "verified": false,
+          "hit": true
+        },
+        "drift0": {
+          "target": "2a0aab8095777f56f4c552ea7f607d3246628b4f",
+          "paths": [
+            "web/src/pages/NotificationsPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "execution": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 16992
+            }
+          ],
+          "errors": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "category": "script_outdated",
+              "paired_waiters": 0,
+              "line": 21,
+              "file": "social-flow.spec.ts",
+              "test_line": 31,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "failure": "ValueError",
+              "usage": {
+                "prompt_tokens": 732,
+                "completion_tokens": 564,
+                "duration_ms": 2375,
+                "tool_steps": 0
+              },
+              "trace": []
+            },
+            {
+              "layer": "L2",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/notifications.page.ts",
+                "line": 21,
+                "fingerprint": "f31764d6f6f976a5f37660a7c25cdb53f13add850e33e9f70660527d2ce6632f",
+                "strategy": "button",
+                "value": "设为已读",
+                "within": null,
+                "symbol": "1-be16e89e5803608729acea0ed0b0a82e8c2020b716512c46ba904391edf2557f"
+              },
+              "before": "await item.getByRole(\"button\", { name: \"标记已读\" }).click();",
+              "after": "await item.getByRole('button',{name:\"设为已读\",exact:true}).click();",
+              "sha256": "50fbf2057a607de00966ac8eb8fa5d5a63cc08e73dddd4b5093183f68adeb6ab",
+              "usage": {
+                "prompt_tokens": 818,
+                "completion_tokens": 229,
+                "duration_ms": 2604,
+                "tool_steps": 2
+              },
+              "trace": [
+                "browser_navigate ok",
+                "browser_snapshot ok"
+              ]
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2252
+              }
+            ],
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2422
+              }
+            ],
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2424
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2069
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2296
+            }
+          ],
+          "verified": true
+        },
+        "drift1": {
+          "target": "6c34b714a199a0feac77dbbcb7b7611d5ccaffae",
+          "paths": [
+            "web/src/pages/NotificationsPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "execution": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 16347
+            }
+          ],
+          "errors": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "category": "script_outdated",
+              "paired_waiters": 0,
+              "line": 21,
+              "file": "social-flow.spec.ts",
+              "test_line": 31,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/notifications.page.ts",
+                "line": 21,
+                "fingerprint": "f31764d6f6f976a5f37660a7c25cdb53f13add850e33e9f70660527d2ce6632f",
+                "strategy": "button",
+                "value": "标为已读",
+                "within": null,
+                "symbol": "1-be16e89e5803608729acea0ed0b0a82e8c2020b716512c46ba904391edf2557f"
+              },
+              "before": "await item.getByRole(\"button\", { name: \"标记已读\" }).click();",
+              "after": "await item.getByRole('button',{name:\"标为已读\",exact:true}).click();",
+              "sha256": "8f3c442e19f2e383fdbdb8b8495bcbb73d1a4d7786c4cdd2a9fe0fb2d2766f2c",
+              "usage": {
+                "prompt_tokens": 733,
+                "completion_tokens": 261,
+                "duration_ms": 1418,
+                "tool_steps": 0
+              },
+              "trace": []
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2430
+              }
+            ],
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2477
+              }
+            ],
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2457
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2119
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2372
+            }
+          ],
+          "verified": true
+        },
+        "drift2": {
+          "target": "3b3c1ce7754af5d20c5dad90096d4e8aaf1dd34d",
+          "paths": [
+            "web/src/pages/NotificationsPage.jsx"
+          ],
+          "full": false,
+          "reasons": [],
+          "selected": [
+            {
+              "name": "UI｜跨用户链路 / 作者可以查看点赞通知、标记已读并打开关联动态",
+              "reasons": [
+                "dependency:NotificationsPage.goto → note:1 git:web/src/pages/NotificationsPage.jsx"
+              ]
+            }
+          ],
+          "args": [
+            "tests/social\\-flow\\.spec\\.ts:31"
+          ],
+          "execution": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "failed",
+                "failed",
+                "failed"
+              ],
+              "ms": 16384
+            }
+          ],
+          "errors": [
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "category": "script_outdated",
+              "paired_waiters": 0,
+              "line": 21,
+              "file": "social-flow.spec.ts",
+              "test_line": 31,
+              "eligible": true
+            }
+          ],
+          "attempts": [
+            {
+              "layer": "L1",
+              "failure": "ValueError",
+              "usage": {
+                "prompt_tokens": 726,
+                "completion_tokens": 358,
+                "duration_ms": 1730,
+                "tool_steps": 0
+              },
+              "trace": []
+            },
+            {
+              "layer": "L2",
+              "op": {
+                "op": "replace_locator",
+                "file": "tests/e2e/src/pages/notifications.page.ts",
+                "line": 21,
+                "fingerprint": "f31764d6f6f976a5f37660a7c25cdb53f13add850e33e9f70660527d2ce6632f",
+                "strategy": "button",
+                "value": "确认已读",
+                "within": null,
+                "symbol": "1-be16e89e5803608729acea0ed0b0a82e8c2020b716512c46ba904391edf2557f"
+              },
+              "before": "await item.getByRole(\"button\", { name: \"标记已读\" }).click();",
+              "after": "await item.getByRole('button',{name:\"确认已读\",exact:true}).click();",
+              "sha256": "14eddfc85ddfcc9fd91678545a4b9af4af9ec6a7d0de6484ab63a9638224dd77",
+              "usage": {
+                "prompt_tokens": 812,
+                "completion_tokens": 310,
+                "duration_ms": 2521,
+                "tool_steps": 2
+              },
+              "trace": [
+                "browser_navigate ok",
+                "browser_snapshot ok"
+              ]
+            }
+          ],
+          "repeat": [
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2457
+              }
+            ],
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2469
+              }
+            ],
+            [
+              {
+                "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+                "file": "social-flow.spec.ts",
+                "line": 31,
+                "statuses": [
+                  "passed"
+                ],
+                "ms": 2480
+              }
+            ]
+          ],
+          "file": [
+            {
+              "title": "关注开发者后，可以在关注流看到其动态",
+              "file": "social-flow.spec.ts",
+              "line": 11,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2211
+            },
+            {
+              "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+              "file": "social-flow.spec.ts",
+              "line": 31,
+              "statuses": [
+                "passed"
+              ],
+              "ms": 2302
+            }
+          ],
+          "verified": true
+        }
+      },
+      "baseline": [
+        {
+          "title": "未登录访问收藏页会跳转登录页",
+          "file": "auth.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 852
+        },
+        {
+          "title": "用户登录成功，刷新后登录态仍然保留",
+          "file": "auth.spec.ts",
+          "line": 14,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2572
+        },
+        {
+          "title": "错误密码登录会显示统一错误信息",
+          "file": "auth.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1455
+        },
+        {
+          "title": "动态列表返回500时显示后端错误",
+          "file": "network.spec.ts",
+          "line": 6,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1244
+        },
+        {
+          "title": "动态列表断网时显示网络错误",
+          "file": "network.spec.ts",
+          "line": 22,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1196
+        },
+        {
+          "title": "当前用户接口返回401时清除失效token",
+          "file": "network.spec.ts",
+          "line": 34,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1402
+        },
+        {
+          "title": "点赞接口返回500时乐观更新会回滚",
+          "file": "network.spec.ts",
+          "line": 54,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1292
+        },
+        {
+          "title": "登录用户可以通过页面发布动态",
+          "file": "post-flow.spec.ts",
+          "line": 8,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2246
+        },
+        {
+          "title": "登录用户可以在动态详情页发表评论",
+          "file": "post-flow.spec.ts",
+          "line": 32,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2172
+        },
+        {
+          "title": "点赞和收藏后，页面状态与接口数据一致",
+          "file": "post-flow.spec.ts",
+          "line": 50,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1398
+        },
+        {
+          "title": "在收藏页取消收藏后，动态会从列表移除",
+          "file": "post-flow.spec.ts",
+          "line": 76,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 1289
+        },
+        {
+          "title": "关注开发者后，可以在关注流看到其动态",
+          "file": "social-flow.spec.ts",
+          "line": 11,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2026
+        },
+        {
+          "title": "作者可以查看点赞通知、标记已读并打开关联动态",
+          "file": "social-flow.spec.ts",
+          "line": 31,
+          "statuses": [
+            "passed"
+          ],
+          "ms": 2417
+        }
+      ],
+      "cleanup": "d7567c04a78a3bd475ae175c0e4eed04c4995f7aede0dc8357860013cbfb03dc"
+    }
+  }
+}

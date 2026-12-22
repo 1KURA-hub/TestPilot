@@ -2659,6 +2659,11 @@ export interface components {
             sandbox_id: string | null;
             settings: components["schemas"]["ProjectSettings"] | null;
             user: components["schemas"]["User"];
+            /**
+             * Readonly
+             * @default false
+             */
+            readonly: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3044,6 +3049,11 @@ export interface components {
             sandbox_id: string | null;
             settings: components["schemas"]["ProjectSettings"] | null;
             user: components["schemas"]["User"];
+            /**
+             * Readonly
+             * @default false
+             */
+            readonly: boolean;
         };
         /** Named */
         Named: {

@@ -1,0 +1,85 @@
+name: DevFlow impact and healing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        flow: [post, comment, follow, notify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: aitp-native
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: devflow
+          MYSQL_USER: devflow
+          MYSQL_PASSWORD: devflow
+        ports:
+          - 3307:3306
+        options: --health-cmd="mysqladmin ping -uroot -proot" --health-interval=5s --health-retries=20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-retries=20
+    env:
+      FLOW: ${{ matrix.flow }}
+      GIT_AUTHOR_NAME: AITP
+      GIT_AUTHOR_EMAIL: aitp@users.noreply.github.com
+      GIT_COMMITTER_NAME: AITP
+      GIT_COMMITTER_EMAIL: aitp@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unpack reviewed benchmark
+        env:
+          PART_A: ${{ secrets.MATRIX_A }}
+          PART_B: ${{ secrets.MATRIX_B }}
+        run: |
+          mkdir "$RUNNER_TEMP/kit"
+          printf '%s%s' "$PART_A" "$PART_B" | base64 -d | tar xz -C "$RUNNER_TEMP/kit"
+      - name: Install browser and tooling
+        run: |
+          python -m pip install 'mcp>=1.12,<2' pyyaml tree-sitter==0.25.2 tree-sitter-typescript==0.23.2
+          npm ci --prefix tests/e2e
+          npm ci --prefix web
+          tests/e2e/node_modules/.bin/playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/tools" typescript@5.8.3 @playwright/mcp@0.0.88 playwright@1.66.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install chromium
+      - name: Git diff, full controls and selected runs
+        run: python "$RUNNER_TEMP/kit/matrix.py" measure
+      - name: L1 and read-only L2
+        env:
+          AITP_LLM_API_KEY: ${{ secrets.AITP_LLM_API_KEY }}
+          AITP_LLM_MODEL: deepseek-flash
+          AITP_NODE_MODULES: ${{ runner.temp }}/tools/node_modules
+        run: python "$RUNNER_TEMP/kit/matrix.py" propose
+      - name: Three independent replays and file regression
+        run: python "$RUNNER_TEMP/kit/matrix.py" verify
+      - name: Verify cleanup
+        run: python "$RUNNER_TEMP/kit/matrix.py" cleanup
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-${{ matrix.flow }}
+          path: ${{ runner.temp }}/summary.json
+          retention-days: 30

@@ -21,6 +21,7 @@ export interface SessionContextValue {
   projects: ProjectView[];
   currentProject: ProjectView | null;
   isGuest: boolean;
+  isReadOnly: boolean;
   needsProject: boolean;
   projectEpoch: number;
   loading: boolean;
@@ -82,6 +83,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return null;
       }
       if (response.ok && data) {
+        if (data.user.is_guest) {
+          setSession(null);
+          setProjects([]);
+          return null;
+        }
         setSession(data);
         void refreshProjects();
         return data;
@@ -105,53 +111,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refreshProjects]);
 
   const createGuestSession = useCallback(
-    async (options?: { silent?: boolean }): Promise<Me | null> => {
-      const seq = ++requestSeqRef.current;
-      setCreating(true);
-      try {
-        sessionStorage.removeItem(LOGGED_OUT_KEY);
-      } catch {
-        // ignore storage errors
-      }
-      try {
-        const { data: guestData, response } = await apiClient.POST('/api/v1/auth/guest');
-        if (seq !== requestSeqRef.current) {
-          return null;
-        }
-        if (!response.ok || !guestData) {
-          return null;
-        }
-
-        const { data: meData, response: meResponse } = await silentApiClient.GET('/api/v1/me');
-        if (seq !== requestSeqRef.current) {
-          return null;
-        }
-
-        const resolved: Me =
-          meResponse.ok && meData
-            ? meData
-            : {
-                ...guestData,
-                quota: { ai_remaining: 20, runs_remaining: 10 },
-                llm_mode: 'live',
-              };
-
-        setSession(resolved);
-        setLoading(false);
-        setProjectEpoch((v) => v + 1);
-        emitProjectChanged(resolved.project_id);
-        await refreshProjects();
-        if (!options?.silent) {
-          void message.success('已重置演示数据');
-        }
-        return resolved;
-      } catch {
-        return null;
-      } finally {
-        setCreating(false);
-      }
+    async (_options?: { silent?: boolean }): Promise<Me | null> => {
+      setCreating(false);
+      return null;
     },
-    [message, refreshProjects],
+    [],
   );
 
   const login = useCallback(
@@ -216,10 +180,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setProjectEpoch((v) => v + 1);
       emitProjectChanged(null);
       setSwitching(false);
-      setLoading(false);
+      await refreshSession();
       void message.success('已退出登录');
     }
-  }, [message]);
+  }, [message, refreshSession]);
 
   const selectProject = useCallback(
     async (pid: number): Promise<boolean> => {
@@ -295,20 +259,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (bootDoneRef.current) return;
     bootDoneRef.current = true;
-    void (async () => {
-      const existing = await refreshSession();
-      if (existing) return;
-      let loggedOut = false;
-      try {
-        loggedOut = sessionStorage.getItem(LOGGED_OUT_KEY) === '1';
-      } catch {
-        loggedOut = false;
-      }
-      if (!loggedOut) {
-        await createGuestSession({ silent: true });
-      }
-    })();
-  }, [createGuestSession, refreshSession]);
+    void refreshSession();
+  }, [refreshSession]);
 
   useEffect(() => {
     const handleQuotaRefresh = () => {
@@ -326,6 +278,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [projects, session]);
 
   const isGuest = session?.user.is_guest ?? false;
+  const isReadOnly = Boolean(session?.readonly);
   const needsProject = Boolean(session && session.project_id === null);
 
   const value = useMemo<SessionContextValue>(
@@ -334,6 +287,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       projects,
       currentProject,
       isGuest,
+      isReadOnly,
       needsProject,
       projectEpoch,
       loading,
@@ -353,6 +307,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       projects,
       currentProject,
       isGuest,
+      isReadOnly,
       needsProject,
       projectEpoch,
       loading,

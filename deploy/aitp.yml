@@ -45,6 +45,7 @@ jobs:
         options: --health-cmd="redis-cli ping" --health-interval=5s --health-retries=20
     env:
       DRILL_TASK: ${{ vars.AITP_LOGIN_DRILL_TASK }}
+      LIMITED_TASK: ${{ vars.AITP_LIMITED_LOGIN_TASK }}
       TASK: ${{ inputs.task }}
       AITP_REPOSITORY_ID: ${{ vars.AITP_REPOSITORY_ID }}
       AITP_URL: https://1kura.xyz
@@ -52,6 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -110,6 +112,13 @@ jobs:
         env:
           AITP_TOKEN: ${{ secrets.AITP_SYNC }}
         run: python "$RUNNER_TEMP/kit/cloud.py" close
+      - name: Prepare read-only login preview without credentials
+        if: always() && env.ROOT == 'tests/e2e' && env.BUILD != '' && env.TASK == env.LIMITED_TASK
+        run: |
+          npm run build --prefix "$RUNNER_TEMP/login-variant"
+          npm install --prefix "$RUNNER_TEMP/tools" @playwright/mcp@0.0.88 playwright@1.66.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install chromium
+          python -m pip install 'mcp>=1.12,<2'
       - name: Evaluate UI repair
         if: always() && env.ROOT == 'tests/e2e' && env.BUILD != ''
         env:

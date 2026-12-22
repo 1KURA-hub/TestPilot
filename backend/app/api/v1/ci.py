@@ -24,7 +24,7 @@ from sqlalchemy import select, text
 from app.api.v1.guest import owned_run
 from app.api.v1.projects import require_ci_token, save, standard
 from app.core.environments import checked_url, encrypt
-from app.core.security import DB, Identity, Owner
+from app.core.security import DB, Identity, Owner, require_auth
 from app.models import Build, Channel, Delivery, Flakiness, RunResult, TestRun
 from app.schemas.runs import Gate, Triage
 from app.services import analysis, build_jobs, ci
@@ -259,6 +259,7 @@ class HookInfo(BaseModel):
 
 @router.get("/projects/{pid}/webhook")
 async def webhook(owner: Owner, db: DB) -> HookInfo:
+    require_auth(owner)
     standard(owner)
     hook = await db.scalar(select(Channel).filter_by(project_id=owner.project_id))
     rows = await db.scalars(

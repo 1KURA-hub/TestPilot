@@ -12,17 +12,12 @@ import { ThemeProvider, useThemeMode } from './contexts/ThemeContext';
 import { AppLayout } from './layouts/AppLayout';
 import { BuildGroupDetailPage } from './pages/BuildGroupDetailPage';
 import { BuildGroupsPage } from './pages/BuildGroupsPage';
-import { CasesPage } from './pages/CasesPage';
 import { GenerationDetailPage } from './pages/GenerationDetailPage';
-import { HomePage } from './pages/HomePage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
-import { RegressionPage } from './pages/RegressionPage';
 import { ReportPage } from './pages/ReportPage';
-import { RunsPage } from './pages/RunsPage';
 import { ScenariosPage } from './pages/ScenariosPage';
-import { TargetPage } from './pages/TargetPage';
 import { getAitpTheme } from './theme/themes';
 
 function RateLimitCountdown({ seconds }: { seconds: number }) {
@@ -110,18 +105,11 @@ function ApiNotifierBridge() {
 }
 
 function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' | 'runs' | 'target' }) {
-  const { session, loading, projectEpoch } = useSession();
+  const { loading, projectEpoch } = useSession();
   const [params] = useSearchParams();
   if (loading) return null;
-  if (page === 'home') return session && !session.user.is_guest ? <BuildGroupsPage /> : <HomePage />;
-  if (!session || session.user.is_guest) {
-    switch (page) {
-      case 'target': return <TargetPage />;
-      case 'cases': return <CasesPage />;
-      case 'regression': return <RegressionPage />;
-      case 'runs': return <RunsPage />;
-    }
-  }
+  if (page === 'home') return <BuildGroupsPage />;
+  if (page === 'runs') return <Navigate to="/build-groups" replace />;
   if (page === 'target') return <Navigate to="/cases" replace />;
   if (page === 'cases') return <GitTestsPanel key={projectEpoch} />;
   const repo = Number(params.get('repoId'));

@@ -103,3 +103,39 @@ def test_git_selectors(tmp_path):
     assert selectors(choice, "ledger") == ["./tests/x.py::X::test"]
     with pytest.raises(ValueError):
         selectors(choice, "other")
+
+
+@pytest.mark.parametrize(
+    ("path", "owner", "receiver", "label"),
+    [
+        ("components/composer.modal", "ComposerModal.submit", "this.dialog", '"发布"'),
+        ("pages/profile.page", "ProfilePage.follow", "profile", r"/^关注(?:\s|$)/"),
+        ("pages/notifications.page", "NotificationsPage.markRead", "item", '"标记已读"'),
+    ],
+)
+def test_scoped_button_preserves_existing_receiver(path, owner, receiver, label):
+    file = f"tests/e2e/src/{path}.ts"
+    cls, method = owner.split(".")
+    source = f"""class {cls} {{
+    async {method}() {{
+        await {receiver}.getByRole("button", {{ name: {label} }}).click()
+        await expect({receiver}).toBeVisible()
+    }}
+}}"""
+    ref = ast(source, file, "test", 3, owner=owner, cwd=DEMO)
+    op = ScopedOp(
+        file=file,
+        symbol="1-" + digest(owner),
+        line=3,
+        fingerprint=ref["fingerprint"],
+        op="replace_locator",
+        strategy="button",
+        value="下一步",
+        within=None,
+    )
+    result = ast(source, file, "test", 3, op, owner=owner, cwd=DEMO)["updated"]
+    assert result == source.replace(ref["old"], receiver + """.getByRole('button',{name:"下一步",exact:true})""")
+    with pytest.raises(ValueError):
+        ast(source, file, "test", 3, op.model_copy(update={"within": "different"}), owner=owner, cwd=DEMO)
+    with pytest.raises(ValueError):
+        ast(source.replace(receiver, "arbitrary"), file, "test", 3, owner=owner, cwd=DEMO)

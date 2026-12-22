@@ -102,7 +102,7 @@ export function SymbolDetailDrawer({
 }) {
   const { message } = AntdApp.useApp();
   const navigate = useNavigate();
-  const { projectEpoch } = useSession();
+  const { projectEpoch, isReadOnly } = useSession();
 
   const [history, setHistory] = useState<string[]>([]);
   const [activeSid, setActiveSid] = useState<string | null>(null);
@@ -804,33 +804,41 @@ export function SymbolDetailDrawer({
               <Alert type="error" showIcon message={noteError} style={{ marginBottom: 10 }} />
             ) : null}
 
-            <Input.TextArea
-              rows={3}
-              maxLength={500}
-              placeholder="补充该符号的使用约定、前置条件或清理说明（禁止填入密钥/密码/邮箱/Token）"
-              value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
-            />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 10, flexWrap: 'wrap' }}>
-              <Checkbox
-                checked={allowEmbedding}
-                onChange={(e) => setAllowEmbedding(e.target.checked)}
-              >
-                <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  允许语义检索（默认关闭，仅脱敏说明开启）
-                </span>
-              </Checkbox>
-              <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
-                <button
-                  type="button"
-                  className="btn primary mini"
-                  disabled={noteSaving || !noteContent.trim()}
-                  onClick={() => void handleSubmitNote()}
-                >
-                  {noteSaving ? '提交中...' : '补充约定'}
-                </button>
+            {isReadOnly ? (
+              <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                只读模式：登录后可补充团队约定
               </div>
-            </div>
+            ) : (
+              <>
+                <Input.TextArea
+                  rows={3}
+                  maxLength={500}
+                  placeholder="补充该符号的使用约定、前置条件或清理说明（禁止填入密钥/密码/邮箱/Token）"
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 10, flexWrap: 'wrap' }}>
+                  <Checkbox
+                    checked={allowEmbedding}
+                    onChange={(e) => setAllowEmbedding(e.target.checked)}
+                  >
+                    <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      允许语义检索（默认关闭，仅脱敏说明开启）
+                    </span>
+                  </Checkbox>
+                  <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
+                    <button
+                      type="button"
+                      className="btn primary mini"
+                      disabled={noteSaving || !noteContent.trim()}
+                      onClick={() => void handleSubmitNote()}
+                    >
+                      {noteSaving ? '提交中...' : '补充约定'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}

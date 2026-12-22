@@ -33,6 +33,7 @@ export function ScenariosPage() {
   const {
     session,
     isGuest,
+    isReadOnly,
     needsProject,
     projectEpoch,
     loading: sessionLoading,
@@ -397,19 +398,30 @@ export function ScenariosPage() {
           <button type="button" className="btn sm" onClick={handleJumpById}>
             打开
           </button>
-          <button
-            type="button"
-            className="btn primary sm"
-            onClick={() => {
-              setPrefill(null);
-              navigate('/scenarios');
-            }}
-          >
-            <StudioIcon name="plus" size={14} />
-            新建设计
-          </button>
+          {!isReadOnly ? (
+            <button
+              type="button"
+              className="btn primary sm"
+              onClick={() => {
+                setPrefill(null);
+                navigate('/scenarios');
+              }}
+            >
+              <StudioIcon name="plus" size={14} />
+              新建设计
+            </button>
+          ) : null}
         </div>
       </div>
+
+      {isReadOnly ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="当前为只读模式，可查看已有测试设计，登录后可发起 AI 设计与审核"
+        />
+      ) : null}
 
       {reposError ? (
         <Alert

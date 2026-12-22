@@ -13,7 +13,7 @@ export function LoginModal({
   onClose: () => void;
   onSuccess?: () => void;
 }) {
-  const { login, createGuestSession, switching, creating } = useSession();
+  const { login, switching } = useSession();
   const [form] = Form.useForm<{ username: string; password: string }>();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -26,15 +26,6 @@ export function LoginModal({
       onSuccess?.();
     } else {
       setErrorMsg(res.error ?? '登录失败，请检查账号和密码');
-    }
-  };
-
-  const handleDemoEnter = async () => {
-    setErrorMsg(null);
-    const created = await createGuestSession({ silent: true });
-    if (created) {
-      onClose();
-      onSuccess?.();
     }
   };
 
@@ -114,14 +105,9 @@ export function LoginModal({
             >
               {switching ? '登录中...' : '登录'}
             </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={creating || switching}
-              onClick={() => void handleDemoEnter()}
-            >
-              免登录体验
-            </button>
+            <a className="btn" href="/aitp?view=demo" onClick={onClose}>
+              查看 DevFlow 报告
+            </a>
           </div>
         </div>
       </Form>

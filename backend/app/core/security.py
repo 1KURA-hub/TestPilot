@@ -44,30 +44,56 @@ async def signing_key():
     return await redis.get("aitp:dev:jwt")
 
 
-async def current(request: Request, db: DB, token: Annotated[str | None, Depends(cookie)]) -> Guest:
-    denied = HTTPException(401, "Invalid or expired session")
-    if not token:
-        raise denied
-    try:
-        payload = jwt.decode(
-            token, await signing_key(), algorithms=["HS256"], options={"require": ["exp", "sub"]}
-        )
-        uid = int(payload["sub"])
-    except (jwt.InvalidTokenError, ValueError, TypeError):
-        raise denied
-    user = await db.get(User, uid)
-    if not user or (
-        user.is_guest and (not user.expires_at or user.expires_at <= datetime.now(timezone.utc))
-    ):
-        raise denied
-    stmt = select(Project).filter_by(owner_id=uid, is_template=False)
-    if payload.get("pid"):
-        stmt = stmt.filter_by(id=payload["pid"])
-    project = await db.scalar(stmt.order_by(Project.id))
-    if not project and user.is_guest:
-        raise denied
-    ratelimit.peer.set(ratelimit.client_id(request))
-    return guest_info(user, project)
+def require_auth(who: Guest):
+    if who.readonly:
+        raise HTTPException(401, "Login required")
+
+
+async def current(
+    request: Request,
+    response: Response,
+    db: DB,
+    token: Annotated[str | None, Depends(cookie)],
+) -> Guest:
+    if token:
+        try:
+            payload = jwt.decode(
+                token, await signing_key(), algorithms=["HS256"], options={"require": ["exp", "sub"]}
+            )
+            uid = int(payload["sub"])
+        except (jwt.InvalidTokenError, ValueError, TypeError):
+            uid = None
+        if uid is not None:
+            user = await db.get(User, uid)
+            if user and not user.is_guest:
+                stmt = select(Project).filter_by(owner_id=uid, is_template=False)
+                if payload.get("pid"):
+                    stmt = stmt.filter_by(id=payload["pid"])
+                project = await db.scalar(stmt.order_by(Project.id))
+                ratelimit.peer.set(ratelimit.client_id(request))
+                return guest_info(user, project, readonly=False)
+
+    if settings.public_readonly_project_id and request.method in ("GET", "HEAD"):
+        project = await db.get(Project, settings.public_readonly_project_id)
+        if project and not project.is_template:
+            if token:
+                response.delete_cookie("aitp_session", path="/", httponly=True, samesite="lax")
+            ratelimit.peer.set(ratelimit.client_id(request))
+            return Guest(
+                user={"id": 0, "username": "readonly_visitor", "is_guest": False},
+                project_id=project.id,
+                sandbox_id=None,
+                settings=None,
+                expires_at=None,
+                readonly=True,
+            )
+
+    headers = (
+        {"Set-Cookie": "aitp_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"}
+        if token
+        else None
+    )
+    raise HTTPException(401, "Login required", headers=headers)
 
 
 Identity = Annotated[Guest, Depends(current)]
@@ -83,9 +109,7 @@ Owner = Annotated[Guest, Depends(owned)]
 
 
 async def sandbox_only(who: Identity):
-    if not who.user.is_guest:
-        raise HTTPException(403, "Use Git tests and repository regressions for this project")
-    return who
+    raise HTTPException(410, "DSL sandbox retired; use Git tests and repository regressions")
 
 
 async def sandbox_owner(pid: int, who: Annotated[Guest, Depends(sandbox_only)]):
@@ -96,13 +120,14 @@ Sandbox = Annotated[Guest, Depends(sandbox_only)]
 SandboxOwner = Annotated[Guest, Depends(sandbox_owner)]
 
 
-def guest_info(user, project):
+def guest_info(user, project, *, readonly: bool = False):
     return Guest(
         user={"id": user.id, "username": user.username, "is_guest": user.is_guest},
         project_id=project.id if project else None,
-        sandbox_id=project.sandbox_id if project else None,
-        settings=project.settings if project else None,
+        sandbox_id=None if readonly else (project.sandbox_id if project else None),
+        settings=None if readonly else (project.settings if project else None),
         expires_at=user.expires_at,
+        readonly=readonly,
     )
 
 

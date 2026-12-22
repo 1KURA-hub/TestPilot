@@ -36,19 +36,25 @@ private = APIRouter(responses={401: {"model": ErrorResponse}, 403: {"model": Err
 @router.post(
     "/auth/guest",
     responses={
-        200: {
-            "headers": {
-                "Set-Cookie": {"description": "aitp_session (HttpOnly)", "schema": {"type": "string"}}
-            }
-        }
+        410: {"model": ErrorResponse},
     },
 )
 async def guest(db: DB, request: Request, response: Response) -> p.Guest:
-    return await create_guest(db, request, response)
+    raise HTTPException(
+        410,
+        "Guest DSL sandbox retired; view the DevFlow read-only report or sign in",
+        headers={"Set-Cookie": "aitp_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"},
+    )
 
 
 @private.get("/me")
 async def me(identity: Identity, db: DB) -> p.Me:
+    if identity.readonly:
+        return p.Me(
+            **identity.model_dump(),
+            quota=p.Quota(ai_remaining=0, runs_remaining=0),
+            llm_mode="live",
+        )
     from app.services.llm_gateway import quota
 
     remaining, mode = await quota(identity)

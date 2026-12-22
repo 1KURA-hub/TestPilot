@@ -112,3 +112,33 @@ def test_directory_bound_to_job(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli, "api", send)
     assert cli.grouped_report(args, {}) == 5
+
+
+def test_long_git_identifiers_remain_distinct_and_redacted(tmp_path):
+    from aitp_protocol.builds import AllureReport, allure_name, scrub
+
+    names = [
+        "tests.test_auth#test_concurrent_register_same_username_has_one_success"
+        + suffix
+        for suffix in ["", "_again"]
+    ]
+    for i, name in enumerate(names):
+        (tmp_path / f"{i}-result.json").write_text(
+            json.dumps(
+                {
+                    "uuid": str(i),
+                    "name": "case",
+                    "fullName": name,
+                    "status": "passed",
+                    "start": i,
+                    "stop": i + 1,
+                }
+            )
+        )
+    raw = collect(tmp_path, 0)[0].model_dump_json()
+    assert all(name not in raw and scrub(name) != name for name in names)
+    report = AllureReport.model_validate_json(raw)
+    keys = [a.full_name for a in report.attempts]
+    assert len(set(keys)) == 2
+    assert keys == [allure_name(name.replace("#", ".")) for name in names]
+    assert allure_name("tests.test_auth#test_login") == "tests.test_auth#test_login"

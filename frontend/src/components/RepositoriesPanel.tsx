@@ -293,7 +293,7 @@ export function RepositoriesPanel({
   onReposChanged,
 }: RepositoriesPanelProps) {
   const { message } = AntdApp.useApp();
-  const { session, isGuest, projectEpoch } = useSession();
+  const { session, isGuest, isReadOnly, projectEpoch } = useSession();
 
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [loading, setLoading] = useState(false);
@@ -717,10 +717,12 @@ export function RepositoriesPanel({
             <StudioIcon name="refresh" size={13} />
             刷新
           </button>
-          <button type="button" className="btn" onClick={openCreateModal}>
-            <StudioIcon name="plus" size={14} />
-            接入仓库
-          </button>
+          {!isReadOnly ? (
+            <button type="button" className="btn" onClick={openCreateModal}>
+              <StudioIcon name="plus" size={14} />
+              接入仓库
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -749,10 +751,12 @@ export function RepositoriesPanel({
           <div className="sm muted mb">
             接入后在 GitHub Actions 运行 <code>aitp-ci inspect</code> 即可自动识别 pytest / Playwright 测试根与工作流，无需手工逐文件上传。
           </div>
-          <button type="button" className="btn primary" onClick={openCreateModal}>
-            <StudioIcon name="plus" size={14} />
-            接入第一个仓库
-          </button>
+          {!isReadOnly ? (
+            <button type="button" className="btn primary" onClick={openCreateModal}>
+              <StudioIcon name="plus" size={14} />
+              接入第一个仓库
+            </button>
+          ) : null}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -789,52 +793,56 @@ export function RepositoriesPanel({
                       <StudioIcon name="refresh" size={12} />
                       刷新
                     </button>
-                    <button
-                      type="button"
-                      className="btn mini"
-                      onClick={() => setGuideRepo(repo)}
-                    >
-                      <StudioIcon name="code" size={12} />
-                      CI 指引
-                    </button>
-                    <button
-                      type="button"
-                      className="btn mini"
-                      onClick={() => openIssueSyncToken(repo)}
-                    >
-                      <StudioIcon name="key" size={12} />
-                      签发同步凭证
-                    </button>
-                    <button
-                      type="button"
-                      className="btn mini"
-                      onClick={() => void openEditDrawer(repo)}
-                    >
-                      编辑 / 校正
-                    </button>
-                    <button
-                      type="button"
-                      className="btn mini"
-                      onClick={() => setBuildConfigRepo(repo)}
-                    >
-                      构建 Job 配置
-                    </button>
-                    <Popconfirm
-                      title={`解绑仓库「${repo.full_name}」？`}
-                      description="解绑后将立即吊销该仓库专用的 ci:sync 凭证并停止后续同步任务；历史执行报告与证据仍会保留，重新接入需使用新绑定 ID 与新凭证。"
-                      okText="确认解绑"
-                      cancelText="取消"
-                      onConfirm={() => void handleUnbind(repo)}
-                    >
-                      <button
-                        type="button"
-                        className="btn mini"
-                        disabled={unbindingId === repo.id}
-                        aria-label={`解绑 ${repo.full_name}`}
-                      >
-                        {unbindingId === repo.id ? '解绑中...' : '解绑'}
-                      </button>
-                    </Popconfirm>
+                    {!isReadOnly ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn mini"
+                          onClick={() => setGuideRepo(repo)}
+                        >
+                          <StudioIcon name="code" size={12} />
+                          CI 指引
+                        </button>
+                        <button
+                          type="button"
+                          className="btn mini"
+                          onClick={() => openIssueSyncToken(repo)}
+                        >
+                          <StudioIcon name="key" size={12} />
+                          签发同步凭证
+                        </button>
+                        <button
+                          type="button"
+                          className="btn mini"
+                          onClick={() => void openEditDrawer(repo)}
+                        >
+                          编辑 / 校正
+                        </button>
+                        <button
+                          type="button"
+                          className="btn mini"
+                          onClick={() => setBuildConfigRepo(repo)}
+                        >
+                          构建 Job 配置
+                        </button>
+                        <Popconfirm
+                          title={`解绑仓库「${repo.full_name}」？`}
+                          description="解绑后将立即吊销该仓库专用的 ci:sync 凭证并停止后续同步任务；历史执行报告与证据仍会保留，重新接入需使用新绑定 ID 与新凭证。"
+                          okText="确认解绑"
+                          cancelText="取消"
+                          onConfirm={() => void handleUnbind(repo)}
+                        >
+                          <button
+                            type="button"
+                            className="btn mini"
+                            disabled={unbindingId === repo.id}
+                            aria-label={`解绑 ${repo.full_name}`}
+                          >
+                            {unbindingId === repo.id ? '解绑中...' : '解绑'}
+                          </button>
+                        </Popconfirm>
+                      </>
+                    ) : null}
                   </div>
                 </div>
 

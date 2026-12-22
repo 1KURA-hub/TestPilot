@@ -56,7 +56,7 @@ export function KnowledgePage() {
   const navigate = useNavigate();
   const { message } = AntdApp.useApp();
   const [searchParams] = useSearchParams();
-  const { session, projectEpoch, loading: sessionLoading, creating, createGuestSession, refreshSession } =
+  const { session, isReadOnly, projectEpoch, loading: sessionLoading, refreshSession } =
     useSession();
 
   const [docs, setDocs] = useState<Document[]>([]);
@@ -68,7 +68,7 @@ export function KnowledgePage() {
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const [kbTab, setKbTab] = useState<'rag' | 'symbols' | 'syncs'>('rag');
+  const [kbTab, setKbTab] = useState<'rag' | 'symbols' | 'syncs'>('symbols');
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -194,7 +194,7 @@ export function KnowledgePage() {
   );
 
   useEffect(() => {
-    if (pid === null) return;
+    if (pid === null || isReadOnly) return;
     const presetQuery = searchParams.get('q')?.trim();
     if (!presetQuery || autoSearchDoneRef.current === presetQuery) return;
     autoSearchDoneRef.current = presetQuery;
@@ -220,16 +220,11 @@ export function KnowledgePage() {
           </div>
         </div>
         <div className="empty">
-          <div className="mb">正在加载预置 RAG 知识库...</div>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={creating}
-            onClick={() => void createGuestSession()}
-          >
-            <StudioIcon name="play" size={15} />
-            一键开始体验
-          </button>
+          <div className="mb">请先登录正式账号以管理项目 RAG 知识库</div>
+          <a className="btn primary" href="/aitp?view=demo">
+            <StudioIcon name="report" size={15} />
+            查看 DevFlow 只读报告
+          </a>
         </div>
       </>
     );
@@ -245,14 +240,16 @@ export function KnowledgePage() {
           <div className="lead row wrap">业务规则、历史缺陷与接口文档</div>
         </div>
         <div className="group">
-          <button type="button" className="btn" onClick={() => setUploadOpen(true)}>
-            <StudioIcon name="plus" size={15} />
-            上传文档
-          </button>
+          {!isReadOnly ? (
+            <button type="button" className="btn" onClick={() => setUploadOpen(true)}>
+              <StudioIcon name="plus" size={15} />
+              上传文档
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn strong"
-            onClick={() => navigate(session?.user.is_guest ? '/cases?action=generate' : '/scenarios')}
+            onClick={() => navigate('/scenarios')}
           >
             <StudioIcon name="spark" size={16} />
             引用生成用例
@@ -322,26 +319,34 @@ export function KnowledgePage() {
         <button
           type="button"
           className="btn primary"
-          disabled={searching || !query.trim()}
+          disabled={isReadOnly || searching || !query.trim()}
           onClick={() => void runSearch()}
         >
           检索
         </button>
       </div>
 
-      <div className="row hot wrap">
-        <small>常用检索</small>
-        {QUICK_QUERIES.map((example) => (
-          <button
-            key={example}
-            type="button"
-            className="link"
-            onClick={() => void runSearch(example)}
-          >
-            {example}
-          </button>
-        ))}
-      </div>
+      {isReadOnly ? (
+        <div className="sm muted" style={{ marginTop: 6, marginBottom: 12 }}>
+          登录后可上传文档并执行 RAG 检索
+        </div>
+      ) : null}
+
+      {docs.length > 0 && !isReadOnly ? (
+        <div className="row hot wrap">
+          <small>常用检索</small>
+          {QUICK_QUERIES.map((example) => (
+            <button
+              key={example}
+              type="button"
+              className="link"
+              onClick={() => void runSearch(example)}
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="cols kb">
         <div>
@@ -352,7 +357,9 @@ export function KnowledgePage() {
           {searching ? (
             <div className="empty">正在检索...</div>
           ) : !hasSearched ? (
-            <div className="empty">点击「订单数量上限」常用检索或输入关键词</div>
+            <div className="empty">
+              {isReadOnly ? '当前为只读模式，登录后可上传文档并执行 RAG 检索' : '输入关键词检索项目 RAG 文档'}
+            </div>
           ) : hits.length === 0 ? (
             <div className="empty">未找到相关内容</div>
           ) : (
@@ -401,21 +408,23 @@ export function KnowledgePage() {
               <div key={doc.id} className="listrow">
                 <StudioIcon name={DOC_ICON[doc.doc_type] ?? 'doc'} size={17} />
                 <span className="grow truncate">{doc.title}</span>
-                <Popconfirm
-                  title="删除该 RAG 知识库文档？"
-                  okText="删除"
-                  cancelText="取消"
-                  onConfirm={() => void handleDelete(doc.id)}
-                >
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label="删除文档"
-                    disabled={deletingId === doc.id}
+                {!isReadOnly ? (
+                  <Popconfirm
+                    title="删除该 RAG 知识库文档？"
+                    okText="删除"
+                    cancelText="取消"
+                    onConfirm={() => void handleDelete(doc.id)}
                   >
-                    <StudioIcon name="close" size={14} />
-                  </button>
-                </Popconfirm>
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label="删除文档"
+                      disabled={deletingId === doc.id}
+                    >
+                      <StudioIcon name="close" size={14} />
+                    </button>
+                  </Popconfirm>
+                ) : null}
               </div>
             ))
           )}

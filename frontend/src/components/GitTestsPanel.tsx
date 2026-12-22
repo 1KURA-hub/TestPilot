@@ -17,7 +17,7 @@ type Progress = ApiSchemas['Progress'];
 
 export function GitTestsPanel() {
   const navigate = useNavigate();
-  const { session, isGuest, projectEpoch } = useSession();
+  const { session, isGuest, isReadOnly, projectEpoch } = useSession();
 
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
@@ -225,7 +225,11 @@ export function GitTestsPanel() {
           type="info"
           showIcon
           message="从 Git 仓库选择测试用例"
-          description="勾选当前版本的用例，点击「执行所选」提交到 CI。点击用例名称可查看源码位置与依赖，历史版本仅供查阅。"
+          description={
+            isReadOnly
+              ? '只读浏览：可检索与查看用例源码及依赖，登录后可勾选并触发 CI 执行。'
+              : '勾选当前版本的用例，点击「执行所选」提交到 CI。点击用例名称可查看源码位置与依赖，历史版本仅供查阅。'
+          }
         />
       </div>
 
@@ -322,14 +326,20 @@ export function GitTestsPanel() {
       </div>
 
       <div className="row wrap mb" style={{ gap: 12 }}>
-        <button className="btn mini" disabled={sending || loadingTests}
-          onClick={() => setChecked(checked.length ? [] : tests.filter(selectable).map(t => t.sid))}>
-          {checked.length ? '清空选择' : '全选当前列表'}
-        </button>
-        <button className="btn primary" disabled={sending || loadingTests || !checked.length} onClick={submit}>
-          {sending ? '提交中…' : `执行所选（${checked.length}）`}
-        </button>
-        <span className="sm muted">按测试目录分别提交 CI，参数化用例包含所有实例</span>
+        {!isReadOnly ? (
+          <>
+            <button className="btn mini" disabled={sending || loadingTests}
+              onClick={() => setChecked(checked.length ? [] : tests.filter(selectable).map(t => t.sid))}>
+              {checked.length ? '清空选择' : '全选当前列表'}
+            </button>
+            <button className="btn primary" disabled={sending || loadingTests || !checked.length} onClick={submit}>
+              {sending ? '提交中…' : `执行所选（${checked.length}）`}
+            </button>
+            <span className="sm muted">按测试目录分别提交 CI，参数化用例包含所有实例</span>
+          </>
+        ) : (
+          <span className="sm muted">只读浏览：可检索与查看用例源码及依赖，登录后可勾选并触发 CI 执行</span>
+        )}
         <button className="btn mini" onClick={() => navigate('/regression?repoId=' + selectedRepoId)}>
           {queued.length ? '已提交 #' + queued.join('、#') + ' · 查看进度' : '任务进度'}
         </button>
@@ -361,11 +371,13 @@ export function GitTestsPanel() {
                 setDrawerOpen(true);
               }}
             >
-              <input type="checkbox" aria-label={item.name} checked={checked.includes(item.sid)}
-                disabled={sending || loadingTests || !selectable(item)}
-                onClick={e => e.stopPropagation()}
-                onChange={() => setChecked(prev => prev.includes(item.sid)
-                  ? prev.filter(id => id !== item.sid) : [...prev, item.sid])} />
+              {!isReadOnly ? (
+                <input type="checkbox" aria-label={item.name} checked={checked.includes(item.sid)}
+                  disabled={sending || loadingTests || !selectable(item)}
+                  onClick={e => e.stopPropagation()}
+                  onChange={() => setChecked(prev => prev.includes(item.sid)
+                    ? prev.filter(id => id !== item.sid) : [...prev, item.sid])} />
+              ) : null}
               <div style={{ minWidth: 240, flex: 1 }}>
                 <div className="row wrap" style={{ gap: 8, marginBottom: 4 }}>
                   <b>{item.name}</b>

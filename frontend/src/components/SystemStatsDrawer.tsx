@@ -3,7 +3,6 @@ import {
   CloseCircleOutlined,
   DashboardOutlined,
   ReloadOutlined,
-  RocketOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -49,7 +48,7 @@ function formatUpdatedAt(date: Date | null): string {
 }
 
 export function SystemStatsDrawer({ open, onClose }: SystemStatsDrawerProps) {
-  const { session, creating, createGuestSession } = useSession();
+  const { session } = useSession();
   const [health, setHealth] = useState<Health | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(false);
@@ -177,15 +176,10 @@ export function SystemStatsDrawer({ open, onClose }: SystemStatsDrawerProps) {
           <Card size="small" title="实时调度与配额监控">
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="初始化项目后可查看实时队列、UI 并发信号量与今日 Token 用量"
+              description="请先登录正式账号查看实时调度与配额"
             >
-              <Button
-                type="primary"
-                icon={<RocketOutlined />}
-                loading={creating}
-                onClick={() => void createGuestSession()}
-              >
-                一键开始体验
+              <Button type="primary" href="/aitp?view=demo">
+                查看 DevFlow 只读报告
               </Button>
             </Empty>
           </Card>
@@ -205,17 +199,6 @@ export function SystemStatsDrawer({ open, onClose }: SystemStatsDrawerProps) {
               <div className="kpi-value">{stats.queue_length}</div>
               <div className="aitp-kpi-foot">
                 <span className="pill-info font-mono">arq:queue</span>
-              </div>
-            </Card>
-
-            <Card size="small" className="aitp-kpi-card">
-              <div className="aitp-kpi-label">
-                <span>在线游客数</span>
-                <span className="pill-indigo">活跃</span>
-              </div>
-              <div className="kpi-value">{stats.online_guests}</div>
-              <div className="aitp-kpi-foot">
-                <span className="pill-info font-mono">{session.sandbox_id}</span>
               </div>
             </Card>
 

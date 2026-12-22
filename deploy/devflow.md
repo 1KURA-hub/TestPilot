@@ -44,3 +44,28 @@ sudo systemctl restart aitp-devflow
 - 两个探针 test_probe_hot_feed 和 test_notify_exactly_once 以及 API 全量回归需要点赞通知数据。运行前在本次作业的临时服务中执行通知探针作为准备步骤，包括 Redis 中断与恢复，准备步骤不计入所选用例报告。
 - UI 使用原生 Playwright 证据和两次重试。三次定位器失败且符合网络、页面、调用方覆盖和作用域检查时才允许提出修复。仅在临时副本执行受限 AST 修改，目标三次禁重试通过并覆盖受影响文件后核对清理证明。原始失败保留，不推送修复。仓库变量 AITP_LOGIN_DRILL_TASK 仅用于指定一次三条 auth.spec.ts 用例的演练任务，日常保持未设置。
 - 查看服务可执行 sudo journalctl -u aitp-devflow-native。停用时执行 sudo systemctl disable --now aitp-devflow-native。停用不会影响独立的首页公开试跑。
+
+### 正式项目的云端评测
+
+工作流检出两层提交。push 使用 GitHub 事件的 before，手动刷新使用第一父提交。工具包上传完整路径列表，无法取得可信差异或没有已归档基线时保守全量。每次测量先等基线的两个快照均发布，再推送目标提交。使用变更回归创建任务，保持 exact=false 且 extra 为空。对照任务可以选择不匹配的已归档基线，确认 missing_diff 触发全量。用实例数计算选集压缩率，不能用用例耗时之和代表流水线耗时。
+
+登录演练仅限变更回归选中 auth.spec.ts 的三条定义时使用。AITP_LOGIN_DRILL_TASK 指向完整快照演练，AITP_LIMITED_LOGIN_TASK 指向单独的截短快照演练。二者使用相同的临时登录按钮改名。后者在原始报告上报后截断传给模型的无障碍快照，若 L1 没有候选，再通过 Playwright MCP 读取同一临时应用构建的本机只读预览。L2 只对这项演练开启。演练结束删除这两个变量。原运行保持失败，修复是否通过以 repair_attempts 的 verified、目标三次、引用文件实例和清理凭证为准。
+
+在生产数据库以只读查询执行 eval/devflow/cloud_metrics.sql，传入 psql 变量 repo_id、first_task、last_task，使用 -XAt 保存 JSON。按任务号和 Actions 运行号核对，排除未完成的构建。小规模 AWS 部署应单独起限额容器执行管理脚本，避免与线上 API 共用进程内存限额。
+
+### DevFlow 多场景评测与只读展示
+
+GitHub 的手动工作流源文件为 `deploy/aitp-matrix.yml`。AWS 的日常任务和该工作流互相独立。更新工具时先等既有评测结束，再运行 `bash deploy/devflow-matrix-kit.sh`。该脚本只更新 aitp-native 的 MATRIX_A、MATRIX_B，包含评测脚本和受信 CI 模块。打包时从 API 源码中提取实际分诊逻辑，并复制选集算法。更新依赖后使用 `--check` 解包检查。模型密钥只提供给建议步骤。不要把浏览器原始快照、登录信息或报告日志加入公开制品。
+
+每个任务在临时检出中为产品代码创建独立 Git 提交，不推送故障。选集按事先声明的业务文件与 PO 文件关联建立反向依赖，缺少可信映射时保守全量。用例数量和结果均来自 Playwright。两个产品故障分别跑全量和选集，三次名称变更分别跑选集。最后一组名称变更对 L1 隐藏按钮清单。L2 经受限 MCP 读取失败页面可见按钮的脱敏 DOM 副本。复测恢复原始 Fixture，禁止重试，单测三次后执行完整关联文件。每个任务使用独立 MySQL 与 Redis 并检查停止状态。分诊调整只用于本次评测，在多按钮页面按旧动作语义、可见文本和唯一新标签识别候选。
+
+下载同一 SHA 的四份 evidence 制品，每次评测独立保留。命令示例如下，变量来自实际的 GitHub 运行记录。
+
+```sh
+gh run download "$RUN" -R 1KURA-hub/devflow-test -D "$OUT"
+python3 eval/devflow/score_matrix.py "$OUT" eval/devflow/matrix-results.json
+psql -XAt -v ON_ERROR_STOP=1 -v repo_id="$RID" -f eval/devflow/catalog.sql >eval/devflow/catalog.json
+python3 eval/devflow/render_gallery.py eval/devflow/catalog.json eval/devflow/devflow-report.html --evidence eval/devflow/matrix-results.json --quality eval/devflow/quality.json --pr "$PR"
+```
+
+只读展示只打包静态 HTML。发布前核查与评测相同 SHA 的正式快照和主线检查。未登录访问 /aitp 默认显示演练入口，/aitp?view=demo#overview 可直接查看；已登录账号访问 /aitp 仍打开工作台，/aitp?view=app 保留登录入口。该报告不会创建游客、请求模型或触发任务。原有平台 API 及旧项目历史仍保留。更新静态站时检查登录页、只读页和 /api/v1/system/health。

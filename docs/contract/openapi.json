@@ -3263,6 +3263,11 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          },
+          "readonly": {
+            "default": false,
+            "title": "Readonly",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4305,6 +4310,11 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          },
+          "readonly": {
+            "default": false,
+            "title": "Readonly",
+            "type": "boolean"
           }
         },
         "required": [

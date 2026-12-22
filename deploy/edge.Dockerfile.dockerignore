@@ -2,3 +2,4 @@
 !deploy/nginx.prod.conf
 !frontend/dist/
 !frontend/dist/**
+!eval/devflow/devflow-report.html

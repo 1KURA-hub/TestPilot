@@ -255,6 +255,7 @@ function buildGuestSession(): Guest {
       allowed_hosts: ['target'],
       step_timeout_ms: 10000,
     },
+    readonly: false,
   };
 }
 
@@ -2653,6 +2654,7 @@ export const handlers = [
       settings: session.settings,
       quota: { ...quotaState },
       llm_mode: 'live',
+      readonly: false,
     };
     return HttpResponse.json(body, { status: 200 });
   }),

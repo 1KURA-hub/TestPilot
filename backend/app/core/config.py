@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     internal_target_base: str = "http://target:8001"
     public_target_base: str = "/target"
     public_base_url: str = ""
+    public_readonly_project_id: int | None = None
     ui_concurrency: int = 2
     worker_max_jobs: int = Field(default=4, ge=1, le=4)
     worker_health_key: str = "arq:aitp:health"

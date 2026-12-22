@@ -10,6 +10,12 @@ const parse = text => {
 };
 const tree = parse(source);
 const candidates = [];
+// Pinned local receivers only. Never reconstruct or widen the containing scope.
+const scoped = new Map([
+  ['tests/e2e/src/components/composer.modal.ts:ComposerModal.submit', 'this.dialog'],
+  ['tests/e2e/src/pages/profile.page.ts:ProfilePage.follow', 'profile'],
+  ['tests/e2e/src/pages/notifications.page.ts:NotificationsPage.markRead', 'item'],
+]).get(file+':'+owner);
 const method = node => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
   ? node.expression.name.text : '';
 const lineOf = n => tree.getLineAndCharacterOfPosition(n.getStart(tree)).line + 1;
@@ -22,7 +28,7 @@ function inspect(n) {
   } else if (owner && ts.isMethodDeclaration(n) && ts.isClassDeclaration(n.parent) &&
       ts.isIdentifier(n.name) && n.parent.name?.text+'.'+n.name.text===owner) {
     body=n.body;
-    receiver='this.page';
+    receiver=scoped || 'this.page';
   }
   if (body) {
     for (const statement of body.statements || []) {
@@ -36,7 +42,8 @@ function inspect(n) {
       // No factories, computed properties, spreads, callbacks or side effects.
       if (locator.arguments.length>2 || locator.questionDotToken || action.questionDotToken) continue;
       const opts=locator.arguments[1];
-      if(opts && !(ts.isObjectLiteralExpression(opts) && opts.properties.every(p=>
+      const followPattern = scoped==='profile' && opts?.getText(tree)===String.raw`{ name: /^关注(?:\s|$)/ }`;
+      if(opts && !followPattern && !(ts.isObjectLiteralExpression(opts) && opts.properties.every(p=>
           ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) &&
           (ts.isStringLiteral(p.initializer) || [ts.SyntaxKind.TrueKeyword,ts.SyntaxKind.FalseKeyword].includes(p.initializer.kind))))) continue;
       candidates.push({statement, locator, receiver});
@@ -52,6 +59,7 @@ const fingerprint=crypto.createHash('sha256').update(old).digest('hex');
 if (!op) {
   process.stdout.write(JSON.stringify({old,fingerprint})); process.exit(0);
 }
+if(scoped && (op.within || op.strategy!=='button')) throw Error('preserve local scope');
 if(op.fingerprint!==fingerprint || op.line!==line || op.file!==file) throw Error('stale location');
 const q=JSON.stringify;
 let start=locator.getStart(tree), end=locator.end;

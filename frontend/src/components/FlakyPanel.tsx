@@ -34,7 +34,8 @@ function recentDotMeta(entry: Record<string, unknown>): { cls: string; title: st
 
 export function FlakyPanel() {
   const { message } = AntdApp.useApp();
-  const { session, isGuest, projectEpoch } = useSession();
+  const { session, isGuest, isReadOnly, projectEpoch } = useSession();
+  const readOnly = isGuest || isReadOnly;
 
   const [items, setItems] = useState<FlakyItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -95,7 +96,7 @@ export function FlakyPanel() {
   }, [items, filter, keyword]);
 
   const handleQuarantine = async (testKey: string) => {
-    if (pid === null || isGuest || actingKey !== null) return;
+    if (pid === null || readOnly || actingKey !== null) return;
     setActingKey(testKey);
     try {
       const { response } = await apiClient.POST('/api/v1/projects/{pid}/flaky/quarantine', {
@@ -112,7 +113,7 @@ export function FlakyPanel() {
   };
 
   const handleRelease = async (testKey: string) => {
-    if (pid === null || isGuest || actingKey !== null) return;
+    if (pid === null || readOnly || actingKey !== null) return;
     setActingKey(testKey);
     try {
       const { response } = await apiClient.POST('/api/v1/projects/{pid}/flaky/release', {
@@ -179,7 +180,7 @@ export function FlakyPanel() {
 
       <div className="sm sub mb">
         按 <code>test_key</code> 唯一区分同名测试。隔离后用例仍会执行并保留历史状态，仅其自身失败不阻断 CI 门禁、不触发自动修复；其他未隔离失败仍会阻断。自动隔离在连续 10 次首次通过后可自动释放，手动隔离需人工释放。
-        {isGuest ? '（当前为免登录模式，仅支持只读查看）' : ''}
+        {readOnly ? '（当前为只读模式，仅支持查看）' : ''}
       </div>
 
       {loading && items.length === 0 ? (
@@ -261,7 +262,7 @@ export function FlakyPanel() {
               </div>
 
               <div className="row" style={{ gap: 8, alignSelf: 'center' }}>
-                {isGuest ? null : item.quarantined ? (
+                {readOnly ? null : item.quarantined ? (
                   <Popconfirm
                     title="释放该用例的隔离状态？"
                     description={

@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>DevFlow · AITP 云端评测</title>
+  <style>
+    /* TOKENS */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font:
+        14px/1.65 "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header > div {
+      width: min(1140px, 92%);
+      margin: auto;
+    }
+    header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    header > div,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header > div {
+      min-height: 64px;
+      padding: 10px 0;
+    }
+    .brand {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand svg {
+      color: var(--accent-indigo);
+    }
+    a {
+      color: var(--accent-indigo-text);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    button,
+    input,
+    select,
+    .cta {
+      font: inherit;
+      color: inherit;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    input {
+      cursor: text;
+      min-width: 0;
+      max-width: 100%;
+      flex: 1;
+    }
+    button:hover,
+    summary:hover {
+      background: var(--bg-hover);
+    }
+    .spacer {
+      flex: 1;
+    }
+    main {
+      padding-bottom: 70px;
+    }
+    small,
+    .muted,
+    p {
+      color: var(--text-secondary);
+    }
+    small {
+      font-size: 12px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(29px, 4vw, 43px);
+      font-weight: 640;
+      letter-spacing: -0.035em;
+      margin: 6px 0;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 28px 0 12px;
+    }
+    h3 {
+      font-size: 15px;
+    }
+    .hero {
+      padding: 42px 0 30px;
+    }
+    .pill {
+      display: inline-block;
+      background: var(--accent-indigo-soft);
+      color: var(--accent-indigo-text);
+      border: 1px solid var(--accent-indigo-border);
+      border-radius: 30px;
+      font-size: 12px;
+      padding: 2px 10px;
+    }
+    .cta {
+      background: var(--accent-indigo);
+      color: white;
+      border: 0;
+      padding: 10px 23px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+    .kpi {
+      padding: 20px 22px;
+      border-right: 1px solid var(--border-subtle);
+    }
+    .kpi:last-child {
+      border: 0;
+    }
+    strong,
+    code,
+    .mono {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      overflow-wrap: anywhere;
+    }
+    strong {
+      display: block;
+      font-size: 31px;
+      letter-spacing: -0.045em;
+      line-height: 1.5;
+    }
+    nav {
+      gap: 24px;
+      margin: 18px 0;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    nav a {
+      padding: 14px 0;
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+    }
+    nav a.active {
+      border-color: var(--accent-indigo);
+      color: var(--text-primary);
+    }
+    nav a:hover,
+    .cta:hover {
+      text-decoration: none;
+    }
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    .pad {
+      padding: 20px;
+    }
+    details {
+      border-top: 1px solid var(--border-subtle);
+    }
+    details:first-child {
+      border-top: none;
+    }
+    summary {
+      cursor: pointer;
+      padding: 14px 20px;
+      overflow-wrap: anywhere;
+    }
+    details > div {
+      padding: 0 20px 19px;
+    }
+    .bar {
+      height: 9px;
+      background: var(--border-strong);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar i {
+      display: block;
+      height: 100%;
+      background: var(--accent-indigo);
+    }
+    .metric {
+      display: grid;
+      grid-template-columns: 115px minmax(50px, 1fr) 68px;
+      gap: 18px;
+      align-items: center;
+      margin: 18px 0;
+    }
+    .ok {
+      color: var(--pass-fg);
+    }
+    .warn {
+      color: var(--heal-fg);
+    }
+    .bad {
+      color: var(--fail-fg);
+    }
+    code {
+      display: block;
+      padding: 7px 13px;
+      background: var(--bg-inset);
+      font-size: 12px;
+    }
+    code.add {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-fg);
+    }
+    code.del {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-fg);
+    }
+    .line {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      overflow-wrap: anywhere;
+    }
+    .line:last-child {
+      border: none;
+    }
+    .line > small {
+      margin-left: 10px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent-indigo);
+    }
+    #entry {
+      padding: 8vh 0;
+      max-width: 800px;
+    }
+    #entry p {
+      margin: 12px 0 28px;
+      font-size: 16px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 470px) {
+      header .pill {
+        display: none;
+      }
+      header button {
+        padding: 4px 7px;
+      }
+      header > div {
+        font-size: 12px;
+      }
+      nav {
+        flex-wrap: nowrap;
+        overflow: auto;
+      }
+      nav a {
+        white-space: nowrap;
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 740px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .split {
+        display: block;
+      }
+      .kpi {
+        padding: 16px;
+      }
+      .hero {
+        padding: 24px 0 18px;
+      }
+      nav {
+        gap: 14px;
+      }
+      nav a {
+        padding: 10px 0;
+      }
+      .row {
+        gap: 10px;
+      }
+      .pad,
+      summary {
+        padding: 14px;
+      }
+      details > div {
+        padding: 0 14px 14px;
+      }
+      .metric {
+        grid-template-columns: 84px 1fr 56px;
+        gap: 10px;
+      }
+      .brand {
+        font-size: 14px;
+      }
+      strong {
+        font-size: 25px;
+      }
+      header > div {
+        gap: 10px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <span class="brand"
+        ><svg
+          width="28"
+          height="28"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+        >
+          <path d="M3 22 13 4h6L9 22ZM15 22l7-12 7 12Z" />
+          <path d="M3 27h26" /></svg
+        >AITP</span
+      >
+      <span class="muted">/</span> DevFlow Test <span class="pill">只读</span
+      ><span class="spacer"></span> <a href="/aitp?view=app">登录平台</a
+      ><button id="theme" aria-label="切换主题">浅色</button>
+    </div>
+  </header>
+  <main>
+    <section id="entry">
+      <small class="mono">DEVFLOW TEST &nbsp; / &nbsp; GITHUB ACTIONS</small>
+      <h1>一次变更，哪些测试需要重跑？</h1>
+      <p>
+        查看 DevFlow 的真实云端记录，沿着 Git
+        变更追踪用例，再检查定位器修复前后的差异与复测结果。
+      </p>
+      <a class="cta" href="#overview">一键体验　→</a>
+    </section>
+    <div class="hero" hidden id="hero">
+      <div class="row">
+        <div>
+          <small id="rev" class="mono"></small>
+          <h1>DevFlow 云端回归</h1>
+          <p>Git 影响分析 · 产品缺陷对照 · 定位器自愈</p>
+        </div>
+        <span class="spacer"></span>
+        <div id="links"></div>
+      </div>
+    </div>
+    <div class="grid" id="metrics"></div>
+    <section id="workspace" hidden>
+      <nav id="tabs"></nav>
+      <section id="view"></section>
+    </section>
+  </main>
+  <script type="application/json" id="payload">
+    /* DATA */
+  </script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      D = JSON.parse($("payload").textContent),
+      { catalog, jobs, metrics: m } = D;
+    const esc = (x) =>
+      String(x ?? "").replace(
+        /[&<>"']/g,
+        (s) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[s],
+      );
+    function useThemeMode(mode) {
+      document.documentElement.dataset.theme = mode;
+      $("theme").textContent = mode === "dark" ? "浅色" : "深色";
+      try {
+        localStorage.setItem("aitp-theme", mode);
+      } catch {}
+    }
+    try {
+      useThemeMode(
+        localStorage.getItem("aitp-theme") === "light" ? "light" : "dark",
+      );
+    } catch {}
+    $("theme").onclick = () =>
+      useThemeMode(
+        document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+      );
+    const flows = {
+        post: "发帖",
+        comment: "评论",
+        follow: "关注",
+        notify: "通知",
+      },
+      labels = {
+        state: "业务状态异常",
+        disabled: "操作按钮禁用",
+        drift0: "定位器变更 A",
+        drift1: "定位器变更 B",
+        drift2: "定位器变更 C · 截短快照",
+      };
+    const git = "https://github.com/1KURA-hub/devflow-test/",
+      link = (path, text) =>
+        '<a target="_blank" rel="noopener" href="' +
+        git +
+        esc(path) +
+        '">' +
+        esc(text) +
+        " ↗</a>";
+    const rate = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "—");
+    const kpi = (name, v, sub) =>
+      '<div class="kpi"><p>' +
+      name +
+      "</p><strong>" +
+      v +
+      "</strong><small>" +
+      sub +
+      "</small></div>";
+    const tests = catalog.filter((x) => x.kind === "test"),
+      sum = (xs) => xs.reduce((n, x) => n + x.instances, 0);
+    const group = (title, body, open = false) =>
+      "<details " +
+      (open ? "open" : "") +
+      "><summary>" +
+      title +
+      "</summary><div>" +
+      body +
+      "</div></details>";
+    const panel = (x) => '<div class="panel">' + x + "</div>";
+    const title = (s, v) =>
+      '<div class="row"><h2>' +
+      s +
+      '</h2><span class="spacer"></span>' +
+      v +
+      "</div>";
+    const lines = (rows) =>
+      rows
+        .map(
+          (r) =>
+            '<div class="line">' +
+            esc(r.title) +
+            '<small class="' +
+            (r.statuses.at(-1) === "passed" ? "ok" : "bad") +
+            '">' +
+            r.statuses.map(esc).join(" → ") +
+            "</small><small>" +
+            Number(r.ms) +
+            " ms</small></div>",
+        )
+        .join("");
+    const all = Object.entries(jobs);
+    $("rev").textContent =
+      "MAIN  /  " +
+      catalog[0].sha.slice(0, 8) +
+      "   ·   " +
+      catalog.length +
+      " 个代码符号";
+    $("links").innerHTML =
+      link("actions/runs/" + D.quality, "主线 CI") +
+      (D.pr ? "　" + link("pull/" + D.pr, "Draft PR #" + D.pr) : "");
+    $("metrics").innerHTML =
+      kpi("Git 测试定义", tests.length, sum(tests) + " 个参数化后实例") +
+      (m
+        ? kpi(
+            "缺陷召回率",
+            rate(m.recalled, m.detected),
+            m.recalled + " / " + m.detected + " 个全量检出缺陷",
+          ) +
+          kpi(
+            "自愈成功率",
+            rate(m.healed, m.drifts),
+            m.healed + " / " + m.drifts + " 个定位器变更",
+          ) +
+          kpi(
+            "误修率",
+            rate(m.false_heals, m.detected),
+            m.false_heals + " / " + m.detected + " 个产品缺陷",
+          )
+        : kpi(
+            "API 实例",
+            sum(tests.filter((t) => t.path.startsWith("tests/api"))),
+            "pytest",
+          ) +
+          kpi(
+            "UI 实例",
+            sum(tests.filter((t) => t.path.startsWith("tests/e2e"))),
+            "Playwright",
+          ) +
+          kpi(
+            "依赖关系",
+            catalog.reduce((a, x) => a + x.deps.length, 0),
+            "来自已发布的 Git 快照",
+          ));
+    function overview() {
+      const intro =
+        "<h2>执行记录</h2>" +
+        panel(
+          '<div class="pad"><p>DevFlow 主线 · ' +
+            link("actions/runs/" + D.quality, "查看完整检查") +
+            "</p>" +
+            D.checks
+              .map(
+                (x) =>
+                  '<div class="line">' +
+                  esc(x.name) +
+                  "　" +
+                  (x.passed
+                    ? x.passed + " / " + x.passed + "　" + x.seconds + " s　"
+                    : "") +
+                  '<span class="ok">通过</span></div>',
+              )
+              .join("") +
+            "</div>",
+        );
+      if (!m) return intro;
+      return (
+        '<div class="split"><div><h2>每个场景选中的 UI 用例</h2>' +
+        panel(
+          '<div class="pad">' +
+            all
+              .map(([f, j]) => {
+                const n = j.variants.state.execution.length;
+                return (
+                  '<div class="metric"><a href="#runs/' +
+                  f +
+                  '">' +
+                  flows[f] +
+                  ' →</a><div class="bar"><i style="width:' +
+                  (100 * n) / j.baseline.length +
+                  '%"></i></div><span class="mono">' +
+                  n +
+                  " / " +
+                  j.baseline.length +
+                  "</span></div>"
+                );
+              })
+              .join("") +
+            "<p>按 " +
+            m.injected +
+            " 个产品缺陷对照统计，共执行 " +
+            m.selected +
+            " / " +
+            m.total +
+            " 条，减少 " +
+            rate(m.total - m.selected, m.total) +
+            "。</p></div>",
+        ) +
+        "</div><div><h2>自愈验证</h2>" +
+        panel(
+          '<div class="pad"><div class="line">L1 模型定位　<b>' +
+            m.l1 + " / " + m.l1_attempts +
+            ' 个通过</b></div><div class="line">L2 只读浏览器探索　<b>' +
+            m.l2 +
+            " / " +
+            m.l2_attempts +
+            ' 个通过</b></div><div class="line">产品缺陷上的候选补丁　' +
+            m.negative_proposals +
+            " 个</div><p>每个通过的补丁均须满足目标用例 3 次禁重试通过、关联文件全量通过及环境清理。</p></div>",
+        ) +
+        "</div></div>" +
+        intro +
+        "<h2>评测范围</h2><p>在 GitHub Actions 临时提交中注入受控产品缺陷和无障碍名称变更。选集使用预先声明的业务文件与页面对象映射，以及反向依赖。每个缺陷单独运行全量对照，按失败用例交集判定召回。误修指在产品缺陷上通过验证的脚本修复。L2 只读取失败现场的脱敏按钮副本。数据来自同一应用的受控演练，不能外推为线上自然故障表现。</p>"
+      );
+    }
+    function catalogView() {
+      $("view").innerHTML =
+        '<div class="row"><input id="search" placeholder="搜索测试名、路径或符号" aria-label="搜索"><select id="filter" aria-label="类型"><option value="tests">全部用例</option><option value="api">API</option><option value="e2e">UI</option><option value="all">全部代码符号</option></select><span id="count"></span></div><div id="list"></div>';
+      function refresh() {
+        const q = $("search").value.toLowerCase(),
+          mode = $("filter").value;
+        const xs = catalog.filter(
+          (x) =>
+            (mode === "all" ||
+              (x.kind === "test" &&
+                (mode === "tests" || x.path.startsWith("tests/" + mode)))) &&
+            (x.name + " " + x.path).toLowerCase().includes(q),
+        );
+        $("count").textContent = xs.length + " 项";
+        const refs = (ys) =>
+          ys
+            .map(
+              (y) =>
+                '<div class="line">' +
+                esc(y.name) +
+                " <small>" +
+                esc(y.path) +
+                ":" +
+                y.line +
+                "</small></div>",
+            )
+            .join("") || "<small>无直接引用</small>";
+        $("list").innerHTML = panel(
+          xs
+            .map((x) =>
+              group(
+                esc(x.name) +
+                  " <small>" +
+                  (x.kind === "test" ? x.instances + " 实例" : esc(x.kind)) +
+                  " · " +
+                  x.deps.length +
+                  " 依赖</small>",
+                "<code>" +
+                  esc(x.path) +
+                  ":" +
+                  x.line +
+                  "</code><h3>直接依赖</h3>" +
+                  refs(catalog.filter((y) => x.deps.includes(y.id))) +
+                  "<h3>调用方</h3>" +
+                  refs(catalog.filter((y) => y.deps.includes(x.id))),
+              ),
+            )
+            .join("") || '<div class="pad">未找到匹配的符号</div>',
+        );
+      }
+      $("search").oninput = refresh;
+      $("filter").onchange = refresh;
+      refresh();
+    }
+    function inspect(f, heal) {
+      const j = jobs[f],
+        rows = Object.entries(j.variants);
+      return (
+        '<div class="row">' +
+        all
+          .map(
+            ([key]) =>
+              '<a class="' +
+              (key === f ? "pill" : "") +
+              '" href="#' +
+              (heal ? "heal" : "runs") +
+              "/" +
+              key +
+              '">' +
+              flows[key] +
+              "</a>",
+          )
+          .join("") +
+        '<span class="spacer"></span>' +
+        link("actions/runs/" + j.run, "Actions #" + j.run) +
+        "</div><h2>" +
+        esc(j.action) +
+        "</h2><code>" +
+        esc(j.source) +
+        " → " +
+        esc(j.helper) +
+        "</code>" +
+        panel(group("干净基线 · "+j.baseline.length+" 条",lines(j.baseline))) +
+        panel(
+          rows
+            .filter(([k]) => !heal || k.startsWith("drift"))
+            .map(([k, r], idx) => {
+              const cause = {
+                post: "发帖请求丢失标签",
+                comment: "发送后未清空评论框",
+                follow: "关注成功后页面状态未更新",
+                notify: "已读状态更新到错误通知",
+              };
+              let body =
+                "<p>" +
+                (k === "state"
+                  ? cause[f]
+                  : k === "disabled"
+                    ? "目标按钮被禁用"
+                    : "操作按钮的无障碍名称发生变化") +
+                '</p><small class="mono">Git ' +
+                esc(j.sha.slice(0, 8)) +
+                " → " +
+                esc(r.target.slice(0, 8)) +
+                " · CI 临时提交</small>" +
+                '<code class="del">− ' + esc(D.deltas[f][k][0]) +
+                '</code><code class="add">+ ' + esc(D.deltas[f][k][1]) + '</code>';
+              if (!heal)
+                body +=
+                  "<h3>选集依据</h3>" +
+                  r.selected
+                    .map(
+                      (t) =>
+                        '<div class="line">' +
+                        esc(t.name) +
+                        "<br><small>" +
+                        esc(t.reasons.join(" · ")) +
+                        "</small></div>",
+                    )
+                    .join("") +
+                  "<h3>选集运行</h3>" +
+                  lines(r.execution) +
+                  (r.control
+                    ? group("全量对照 · " + r.control.length, lines(r.control))
+                    : "");
+              else
+                body +=
+                  lines(
+                    r.execution.filter(
+                      (x) =>
+                        x.statuses.includes("failed") ||
+                        x.statuses.includes("timedOut"),
+                    ),
+                  ) +
+                  r.attempts
+                    .map(
+                      (a) =>
+                        "<p>" +
+                        esc(a.layer) +
+                        " · " +
+                        (a.failure ? esc(a.failure) : "候选补丁") +
+                        " · " +
+                        a.usage.duration_ms +
+                        " ms　" +
+                        esc(a.trace.join(" → ")) +
+                        "</p>" +
+                        (a.op
+                          ? '<code class="del">− ' +
+                            esc(a.before) +
+                            '</code><code class="add">+ ' +
+                            esc(a.after) +
+                            "</code>"
+                          : ""),
+                    )
+                    .join("") +
+                  (r.repeat
+                    ? "<h3>目标复测 · 禁重试</h3>" +
+                      r.repeat
+                        .map((x, i) => "第 " + (i + 1) + " 次" + lines(x))
+                        .join("") +
+                      "<h3>关联回归</h3>" +
+                      lines(r.file)
+                    : "<p>没有进入验证的候选</p>");
+              return group(
+                labels[k] +
+                  "　" +
+                  (heal
+                    ? r.verified
+                      ? '<span class="ok">已验证</span>'
+                      : "未通过"
+                    : (r.control ? (r.hit ? "选集检出" : "未命中") : "演练") +
+                      " · " +
+                      r.execution.length +
+                      " 条"),
+                body,
+                idx === 0,
+              );
+            })
+            .join(""),
+        )
+      );
+    }
+    function clusters() {
+      const map = new Map();
+      for (const [f, j] of all)
+        for (const [k, r] of Object.entries(j.variants))
+          for (const e of r.errors) {
+            const where =
+              e.category === "script_outdated"
+                ? j.action
+                : e.file + ":" + e.line;
+            const key = [flows[f], e.category, where].join(" · ");
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push({ f, k, e, r });
+          }
+      return (
+        "<h2>失败归并 · " +
+        map.size +
+        " 组</h2><p>按业务场景、实际分诊类别和失败位置归并。未知原因保留为 unknown，注入条件单独列出。</p>" +
+        panel(
+          [...map]
+            .map(([key, xs]) =>
+              group(
+                esc(key) + "　" + xs.length + " 条",
+                xs
+                  .map(
+                    ({ f, k, e, r }) =>
+                      '<div class="line">' +
+                      esc(e.title) +
+                      ' · <a href="#runs/' +
+                      f +
+                      '">' +
+                      labels[k] +
+                      "</a> · " +
+                      esc(e.category) +
+                      "</div>",
+                  )
+                  .join(""),
+              ),
+            )
+            .join(""),
+        )
+      );
+    }
+    function render() {
+      const [tab, flow] = location.hash.slice(1).split("/"),
+        pages = {
+          overview: "概览",
+          catalog: "用例与依赖",
+          ...(m
+            ? { runs: "变更回归", clusters: "失败聚类", heal: "自愈 Diff" }
+            : {}),
+        };
+      const active = Object.hasOwn(pages, tab);
+      $("entry").hidden = active;
+      $("workspace").hidden = $("hero").hidden = !active;
+      if (!active) return;
+      $("tabs").innerHTML = Object.entries(pages)
+        .map(
+          ([k, v]) =>
+            '<a href="#' +
+            k +
+            '" class="' +
+            (k === tab ? "active" : "") +
+            '">' +
+            v +
+            "</a>",
+        )
+        .join("");
+      if (tab === "catalog") catalogView();
+      else
+        $("view").innerHTML =
+          tab === "overview"
+            ? overview()
+            : tab === "clusters"
+              ? clusters()
+              : inspect(
+                  Object.hasOwn(jobs, flow) ? flow : all[0][0],
+                  tab === "heal",
+                );
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", render);
+    render();
+  </script>
+</html>
