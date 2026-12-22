@@ -690,12 +690,18 @@ test.describe('UX-1.1 回归页', () => {
     const banner = page.getByTestId('git-impact-conclusion');
     await expect(banner).toHaveAttribute('data-conclusion', 'conservative_full');
     await expect(banner.getByRole('heading', { name: '本次建议执行全部 39 条用例' })).toBeVisible();
-    await expect(banner.getByText('缺少可用的对比版本')).toBeVisible();
-    await expect(banner.getByText('未获取到有效代码变更记录')).toBeVisible();
+    // 结论中直接给出原因，展开后有逐条说明
+    await expect(banner.getByText(/原因：缺少可用的对比版本、未获取到有效代码变更记录。/)).toBeVisible();
+    await banner.getByRole('button', { name: '查看详细原因' }).click();
+    const reasons = banner.getByTestId('git-impact-expansion-alert');
+    await expect(reasons.getByText('缺少可用的对比版本')).toBeVisible();
+    await expect(reasons.getByText('未获取到有效代码变更记录')).toBeVisible();
     await expect(banner.getByText('无法判断', { exact: true })).toBeVisible();
     await expect(page.getByText('变更均已关联测试')).toHaveCount(0);
-    await expect(page.getByText('所有变更文件均已映射到现有测试。')).toHaveCount(0);
-    await expect(page.getByText('已映射', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('已关联用例', { exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: '建议补测 —' }).click();
+    await expect(page.getByText('暂时无法判断是否需要补测')).toBeVisible();
+    await expect(page.getByText('变更文件都已关联到现有用例')).toHaveCount(0);
     await expect(page.getByTestId('git-impact-partial-alert')).toHaveCount(0);
 
     // 原始枚举只在「技术信息」中出现
@@ -732,6 +738,7 @@ test.describe('UX-1.1 回归页', () => {
     await expect(banner.getByRole('heading', { name: '与对比版本相比没有代码变更' })).toBeVisible();
     await expect(banner.getByText('建议补测')).toHaveCount(0);
     await expect(page.getByTestId('git-impact-supplement')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: /建议补测/ })).toHaveCount(0);
     await expect(page.getByText('变更均已关联测试')).toHaveCount(0);
   });
 });
@@ -742,19 +749,19 @@ test.describe('UX-1.1 回归页：结论与当前选择一致', () => {
     await page.goto('/regression?tab=git');
     const banner = page.getByTestId('git-impact-conclusion');
     await expect(banner.getByText('变更均已关联测试')).toBeVisible();
-    await expect(page.getByRole('button', { name: '下发受信 CI 回归任务（12）' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '提交回归任务（12）' })).toBeEnabled();
 
-    await page.getByLabel('对比基线 SHA').selectOption('custom');
-    await page.getByLabel('自定义基线 SHA').fill('c3'.repeat(20));
+    await page.getByLabel('基线', { exact: true }).selectOption('custom');
+    await page.getByLabel('基线提交号').fill('c3'.repeat(20));
     await expect(page.getByTestId('git-impact-stale')).toBeVisible();
     await expect(banner).toHaveCount(0);
     await expect(page.getByText('变更均已关联测试')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /下发受信 CI 回归任务/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /提交回归任务/ })).toHaveCount(0);
 
-    await page.getByRole('button', { name: '分析变更影响' }).click();
+    await page.getByRole('button', { name: '重新分析' }).click();
     await expect(banner).toBeVisible();
     await expect(page.getByTestId('git-impact-stale')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '下发受信 CI 回归任务（12）' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '提交回归任务（12）' })).toBeEnabled();
   });
 
   test('全量且存在未关联文件：指标显示无法判断，候选文件仍可去设计补测', async ({ page }) => {
@@ -768,8 +775,9 @@ test.describe('UX-1.1 回归页：结论与当前选择一致', () => {
     await page.goto('/regression?tab=git');
     const banner = page.getByTestId('git-impact-conclusion');
     await expect(banner.getByText('无法判断', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: '建议补测 1' }).click();
     const supplement = page.getByTestId('git-impact-supplement');
-    await expect(supplement.getByText('推荐补测候选（1）')).toBeVisible();
+    await expect(supplement.getByText('tests/e2e/pages/PromoBanner.ts')).toBeVisible();
     await expect(supplement.getByRole('button', { name: '去设计补测' })).toBeVisible();
   });
 
@@ -779,6 +787,7 @@ test.describe('UX-1.1 回归页：结论与当前选择一致', () => {
     await expect(
       page.getByRole('heading', { name: '本次建议执行 12 条测试用例', exact: true }),
     ).toBeVisible();
+    await page.getByRole('tab', { name: '全部用例 —' }).click();
     const partial = page.getByTestId('git-catalog-partial');
     await expect(partial).toContainText('当前只能从已加载的 200 条中补选');
     await expect(partial.getByRole('button', { name: '重新加载' })).toBeVisible();
@@ -798,13 +807,13 @@ test.describe('UX-1.1 回归页：结论与当前选择一致', () => {
     });
     await page.goto('/regression?tab=git');
     const manual = page.getByTestId('git-regression-task-601');
-    await manual.getByRole('button', { name: '查看冻结选集' }).click();
-    await expect(manual.getByText('选取方式：')).toBeVisible();
+    await manual.getByRole('button', { name: '查看用例' }).click();
+    await expect(manual.getByText('选取方式', { exact: true })).toBeVisible();
     await expect(manual.getByText('手动勾选的用例')).toBeVisible();
-    await expect(manual.getByText('扩大原因：', { exact: true })).toHaveCount(0);
+    await expect(manual.getByText('扩大原因', { exact: true })).toHaveCount(0);
     const full = page.getByTestId('git-regression-task-602');
-    await full.getByRole('button', { name: '查看冻结选集' }).click();
-    await expect(full.getByText('扩大原因：', { exact: true })).toBeVisible();
+    await full.getByRole('button', { name: '查看用例' }).click();
+    await expect(full.getByText('扩大原因', { exact: true })).toBeVisible();
   });
 });
 

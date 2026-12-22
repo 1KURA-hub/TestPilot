@@ -386,7 +386,7 @@ export const REGRESSION_TASK_STATUS_TERMS: TermDict = {
   passed: { label: '通过' },
   failed: { label: '失败' },
   incomplete: { label: '结果不完整' },
-  expired: { label: '任务已超时' },
+  expired: { label: '执行超时' },
 };
 
 /** 仅返回面向测试人员的可读文案；未收录时回退为 fallback 或原值 */

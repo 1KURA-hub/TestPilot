@@ -1,0 +1,73 @@
+/* 智能回归：列表、文字和间距沿用 ds-* 通用样式，这里只有本页特有的布局 */
+
+.rg-versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.rg-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.rg-field select {
+  min-width: 180px;
+  max-width: 100%;
+}
+
+.rg-arrow {
+  padding-bottom: 7px;
+  color: var(--text-muted);
+}
+
+.rg-page {
+  outline: none;
+  scroll-margin-top: calc(var(--bar) + 16px);
+}
+
+/* 操作较多的列表行：空间不足时按钮换到下一行，不挤压文字 */
+.rg-row {
+  flex-wrap: wrap;
+}
+
+.rg-row > .ds-list-main {
+  flex: 1 1 240px;
+}
+
+.rg-reasons {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-inset);
+  list-style: none;
+}
+
+.rg-path {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .rg-versions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rg-field select {
+    width: 100%;
+  }
+
+  .rg-arrow {
+    display: none;
+  }
+}
