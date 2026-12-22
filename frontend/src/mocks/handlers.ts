@@ -804,7 +804,6 @@ function createSeededRun(projectId: number): Run {
   };
 }
 
-const faultsByProject = new Map<number, Faults>();
 const casesByProject = new Map<number, Case[]>();
 const revisionsByCase = new Map<number, Revision[]>();
 const docsByProject = new Map<number, Document[]>();
@@ -1223,7 +1222,6 @@ function resetProjectStore(projectId: number): void {
   const run = createSeededRun(projectId);
   const demo = createSeededDemoReportData(projectId, cases);
 
-  faultsByProject.set(projectId, defaultFaults());
   casesByProject.set(projectId, cases);
   revisionsByCase.clear();
   revisionsByCase.set(2, [
@@ -1339,7 +1337,6 @@ for (const [pid, label] of [[2, '支付结算'], [3, '用户中心']] as const) 
   const { docs: pDocs, chunks: pChunks } = createSeededDocs(pid);
   docsByProject.set(pid, pDocs.map((d, i) => ({ ...d, id: pid * 100 + i + 1, title: d.title.replace('订单', label) })));
   chunksByProject.set(pid, pChunks.map((ch, i) => ({ ...ch, chunk_id: pid * 1000 + i + 1, document_id: pid * 100 + 1, title: ch.title.replace('订单', label) })));
-  faultsByProject.set(pid, defaultFaults());
   specsByProject.set(pid, createSeededSpecs());
   const pRun: Run = {
     ...createSeededRun(pid),
@@ -2576,7 +2573,6 @@ export const handlers = [
     seedCb: {
       seedProject: (pid, name, preset, fromTemplate) => {
         if (preset === 'empty' && !fromTemplate) {
-          faultsByProject.set(pid, defaultFaults());
           casesByProject.set(pid, []);
           docsByProject.set(pid, []);
           chunksByProject.set(pid, []);
@@ -2657,81 +2653,6 @@ export const handlers = [
       readonly: false,
     };
     return HttpResponse.json(body, { status: 200 });
-  }),
-
-  http.get('/api/v1/projects/:pid/target/faults', ({ params }) => {
-    const { error } = requireGuestSession();
-    if (error) {
-      return error;
-    }
-    const pid = parsePositiveInt(params.pid);
-    if (pid === null) {
-      return errorJson(422, 'validation_error', 'path.pid must be a positive integer');
-    }
-    const faults = faultsByProject.get(pid) ?? defaultFaults();
-    return HttpResponse.json(faults, { status: 200 });
-  }),
-
-  http.put('/api/v1/projects/:pid/target/faults', async ({ params, request }) => {
-    const { error } = requireGuestSession();
-    if (error) {
-      return error;
-    }
-    const pid = parsePositiveInt(params.pid);
-    if (pid === null) {
-      return errorJson(422, 'validation_error', 'path.pid must be a positive integer');
-    }
-
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
-      return errorJson(422, 'validation_error', 'body must be valid JSON');
-    }
-    if (!isPlainObject(rawBody)) {
-      return errorJson(422, 'validation_error', 'body must be an object');
-    }
-
-    const current = faultsByProject.get(pid) ?? defaultFaults();
-    const latency = rawBody.latency_ms ?? current.latency_ms ?? 0;
-    if (typeof latency !== 'number' || !Number.isInteger(latency) || latency < 0) {
-      return errorJson(
-        422,
-        'validation_error',
-        'body.latency_ms must be a non-negative integer',
-      );
-    }
-
-    const nextFaults: Faults = {
-      order_500:
-        typeof rawBody.order_500 === 'boolean' ? rawBody.order_500 : current.order_500,
-      boundary_bug:
-        typeof rawBody.boundary_bug === 'boolean'
-          ? rawBody.boundary_bug
-          : current.boundary_bug,
-      latency_ms: latency,
-      contract_v2:
-        typeof rawBody.contract_v2 === 'boolean'
-          ? rawBody.contract_v2
-          : current.contract_v2,
-      ui_v2: typeof rawBody.ui_v2 === 'boolean' ? rawBody.ui_v2 : current.ui_v2,
-    };
-
-    faultsByProject.set(pid, nextFaults);
-    return HttpResponse.json(nextFaults, { status: 200 });
-  }),
-
-  http.post('/api/v1/projects/:pid/target/reset', ({ params }) => {
-    const { error } = requireGuestSession();
-    if (error) {
-      return error;
-    }
-    const pid = parsePositiveInt(params.pid);
-    if (pid === null) {
-      return errorJson(422, 'validation_error', 'path.pid must be a positive integer');
-    }
-    faultsByProject.set(pid, defaultFaults());
-    return new HttpResponse(null, { status: 204 });
   }),
 
   http.get('/api/v1/projects/:pid/cases', ({ params, request }) => {
@@ -3068,9 +2989,8 @@ export const handlers = [
       return errorJson(422, 'validation_error', 'body must be an object');
     }
     const specs = specsByProject.get(pid) ?? [];
-    const faults = faultsByProject.get(pid) ?? defaultFaults();
 
-    let version = faults.contract_v2 ? '2.0' : '1.0';
+    let version = '1.0';
     let source: Spec['source'] = 'target_live';
     if (isPlainObject(rawBody.raw)) {
       source = 'upload';
@@ -3392,10 +3312,9 @@ export const handlers = [
     if (!baseSpec) {
       return errorJson(404, 'http_404', 'Unknown base spec');
     }
-    const faults = faultsByProject.get(pid) ?? defaultFaults();
     let headSpec: Spec;
     if (rawBody.head === 'target_live') {
-      const targetVersion = faults.contract_v2 ? '2.0' : '2.0';
+      const targetVersion = '2.0';
       headSpec =
         specs.find((s) => s.version === targetVersion) ??
         specs[specs.length - 1] ??
@@ -3591,7 +3510,6 @@ export const handlers = [
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `00000000-0000-4000-8000-${String(runId).padStart(12, '0')}`;
-    const faults = faultsByProject.get(pid) ?? defaultFaults();
 
     const newRun: Run = {
       id: runId,
@@ -3602,8 +3520,8 @@ export const handlers = [
       selection_id: selectionId,
       options: rawBody.options,
       env_snapshot: {
-        faults: { ...faults },
-        spec_version: faults.contract_v2 ? '2.0' : '1.0',
+        faults: defaultFaults(),
+        spec_version: '1.0',
       },
       stats: null,
       report_token: reportToken,
@@ -4081,15 +3999,5 @@ export const handlers = [
       return errorJson(404, 'http_404', 'Unknown result');
     }
     return HttpResponse.json(found, { status: 200 });
-  }),
-
-  http.get('/target/s/:sbx/checkout', () => {
-    const faults = faultsByProject.get(DEFAULT_PROJECT_ID) ?? defaultFaults();
-    return new HttpResponse(renderCheckoutHtml(faults), {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-      },
-    });
   }),
 ];

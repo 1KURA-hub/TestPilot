@@ -372,7 +372,7 @@ export function RepoBuildConfigDrawer({
                 fontSize: 13,
               }}
             >
-              当前未配置预期构建 Job（保存空列表可清除配置；登记构建组前需至少配置 1 项）
+              当前未配置预期构建 Job（保存空列表可清除配置；登记测试任务前需至少配置 1 项）
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

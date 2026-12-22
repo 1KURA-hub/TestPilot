@@ -121,14 +121,9 @@
 .cx-app .workspace,
 .cx-app .user,
 .cx-app .brandMark,
-.cx-app .switch,
 .cx-app .cause-title,
-.cx-app .consoleline,
 .cx-app .seg button,
-.cx-app .tabs button,
-.cx-app .runtrack button,
-.cx-app .tones button,
-.cx-app .cx-flow-step {
+.cx-app .tabs button {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
@@ -154,14 +149,12 @@
 
 .cx-app .btn:disabled,
 .cx-app .icon:disabled,
-.cx-app .link:disabled,
-.cx-app .runtrack button:disabled,
-.cx-app .switch:disabled {
+.cx-app .link:disabled {
   opacity: 0.48;
   cursor: default;
 }
 
-.cx-app :is(.btn, .icon, .link, .navitem, .workspace, .user, .brandMark, .listrow, .switch, .seg button, .tabs button, .tones button):focus-visible {
+.cx-app :is(.btn, .icon, .link, .navitem, .workspace, .user, .brandMark, .listrow, .seg button, .tabs button):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
@@ -183,8 +176,7 @@
 .cx-app .icon,
 .cx-app .brandMark,
 .cx-app .pill,
-.cx-app .seg,
-.cx-app .dotlabel {
+.cx-app .seg {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -217,18 +209,14 @@
 .cx-app .gap4 { gap: 4px; }
 .cx-app .gap6 { gap: 6px; }
 .cx-app .gap16 { gap: 16px; }
-.cx-app .gap24 { gap: 24px; }
-.cx-app .end { justify-content: flex-end; }
 .cx-app .min { min-width: 0; }
 .cx-app .truncate { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .cx-app .right { text-align: right; }
-.cx-app .no { white-space: nowrap; }
 .cx-app .mt { margin-top: 22px; }
 .cx-app .mt8 { margin-top: 8px; }
 .cx-app .mb { margin-bottom: 20px; }
 .cx-app .wide { width: 100%; }
 .cx-app .rel { position: relative; }
-.cx-app .block { display: block; }
 
 /* Controls */
 .cx-app .btn,
@@ -349,17 +337,8 @@
   border-color: var(--brand);
 }
 
-.cx-app input[type="range"].cx-range {
-  accent-color: var(--iris);
-  cursor: pointer;
-  margin: 0;
-  height: 5px;
-  width: 100%;
-}
-
 /* Status dots, pills, segmented controls, tabs */
-.cx-app .dot,
-.cx-app .dotlabel::before {
+.cx-app .dot {
   content: "";
   width: 6px;
   height: 6px;
@@ -367,10 +346,6 @@
   background: currentColor;
   display: inline-block;
   flex: none;
-}
-
-.cx-app .dotlabel {
-  gap: 6px;
 }
 
 .cx-app .pill {
@@ -408,11 +383,6 @@
 .cx-app .pill.accent {
   background: var(--accent);
   color: var(--brand);
-}
-
-.cx-app .pill.blue {
-  background: var(--blue);
-  color: var(--cool);
 }
 
 .cx-app .seg {
@@ -542,6 +512,15 @@
   font-weight: 500;
 }
 
+.cx-app nav > div:first-child {
+  margin-top: 22px;
+}
+
+.cx-app .navrule {
+  border-top: 1px solid var(--rule);
+  margin: 22px 12px 14px;
+}
+
 .cx-app .navitem {
   display: flex;
   justify-content: flex-start;
@@ -621,16 +600,6 @@
   height: 7px;
 }
 
-.cx-app .user .mono {
-  display: block;
-  color: var(--mut);
-  font-size: 10.5px;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .cx-app #frame {
   margin-left: var(--side);
   min-height: 100vh;
@@ -671,28 +640,18 @@
   font-weight: 300;
 }
 
-.cx-app .vline {
-  height: 18px;
-  width: 1px;
-  background: var(--line);
-  margin: 0 5px;
-}
-
 .cx-app .tool {
   gap: 8px;
   flex-shrink: 0;
-}
-
-.cx-app .tool .quiet {
-  margin-right: 4px;
 }
 
 .cx-app .tool .btn {
   min-height: 33px;
 }
 
-.cx-app .tool .dot {
-  box-shadow: 0 0 0 3px var(--green);
+/* 锚点跳转时避开吸顶的顶部栏 */
+.cx-app #ci-repair {
+  scroll-margin-top: calc(var(--bar) + 12px);
 }
 
 .cx-app .mobile,
@@ -716,6 +675,10 @@
 .cx-app.compact aside.cx-aside :is(.brand, .navitem, .user, .workspace) {
   justify-content: center;
   padding-inline: 0;
+}
+
+.cx-app.compact .navrule {
+  margin: 20px 7px 14px;
 }
 
 .cx-app.compact .navtitle {
@@ -873,45 +836,6 @@
   color: var(--mut);
   padding: 44px 10px;
   font-size: 13px;
-}
-
-/* Home Workflow Entry Strip (subtle hairline matching Codex --inset + --rule) */
-.cx-app .cx-flowbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--inset);
-  border-block: 1px solid var(--rule);
-  margin: 0 calc(-1 * var(--pad)) 28px;
-  padding: 10px var(--pad);
-}
-
-.cx-app .cx-flow-steps {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.cx-app .cx-flow-step {
-  padding: 5px 10px;
-  border-radius: 6px;
-  color: var(--sub);
-  font-size: 13px;
-  gap: 6px;
-}
-
-.cx-app .cx-flow-step:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.cx-app .cx-flow-no {
-  font: 11px var(--mono);
-  color: var(--brand);
-  font-weight: 600;
 }
 
 /* Report View */
@@ -1240,255 +1164,6 @@
   margin-top: 40px;
 }
 
-/* Home Overview */
-.cx-app .overview {
-  padding: 12px 0 30px;
-}
-
-.cx-app .trend {
-  font: 12px var(--mono);
-  width: 100%;
-  margin-top: 19px;
-  overflow: visible;
-  display: block;
-}
-
-.cx-app .trend g[role="button"] {
-  cursor: pointer;
-}
-
-.cx-app .trend g[role="button"]:hover circle.t-dot {
-  fill: var(--brand);
-}
-
-.cx-app .trend g[role="button"]:hover text {
-  fill: var(--brand);
-}
-
-.cx-app .history {
-  display: grid;
-  grid-template-columns: 52px 110px 92px 1fr 68px 80px 74px 72px 15px;
-  padding: 16px 0;
-  font-size: 13.5px;
-  align-items: center;
-}
-
-.cx-app .history .miniTrack {
-  margin-right: 10px;
-  background: var(--red);
-  height: 7px;
-  border-radius: 2px;
-  overflow: hidden;
-  width: calc(100% - 10px);
-}
-
-.cx-app .miniTrack i {
-  display: block;
-  height: 100%;
-  background: var(--pass);
-}
-
-/* Sticky Bottom Fault Bar (RunsPage only) */
-.cx-app .lab {
-  position: sticky;
-  bottom: 0;
-  margin: 28px calc(-1 * var(--pad)) -28px;
-  padding: 17px var(--pad);
-  border-block: 1px solid var(--line);
-  background: var(--nav);
-  z-index: 12;
-}
-
-.cx-app .lab a,
-.cx-app .lab .lab-title {
-  font-weight: 600;
-  color: var(--ink);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cx-app .switch {
-  border-radius: 18px;
-  width: 32px;
-  height: 18px;
-  background: var(--strong);
-  padding: 3px;
-  justify-content: flex-start;
-  position: relative;
-}
-
-.cx-app .switch::after {
-  content: "";
-  background: #fff;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  transition: transform 0.2s;
-  box-shadow: 0 1px 3px rgba(16, 16, 16, 0.13);
-}
-
-.cx-app .switch[aria-checked="true"] {
-  background: var(--iris);
-}
-
-.cx-app .switch[aria-checked="true"]::after {
-  transform: translateX(14px);
-}
-
-/* Runs Page */
-.cx-app .runtrack {
-  display: flex;
-  gap: 5px;
-  margin: 18px 0 40px;
-}
-
-.cx-app .runtrack button {
-  flex: 1;
-  min-width: 14px;
-  border-top: 8px solid currentColor;
-  border-radius: 2px;
-  font: 11px var(--mono);
-  padding-top: 6px;
-  color: var(--mut);
-}
-
-.cx-app .runtrack button.ok { color: var(--pass); }
-.cx-app .runtrack button.accent { color: var(--brand); }
-.cx-app .runtrack button.bad { color: var(--fail); }
-.cx-app .runtrack button.pending { color: var(--line); }
-
-.cx-app .runtrack button:hover:not(:disabled) {
-  background: var(--inset);
-}
-
-.cx-app .execution {
-  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
-  gap: 32px;
-}
-
-.cx-app .execution .ep {
-  display: none;
-}
-
-.cx-app .console {
-  padding: 13px;
-  background: var(--inset);
-  border: 1px solid var(--rule);
-  border-radius: 7px;
-  font: 12px/1.7 var(--mono);
-  margin-top: 15px;
-  max-height: 460px;
-  min-height: 300px;
-  overflow: auto;
-  color: var(--ink);
-}
-
-.cx-app .consoleline {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 74px 44px minmax(0, 1fr) auto;
-  gap: 10px;
-  text-align: left;
-  padding: 6px 4px;
-  align-items: center;
-  justify-content: stretch;
-  white-space: normal;
-}
-
-.cx-app .consoleline time {
-  font-size: 11.5px;
-}
-
-.cx-app button.consoleline:hover {
-  background: var(--hover);
-}
-
-.cx-app .scrollResults {
-  max-height: 475px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* E2E-compatible Grid Table (.ant-table-tbody tr rendered as Codex .listrow) */
-.cx-app table.cx-grid-table {
-  display: block;
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.cx-app table.cx-grid-table tbody {
-  display: block;
-  width: 100%;
-}
-
-.cx-app table.cx-grid-table tr.listrow {
-  cursor: pointer;
-}
-
-.cx-app table.cx-grid-table td {
-  display: contents;
-}
-
-/* Cases Page */
-.cx-app .casefilter {
-  border-bottom: 1px solid var(--strong);
-  padding-top: 8px;
-}
-
-.cx-app .casefilter .tabs {
-  border: 0;
-}
-
-.cx-app .casefilter .input {
-  margin-bottom: 7px;
-  width: 250px;
-  min-height: 32px;
-}
-
-.cx-app .casegrid {
-  display: grid;
-  grid-template-columns: 68px minmax(180px, 1.2fr) 60px minmax(150px, 1fr) 85px 85px 16px;
-  gap: 12px;
-  justify-content: stretch;
-  font-size: 13.5px;
-  align-items: center;
-  padding: 13px 6px;
-}
-
-.cx-app .casegrid b {
-  font-weight: 500;
-}
-
-.cx-app .tablehead {
-  background: var(--inset);
-  color: var(--mut);
-  font-size: 12px;
-  padding: 11px 6px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.cx-app .casegrid code {
-  font-size: 12px;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--sub);
-}
-
-.cx-app .bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.cx-app .bars i {
-  display: block;
-  width: 3px;
-  border-radius: 0.6px;
-  background: currentColor;
-}
-
 /* Knowledge Base */
 .cx-app .kbsearch {
   height: 56px;
@@ -1543,163 +1218,6 @@
   padding: 1px 2px;
 }
 
-/* Regression */
-.cx-app .regress,
-.cx-app .faults {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.cx-app .versionpair {
-  display: flex;
-  align-items: center;
-  gap: 25px;
-  background: var(--inset);
-  padding: 18px 24px;
-  border-radius: 8px;
-  margin: 19px 0 22px;
-  flex-wrap: wrap;
-}
-
-.cx-app .versionpair .pill {
-  margin-left: auto;
-}
-
-.cx-app .versionpair h2 {
-  font-size: 22px;
-}
-
-.cx-app .versionpair .ico {
-  color: var(--mut);
-}
-
-.cx-app .changeblock {
-  padding: 10px 0;
-}
-
-.cx-app .changeblock p {
-  font-size: 13px;
-  margin-top: 3px;
-}
-
-.cx-app .regress .listrow {
-  padding: 12px 3px;
-}
-
-.cx-app .regress .ticks {
-  margin-bottom: 12px;
-}
-
-.cx-app .regress .num {
-  font-size: 40px;
-}
-
-.cx-app #scores {
-  max-height: calc(100dvh - 235px);
-  overflow: auto;
-  scrollbar-width: thin;
-}
-
-/* Fault Lab */
-.cx-app .faults .flag {
-  padding: 22px 0;
-  align-items: flex-start;
-}
-
-.cx-app .flag .mono {
-  align-self: flex-start;
-  padding-top: 2px;
-}
-
-.cx-app .flag .switch {
-  width: 36px;
-  height: 21px;
-}
-
-.cx-app .flag .switch::after {
-  width: 15px;
-  height: 15px;
-}
-
-.cx-app .flag .switch[aria-checked="true"]::after {
-  transform: translateX(15px);
-}
-
-.cx-app .faults > section + section {
-  margin-top: 0;
-}
-
-.cx-app .quote {
-  border-left: 3px solid var(--iris);
-  padding: 9px 15px;
-  background: var(--inset);
-  margin: 15px 0;
-  overflow-wrap: anywhere;
-  font-size: 12.5px;
-  color: var(--sub);
-}
-
-.cx-app .browser {
-  background: var(--inset);
-  margin-top: 21px;
-  border: 1px solid var(--line);
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-.cx-app .address {
-  gap: 6px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.cx-app .address i {
-  height: 8px;
-  width: 8px;
-  background: var(--strong);
-  border-radius: 100%;
-  display: inline-block;
-}
-
-.cx-app .address code {
-  color: var(--mut);
-  margin-left: 15px;
-  font-size: 12px;
-  background: transparent;
-  border: 0;
-  padding: 0;
-}
-
-/* 3-Tone Focus Palette Picker */
-.cx-app .tones {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-.cx-app .tones button {
-  width: 26px;
-  height: 32px;
-  color: var(--swatch);
-  position: relative;
-}
-
-.cx-app .tones button::before {
-  content: "";
-  width: 13px;
-  height: 13px;
-  background: currentColor;
-  border-radius: 50%;
-  transition: box-shadow 0.15s, transform 0.15s;
-}
-
-.cx-app .tones button[aria-pressed="true"]::before {
-  box-shadow: 0 0 0 2px var(--top), 0 0 0 3.5px currentColor;
-}
-
-.cx-app .tones button:hover::before {
-  transform: scale(1.1);
-}
-
 .cx-app .shade {
   display: none;
 }
@@ -1733,35 +1251,19 @@
   .cx-app .metric:not(:first-child) {
     padding-left: 20px;
   }
-  .cx-app .history {
-    grid-template-columns: 42px 96px 76px 1fr 60px 72px 58px 46px 15px;
-  }
-  .cx-app .casegrid {
-    grid-template-columns: 58px minmax(155px, 1fr) 55px minmax(120px, 1fr) 65px 64px 16px;
-  }
   .cx-app .reportcols {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   }
 }
 
 @media (max-width: 1070px) {
-  .cx-app .top .tool .vline {
-    display: none;
-  }
   .cx-app .metric .num {
     font-size: 38px;
   }
   .cx-app .metric:not(:first-child) {
     padding-left: 15px;
   }
-  .cx-app .casegrid small,
   .cx-app .reportcols .result .ep {
-    display: none;
-  }
-  .cx-app .consoleline {
-    grid-template-columns: 42px minmax(0, 1fr) auto;
-  }
-  .cx-app .consoleline time {
     display: none;
   }
 }
@@ -1795,9 +1297,6 @@
   .cx-app .mobile {
     display: flex;
   }
-  .cx-app .lab {
-    position: relative;
-  }
 }
 
 @media (max-width: 760px) {
@@ -1808,10 +1307,7 @@
   }
   .cx-app .cols,
   .cx-app .reportcols,
-  .cx-app .execution,
-  .cx-app .kb,
-  .cx-app .regress,
-  .cx-app .faults {
+  .cx-app .kb {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
@@ -1830,24 +1326,6 @@
     padding: 0;
     font-size: 12px;
   }
-  .cx-app .history {
-    grid-template-columns: 36px minmax(90px, 1fr) 76px 56px 16px;
-  }
-  .cx-app .history :is(.miniTrack, .sub, .dur-col, time) {
-    display: none;
-  }
-  .cx-app .casegrid {
-    grid-template-columns: minmax(120px, 1fr) 48px 48px 58px 14px;
-    gap: 7px;
-  }
-  .cx-app .casegrid > :is(:first-child, :nth-child(4)) {
-    display: none;
-  }
-  .cx-app .casefilter .input {
-    order: -1;
-    width: 100%;
-  }
-  .cx-app .tones,
   .cx-app .crumbname,
   .cx-app .crumb-sep-parent {
     display: none;

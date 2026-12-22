@@ -961,7 +961,7 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
     await page.goto('/generations/999');
     await page.getByRole('button', { name: '切换项目' }).click();
     await page.getByRole('button', { name: 'V46-Pure-API' }).click();
-    await expect(page).toHaveURL(/\/scenarios$/);
+    await expect(page).toHaveURL(/\/design$/);
     await expect(page.getByTestId('pure-api-ui-notice')).toBeVisible();
     await expect(page.getByText('当前项目为纯 API 项目，Playwright UI 原生测试生成不可用')).toBeVisible();
     await expect(page.getByText('Generation #708')).toHaveCount(0);
@@ -970,6 +970,6 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
   test('live backend smoke test (requires E2E_USERNAME and E2E_PASSWORD)', async ({ page }) => {
     test.skip(!USERNAME || !PASSWORD, 'Set E2E_USERNAME and E2E_PASSWORD for live backend integration');
     await page.goto('/scenarios');
-    await expect(page.getByRole('heading', { name: '增量测试设计', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI 用例设计', exact: true })).toBeVisible();
   });
 });

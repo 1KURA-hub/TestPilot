@@ -16,10 +16,6 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
         },
-        '/target': {
-          target: proxyTarget,
-          changeOrigin: true,
-        },
         '/artifacts': {
           target: proxyTarget,
           changeOrigin: true,

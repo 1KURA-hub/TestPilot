@@ -1,6 +1,7 @@
 import { Alert, Modal, Tooltip } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
 import { StudioIcon } from '../StudioIcon';
 import {
@@ -343,7 +344,7 @@ export function PublicationSection({
               showIcon
               data-testid="publication-banner"
               message="已入库（最近常规回归执行失败）"
-              description="默认分支常规回归已确认收集并实际执行该测试，但执行结果为失败。已保留失败状态，请点击下方构建组或运行报告排查根因。"
+              description="默认分支常规回归已确认收集并实际执行该测试，但执行结果为失败。已保留失败状态，请点击下方测试任务或运行报告排查根因。"
             />
           );
         }
@@ -457,7 +458,7 @@ export function PublicationSection({
                   onClick={() => onInspectSymbol(detail.repository_id, pub.sid!)}
                 >
                   <StudioIcon name="cases" size={13} />
-                  查看 Git 用例
+                  查看测试用例
                 </button>
               ) : null}
             </>
@@ -703,10 +704,10 @@ export function PublicationSection({
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => navigate(`/build-groups/${latestReg.group_id}`)}
+                onClick={() => navigate(`${TASKS_PATH}/${latestReg.group_id}`)}
               >
                 <StudioIcon name="layers" size={13} />
-                查看最新回归构建组 #{latestReg.group_id}
+                查看最新回归测试任务 #{latestReg.group_id}
               </button>
               {latestReg.run_id ? (
                 <button
@@ -791,9 +792,9 @@ export function PublicationSection({
                             <button
                               type="button"
                               className="btn sm"
-                              onClick={() => navigate(`/build-groups/${reg.group_id}`)}
+                              onClick={() => navigate(`${TASKS_PATH}/${reg.group_id}`)}
                             >
-                              构建组 #{reg.group_id}
+                              测试任务 #{reg.group_id}
                             </button>
                             {reg.run_id ? (
                               <button
@@ -879,9 +880,9 @@ export function PublicationSection({
                             type="button"
                             className="quiet tiny font-mono"
                             style={{ padding: 0 }}
-                            onClick={() => navigate(`/build-groups/${ev.group_id}`)}
+                            onClick={() => navigate(`${TASKS_PATH}/${ev.group_id}`)}
                           >
-                            构建组 #{ev.group_id}
+                            测试任务 #{ev.group_id}
                           </button>
                         ) : null}
                         {runUrl ? (

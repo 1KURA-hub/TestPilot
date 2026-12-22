@@ -508,15 +508,15 @@ export function ScenarioDesignForm({
           response.status === 409
             ? '知识快照已过期或目标测试路径不合法，请刷新快照后重试'
             : response.status === 403
-              ? '无权限发起增量测试设计（仅正式账号可访问外部仓库）'
+              ? '无权限发起 AI 用例设计（仅正式账号可访问外部仓库）'
               : response.status === 422
                 ? '提交内容未通过安全或字段校验，请检查是否包含代码或敏感信息'
-                : '发起增量测试设计失败，请稍后重试';
+                : '发起 AI 用例设计失败，请稍后重试';
         setSubmitError(await extractScenarioApiError(response, fallback));
       }
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted) return;
-      setSubmitError('网络异常，无法提交增量测试设计请求');
+      setSubmitError('网络异常，无法提交 AI 用例设计请求');
     } finally {
       if (!controller.signal.aborted) setSubmitting(false);
     }
@@ -526,9 +526,9 @@ export function ScenarioDesignForm({
     <form className="stack gap16" onSubmit={(e) => void handleSubmit(e)}>
       <div className="between wrap" style={{ gap: 10 }}>
         <div>
-          <h2>发起增量测试设计</h2>
+          <h2>发起 AI 用例设计</h2>
           <div className="hint" style={{ marginTop: 4 }}>
-            基于当前仓库已发布的工程知识快照检索已有覆盖与可复用封装，生成可审核的测试意图（不直接写入 DSL 用例库或生成可执行脚本）。
+            基于当前仓库已发布的工程知识快照检索已有覆盖与可复用封装，生成可审核的测试意图（不直接写入用例库或生成可执行脚本）。
           </div>
         </div>
         {onCancel ? (
@@ -653,7 +653,7 @@ export function ScenarioDesignForm({
             type="warning"
             showIcon
             message="当前仓库没有受支持的测试根"
-            description="V4-4 目前仅支持 pytest 与 playwright 测试根。检测到该仓库的测试根框架暂不支持，存在能力缺口，无法发起增量测试设计。"
+            description="V4-4 目前仅支持 pytest 与 playwright 测试根。检测到该仓库的测试根框架暂不支持，存在能力缺口，无法发起 AI 用例设计。"
           />
         ) : syncsError ? (
           <Alert
@@ -677,7 +677,7 @@ export function ScenarioDesignForm({
             type="warning"
             showIcon
             message="当前测试根尚无已发布知识快照"
-            description="增量测试设计需要绑定默认分支上已发布的工程快照。请先在仓库 CI 中触发一次同步，再回到此处发起设计。"
+            description="AI 用例设计需要绑定默认分支上已发布的工程快照。请先在仓库 CI 中触发一次同步，再回到此处发起设计。"
             action={
               <button
                 type="button"
@@ -821,7 +821,7 @@ export function ScenarioDesignForm({
               <div className="stack gap4">
                 {duplicatesExistingFile ? (
                   <span className="tiny warn">
-                    该路径已存在存量测试文件。原生生成仅用于新增独立测试文件，不会修改既有脚本；若需修复失败脚本，请前往构建报告的 CI 自动修复。
+                    该路径已存在存量测试文件。原生生成仅用于新增独立测试文件，不会修改既有脚本；若需修复失败脚本，请前往测试任务的 CI 自动修复。
                   </span>
                 ) : null}
                 {discoveryMismatch && activeRoot ? (
@@ -1252,7 +1252,7 @@ export function ScenarioDesignForm({
               ? '正在分析覆盖与依赖...'
               : manualMode
                 ? '提交手工设计并校验'
-                : '发起增量测试设计'}
+                : '发起 AI 用例设计'}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { Alert } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
 import { StudioIcon } from '../StudioIcon';
 import type { ScenarioDetail } from '../scenarios/scenarioUtils';
@@ -292,7 +293,7 @@ export function ScenarioGenerationSection({
           </div>
           <div className="hint">
             {isPlaywright
-              ? '仅新增独立 Playwright 测试文件并复用现有自定义 test、Fixture、Page Object 与组件，不修改已有 PO/配置/定位器。已有失败脚本修复请前往构建报告的 CI 自动修复。'
+              ? '仅新增独立 Playwright 测试文件并复用现有自定义 test、Fixture、Page Object 与组件，不修改已有 PO/配置/定位器。已有失败脚本修复请前往测试任务的 CI 自动修复。'
               : '仅在场景经审核确认并冻结原生生成意图后，才允许向受信 CI Runner 下发任务。平台不执行仓库脚本，也不保留第二份测试源码。'}
           </div>
         </div>
@@ -302,7 +303,7 @@ export function ScenarioGenerationSection({
             <button
               type="button"
               className="btn sm"
-              onClick={() => navigate('/build-groups')}
+              onClick={() => navigate(TASKS_PATH)}
             >
               <StudioIcon name="heal" size={13} />
               已有脚本修复

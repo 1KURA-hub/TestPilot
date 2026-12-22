@@ -292,7 +292,7 @@ export function ReportView({
             {buildGroupId && onBackToGroup ? (
               <button type="button" className="btn mini" onClick={onBackToGroup}>
                 <StudioIcon name="back" size={13} />
-                返回构建汇总 #{buildGroupId}
+                返回测试任务 #{buildGroupId}
               </button>
             ) : null}
             {jobContext ? (

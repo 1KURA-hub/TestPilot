@@ -11,6 +11,7 @@ import {
   Switch,
 } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient, type ApiSchemas } from '../api/client';
 import { CreateProjectModal, LoginModal } from '../components/AuthProjectModals';
 import { FlakyPanel } from '../components/FlakyPanel';
@@ -34,6 +35,16 @@ const SCOPE_OPTIONS: Array<{ label: string; value: TokenScope }> = [
 ];
 
 const SECRET_MASK = '******';
+
+const SETTINGS_TABS = [
+  'projects',
+  'repositories',
+  'environments',
+  'tokens',
+  'webhook',
+  'flaky',
+] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 function formatShortDate(value: string | null | undefined): string {
   if (!value) return '永不过期';
@@ -72,7 +83,11 @@ export function ProjectSettingsPage() {
   } = useSession();
   const restricted = isGuest || isReadOnly;
 
-  const [tab, setTab] = useState<'projects' | 'repositories' | 'environments' | 'tokens' | 'webhook' | 'flaky'>('projects');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab: SettingsTab = SETTINGS_TABS.find((item) => item === requestedTab) ?? 'projects';
+  const setTab = (next: SettingsTab) =>
+    setSearchParams(next === 'projects' ? {} : { tab: next }, { replace: true });
   const [loginOpen, setLoginOpen] = useState(false);
   const [createProjOpen, setCreateProjOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');

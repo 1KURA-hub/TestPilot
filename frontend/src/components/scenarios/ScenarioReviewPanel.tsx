@@ -298,7 +298,7 @@ export function ScenarioReviewPanel({
             </Tooltip>
             <Popconfirm
               title="驳回此场景设计？"
-              description="驳回后将记录在审核历史中，不影响现有 Git 用例库。"
+              description="驳回后将记录在审核历史中，不影响现有测试用例。"
               okText="确认驳回"
               cancelText="取消"
               disabled={!canReject || actionLoading !== null}
@@ -1056,7 +1056,7 @@ export function ScenarioReviewPanel({
       >
         <div className="stack gap12">
           <div className="hint">
-            请选择与当前场景意图等价的已有 Git 用例。标记后该场景将记录为「已标记重复」，不发起新增生成。
+            请选择与当前场景意图等价的已有测试用例。标记后该场景将记录为「已标记重复」，不发起新增生成。
           </div>
           <Radio.Group
             style={{ width: '100%' }}

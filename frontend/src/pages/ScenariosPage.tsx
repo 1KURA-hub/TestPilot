@@ -1,6 +1,7 @@
 import { Alert, Input } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { DESIGN_PATH } from '../config/routes';
 import { createApiClient } from '../api/client';
 import {
   ScenarioDesignForm,
@@ -194,7 +195,7 @@ export function ScenariosPage() {
     setRecentList(pid !== null && !isGuest ? loadRecentScenarios(pid) : []);
 
     if (didSwitchProject && id) {
-      navigate('/scenarios', { replace: true });
+      navigate(DESIGN_PATH, { replace: true });
     }
 
     if (pid === null || isGuest) return undefined;
@@ -252,7 +253,7 @@ export function ScenariosPage() {
     setPrefill(null);
     setActiveScenario(detail);
     setRecentList(saveRecentScenario(pid, detail));
-    navigate(`/scenarios/${detail.id}`);
+    navigate(`${DESIGN_PATH}/${detail.id}`);
   };
 
   const handleUpdated = (detail: ScenarioDetail) => {
@@ -271,7 +272,7 @@ export function ScenariosPage() {
       approved_refs: staleScenario.request.approved_refs,
     });
     setActiveScenario(null);
-    navigate('/scenarios');
+    navigate(DESIGN_PATH);
   };
 
   const handleJumpById = () => {
@@ -279,7 +280,7 @@ export function ScenariosPage() {
     const num = Number(cleaned);
     if (!Number.isInteger(num) || num <= 0) return;
     setJumpInput('');
-    navigate(`/scenarios/${num}`);
+    navigate(`${DESIGN_PATH}/${num}`);
   };
 
   const handleInspectSymbol = (repoId: number, sid: string) => {
@@ -312,7 +313,7 @@ export function ScenariosPage() {
       <>
         <div className="intro">
           <div>
-            <h1>增量测试设计</h1>
+            <h1>AI 用例设计</h1>
           </div>
         </div>
         <div className="empty">正在加载...</div>
@@ -325,11 +326,11 @@ export function ScenariosPage() {
       <>
         <div className="intro">
           <div>
-            <h1>增量测试设计</h1>
+            <h1>AI 用例设计</h1>
             <div className="lead">基于项目工程知识分析已有覆盖，审核可复用封装与场景意图</div>
           </div>
         </div>
-        <div className="empty">请先登录正式账号以使用增量测试设计</div>
+        <div className="empty">请先登录正式账号以使用 AI 用例设计</div>
       </>
     );
   }
@@ -339,7 +340,7 @@ export function ScenariosPage() {
       <>
         <div className="intro">
           <div>
-            <h1>增量测试设计</h1>
+            <h1>AI 用例设计</h1>
             <div className="lead">基于项目工程知识分析已有覆盖，审核可复用封装与场景意图</div>
           </div>
         </div>
@@ -347,7 +348,7 @@ export function ScenariosPage() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="免登录演示模式不支持基于外部仓库的增量测试设计"
+          message="免登录演示模式不支持基于外部仓库的 AI 用例设计"
           description="请使用正式账号登录并接入 GitHub 仓库、同步知识快照后，即可发起需求/接口/变更驱动的覆盖分析与人工审核。"
         />
         <div className="row wrap gap8">
@@ -356,7 +357,7 @@ export function ScenariosPage() {
             前往项目设置登录
           </button>
           <button type="button" className="btn" onClick={() => navigate('/knowledge')}>
-            查看内置 RAG 知识库
+            查看知识库
           </button>
         </div>
       </>
@@ -368,7 +369,7 @@ export function ScenariosPage() {
       <>
         <div className="intro">
           <div>
-            <h1>增量测试设计</h1>
+            <h1>AI 用例设计</h1>
           </div>
         </div>
         <div className="empty">请先创建或选择一个项目</div>
@@ -380,7 +381,7 @@ export function ScenariosPage() {
     <>
       <div className="intro">
         <div>
-          <h1>增量测试设计</h1>
+          <h1>AI 用例设计</h1>
           <div className="lead">
             先核对已有覆盖、引用原文与可复用封装，再审核场景意图。确认场景不代表已生成脚本、已验证或已入库。
           </div>
@@ -404,7 +405,7 @@ export function ScenariosPage() {
               className="btn primary sm"
               onClick={() => {
                 setPrefill(null);
-                navigate('/scenarios');
+                navigate(DESIGN_PATH);
               }}
             >
               <StudioIcon name="plus" size={14} />
@@ -497,7 +498,7 @@ export function ScenariosPage() {
                           whiteSpace: 'nowrap',
                           flex: 1,
                         }}
-                        onClick={() => navigate(`/scenarios/${item.id}`)}
+                        onClick={() => navigate(`${DESIGN_PATH}/${item.id}`)}
                       >
                         #{item.id} · {item.goal}
                       </button>
@@ -558,7 +559,7 @@ export function ScenariosPage() {
                       <button
                         type="button"
                         className="btn primary sm"
-                        onClick={() => navigate('/scenarios')}
+                        onClick={() => navigate(DESIGN_PATH)}
                       >
                         发起新设计
                       </button>
@@ -588,7 +589,7 @@ export function ScenariosPage() {
             <div className="empty">
               <div className="mb">当前项目尚未接入任何 GitHub 仓库</div>
               <div className="sm muted mb">
-                请先在项目设置中绑定仓库并同步工程知识快照，再发起增量测试设计。
+                请先在项目设置中绑定仓库并同步工程知识快照，再发起 AI 用例设计。
               </div>
               <button
                 type="button"

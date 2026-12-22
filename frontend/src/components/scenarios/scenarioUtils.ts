@@ -75,7 +75,7 @@ export const STATUS_META: Record<
     label: '已标记重复',
     cls: 'pill',
     dot: '',
-    desc: '已标记为现有 Git 用例的重复场景。',
+    desc: '已标记为现有测试用例的重复场景。',
   },
 };
 

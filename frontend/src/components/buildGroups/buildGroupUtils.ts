@@ -30,7 +30,7 @@ export const GATE_REASON_META: Record<
   missing_job: {
     label: '缺少预期 Job',
     cls: 'pill bad',
-    desc: '存在已配置但未上报的预期测试任务',
+    desc: '存在已配置但未上报的预期 Job',
   },
   test_failed: {
     label: '存在未隔离失败',
@@ -65,7 +65,7 @@ export const GATE_REASON_META: Record<
   interrupted: {
     label: 'CI 执行中断',
     cls: 'pill bad',
-    desc: '工作流或任务执行被中断或取消',
+    desc: '工作流或 Job 执行被中断或取消',
   },
   runner_failed: {
     label: 'Runner 运行器失败',

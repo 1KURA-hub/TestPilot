@@ -1,6 +1,7 @@
 import { Alert } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { DESIGN_PATH } from '../config/routes';
 import { createApiClient, type ApiSchemas } from '../api/client';
 import { GenerationView } from '../components/generations/GenerationView';
 import {
@@ -149,7 +150,7 @@ export function GenerationDetailPage() {
     setDrawerSid(null);
 
     if (didSwitchProject) {
-      navigate('/scenarios', { replace: true });
+      navigate(DESIGN_PATH, { replace: true });
       return () => cancelAll();
     }
 
@@ -224,15 +225,15 @@ export function GenerationDetailPage() {
           showIcon
           style={{ marginBottom: 16 }}
           message="免登录演示模式不支持外部仓库的原生测试生成与隔离验证"
-          description="请使用正式账号登录并接入 GitHub 仓库后，在增量测试设计中完成审核授权并下发生成任务。"
+          description="请使用正式账号登录并接入 GitHub 仓库后，在 AI 用例设计中完成审核授权并下发生成任务。"
         />
         <div className="row wrap gap8">
           <button type="button" className="btn primary" onClick={() => navigate('/settings')}>
             <StudioIcon name="user" size={15} />
             前往项目设置登录
           </button>
-          <button type="button" className="btn" onClick={() => navigate('/scenarios')}>
-            返回增量测试设计
+          <button type="button" className="btn" onClick={() => navigate(DESIGN_PATH)}>
+            返回 AI 用例设计
           </button>
         </div>
       </>
@@ -266,15 +267,15 @@ export function GenerationDetailPage() {
             <button
               type="button"
               className="btn sm"
-              onClick={() => navigate(`/scenarios/${detail.scenario_id}`)}
+              onClick={() => navigate(`${DESIGN_PATH}/${detail.scenario_id}`)}
             >
               <StudioIcon name="back" size={14} />
               返回 Scenario #{detail.scenario_id}
             </button>
           ) : (
-            <button type="button" className="btn sm" onClick={() => navigate('/scenarios')}>
+            <button type="button" className="btn sm" onClick={() => navigate(DESIGN_PATH)}>
               <StudioIcon name="back" size={14} />
-              返回增量测试设计
+              返回 AI 用例设计
             </button>
           )}
         </div>
@@ -310,9 +311,9 @@ export function GenerationDetailPage() {
               <button
                 type="button"
                 className="btn primary sm"
-                onClick={() => navigate('/scenarios')}
+                onClick={() => navigate(DESIGN_PATH)}
               >
-                返回增量测试设计
+                返回 AI 用例设计
               </button>
             </div>
           }
@@ -329,7 +330,7 @@ export function GenerationDetailPage() {
           }}
           onUpdated={(next) => setDetail(next)}
           onInspectSymbol={handleInspectSymbol}
-          onNavigateScenario={(sid) => navigate(`/scenarios/${sid}`)}
+          onNavigateScenario={(sid) => navigate(`${DESIGN_PATH}/${sid}`)}
         />
       ) : null}
 

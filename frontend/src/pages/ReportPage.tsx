@@ -14,7 +14,7 @@ import {
   Tooltip,
 } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   apiClient,
   createApiClient,
@@ -24,9 +24,11 @@ import {
 } from '../api/client';
 import { ReportView } from '../components/ReportView';
 import { ResultDetailDrawer } from '../components/ResultDetailDrawer';
+import { pickResultHeals } from '../components/resultDetail/resultDetailUtils';
 import { SymbolDetailDrawer } from '../components/SymbolDetailDrawer';
+import { StatusBadge } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
-import { HOME_PATH } from '../config/routes';
+import { HOME_PATH, TASKS_PATH } from '../config/routes';
 import { useThemeMode } from '../contexts/ThemeContext';
 
 type RunReport = ApiSchemas['RunReport'];
@@ -108,8 +110,9 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
   const { id, token } = useParams<{ id?: string; token?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { message } = AntdApp.useApp();
-  const { isDark, tone, setTone, toggleTheme } = useThemeMode();
+  const { isDark, toggleTheme } = useThemeMode();
   const {
     session,
     projectEpoch,
@@ -506,6 +509,21 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     setDrawerOpen(true);
   }, []);
 
+  const scrollToRepairs = useCallback(() => {
+    document.getElementById('ci-repair')?.scrollIntoView({ block: 'start' });
+  }, []);
+
+  const handleViewRepairs = useCallback(() => {
+    setDrawerOpen(false);
+    scrollToRepairs();
+  }, [scrollToRepairs]);
+
+  // 从测试任务跳转到「修复记录」时，内容异步加载完成后再定位。
+  const loadedRunId = report?.run.id ?? null;
+  useEffect(() => {
+    if (loadedRunId !== null && !loading && hash === '#ci-repair') scrollToRepairs();
+  }, [loadedRunId, loading, hash, scrollToRepairs]);
+
   const handleInspectSymbol = useCallback((repoId: number, sid: string) => {
     setSymbolDrawerRepoId(repoId);
     setSymbolDrawerSid(sid);
@@ -545,11 +563,11 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
       return (
         <Card>
           <Empty
-            description="当前项目还没有任何构建报告，前往变更回归发起第一次任务吧"
+            description="当前项目还没有测试报告，前往智能回归发起第一次任务吧"
             style={{ padding: '40px 0' }}
           >
             <Button type="primary" onClick={() => navigate('/regression')}>
-              前往变更回归
+              前往智能回归
             </Button>
           </Empty>
         </Card>
@@ -573,7 +591,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
                 ? '该只读分享链接可能已过期、不存在或格式不正确。'
                 : errorStatus === 403
                   ? '该运行记录不属于当前体验沙箱，请查看本沙箱的最新运行报告。'
-                  : '请确认运行 ID 是否正确，或前往执行中心查看历史运行列表。'
+                  : '请确认运行 ID 是否正确，或前往测试任务查看历史运行。'
             }
             extra={
               readonly ? (
@@ -585,7 +603,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
                   <Button type="primary" onClick={() => navigate('/runs/latest/report')}>
                     查看最新报告
                   </Button>
-                  <Button onClick={() => navigate('/runs')}>前往执行中心</Button>
+                  <Button onClick={() => navigate(TASKS_PATH)}>前往测试任务</Button>
                 </Space>
               )
             }
@@ -602,7 +620,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         jobContext={readonly ? null : jobContext}
         onBackToGroup={
           !readonly && parsedGroupId !== null
-            ? () => navigate(`/build-groups/${parsedGroupId}`)
+            ? () => navigate(`${TASKS_PATH}/${parsedGroupId}`)
             : undefined
         }
         exportingMd={exportingMd}
@@ -650,26 +668,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
               ) : null}
             </div>
             <div className="tool">
-              <span className="pill">只读</span>
-              <div className="tones" role="group" aria-label="重点色">
-                {(
-                  [
-                    { key: 'sea', label: '海蓝', cssVar: 'var(--sea)' },
-                    { key: 'petrol', label: '深青', cssVar: 'var(--petrol)' },
-                    { key: 'graphite', label: '石墨灰', cssVar: 'var(--graphite)' },
-                  ] as const
-                ).map((item) => (
-                  <Tooltip key={item.key} title={item.label}>
-                    <button
-                      type="button"
-                      aria-label={item.label}
-                      aria-pressed={tone === item.key}
-                      style={{ color: item.cssVar }}
-                      onClick={() => setTone(item.key)}
-                    />
-                  </Tooltip>
-                ))}
-              </div>
+              <StatusBadge compact status="neutral" label="只读模式" />
               <Tooltip title={isDark ? '切换浅色' : '切换深色'}>
                 <button
                   type="button"
@@ -703,6 +702,9 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         runId={report?.run.id ?? parsedRunId}
         resultId={selectedResultId}
         ciFiles={readonly ? undefined : report?.ci?.files}
+        repairs={report?.repairs}
+        heals={pickResultHeals(report, selectedResultId)}
+        onViewRepairs={report?.ci ? handleViewRepairs : undefined}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
       />

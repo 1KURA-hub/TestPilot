@@ -220,7 +220,7 @@ export function EngineeringKnowledgePanel({ mode }: { mode: 'symbols' | 'syncs' 
   if (isGuest) {
     return (
       <div className="empty">
-        <div className="mb">免登录模式仅开放内置 RAG 业务资料体验</div>
+        <div className="mb">免登录模式仅可查看业务资料</div>
         <div className="sm muted">
           登录正式账号并接入 GitHub 仓库后，可精确检索 Fixture、PO、清理证据与同步快照。
         </div>

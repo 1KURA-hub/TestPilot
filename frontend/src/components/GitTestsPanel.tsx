@@ -1,6 +1,7 @@
 import { Alert, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TASKS_PATH } from '../config/routes';
 import { apiClient, type ApiSchemas } from '../api/client';
 import { useSession } from '../contexts/SessionContext';
 import { StudioIcon } from './StudioIcon';
@@ -193,8 +194,8 @@ export function GitTestsPanel() {
   if (isGuest) {
     return (
       <div className="empty">
-        <div className="mb">免登录模式仅开放内置平台 DSL 用例演示</div>
-        <div className="sm muted">登录正式账号并接入 GitHub 仓库后可查看只读 Git 测试索引。</div>
+        <div className="mb">免登录模式暂不支持查看外部仓库的测试用例</div>
+        <div className="sm muted">登录正式账号并接入 GitHub 仓库后可查看测试用例。</div>
       </div>
     );
   }
@@ -293,7 +294,7 @@ export function GitTestsPanel() {
         <label className="input" style={{ minWidth: 220 }}>
           <StudioIcon name="search" size={14} />
           <input
-            aria-label="搜索 Git 用例"
+            aria-label="搜索测试用例"
             placeholder="搜索名称、路径或 test_id"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -343,7 +344,7 @@ export function GitTestsPanel() {
         <button className="btn mini" onClick={() => navigate('/regression?repoId=' + selectedRepoId)}>
           {queued.length ? '已提交 #' + queued.join('、#') + ' · 查看进度' : '任务进度'}
         </button>
-        <button className="btn mini" onClick={() => navigate('/build-groups')}>历史报告</button>
+        <button className="btn mini" onClick={() => navigate(TASKS_PATH)}>历史报告</button>
       </div>
       {error ? (
         <div className="mb">
@@ -352,9 +353,9 @@ export function GitTestsPanel() {
       ) : null}
 
       {loadingTests && tests.length === 0 ? (
-        <div className="empty">正在加载 Git 测试索引...</div>
+        <div className="empty">正在加载测试用例...</div>
       ) : tests.length === 0 ? (
-        <div className="empty">暂无匹配的 Git 用例（可尝试切换历史版本或检查仓库同步状态）</div>
+        <div className="empty">暂无匹配的测试用例（可尝试切换历史版本或检查仓库同步状态）</div>
       ) : (
         tests.map((item) => {
           const cleanupMeta =

@@ -98,7 +98,7 @@ export function AnalysisPanel({
         onUpdated?.({ ...analysis, clusters: nextClusters });
         setModalCluster(null);
         void refreshSession();
-        void message.success(`已写入 RAG 知识库 #${data.kb_doc_id}`);
+        void message.success(`已写入知识库 #${data.kb_doc_id}`);
       }
     } finally {
       setWritingKb(false);
@@ -238,7 +238,7 @@ export function AnalysisPanel({
                       className="link"
                       onClick={() => openWriteKbModal(cluster)}
                     >
-                      写入 RAG 知识库
+                      写入知识库
                       <StudioIcon name="plus" size={14} />
                     </button>
                   )}
@@ -314,7 +314,7 @@ export function AnalysisPanel({
       ) : null}
 
       <Modal
-        title={modalCluster ? `写入 RAG 知识库 · 根因簇 ${modalCluster.cluster_id}` : '写入 RAG 知识库'}
+        title={modalCluster ? `写入知识库 · 根因簇 ${modalCluster.cluster_id}` : '写入知识库'}
         open={Boolean(modalCluster)}
         onCancel={() => setModalCluster(null)}
         onOk={() => void handleConfirmWriteKb()}

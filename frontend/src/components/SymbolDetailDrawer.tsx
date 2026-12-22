@@ -1,6 +1,7 @@
 import { Alert, App as AntdApp, Checkbox, Drawer, Input, Tooltip } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { DESIGN_PATH, TASKS_PATH } from '../config/routes';
 import { apiClient, type ApiSchemas } from '../api/client';
 import { useSession } from '../contexts/SessionContext';
 import {
@@ -588,7 +589,7 @@ export function SymbolDetailDrawer({
                             className="btn mini"
                             onClick={() => {
                               onClose();
-                              navigate(`/scenarios/${pub.scenario_id}`);
+                              navigate(`${DESIGN_PATH}/${pub.scenario_id}`);
                             }}
                             style={{
                               padding: '3px 9px',
@@ -703,7 +704,7 @@ export function SymbolDetailDrawer({
                                         className="font-mono"
                                         onClick={() => {
                                           onClose();
-                                          navigate(`/build-groups/${reg.group_id}`);
+                                          navigate(`${TASKS_PATH}/${reg.group_id}`);
                                         }}
                                         style={{
                                           padding: '1px 6px',
@@ -715,7 +716,7 @@ export function SymbolDetailDrawer({
                                           fontSize: 11,
                                         }}
                                       >
-                                        构建组 #{reg.group_id}
+                                        测试任务 #{reg.group_id}
                                       </button>
                                       {reg.run_id ? (
                                         <button
