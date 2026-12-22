@@ -9,8 +9,8 @@ import {
   CLEANUP_STATUS_META,
   formatShortSha,
   safeGithubUrl,
-  SymbolDetailDrawer,
-} from './SymbolDetailDrawer';
+} from './symbolUtils';
+import { SymbolDetailDrawer } from './SymbolDetailDrawer';
 
 type RepositoryView = ApiSchemas['RepositoryView'];
 type Entry = ApiSchemas['Entry'];

@@ -1,62 +1,44 @@
 import { Alert } from 'antd';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
-import { StudioIcon } from '../StudioIcon';
+import { useSession } from '../../contexts/SessionContext';
+import '../scenarios/design.css';
 import type { ScenarioDetail } from '../scenarios/scenarioUtils';
+import { ActionButton, MetaList, TechDetails } from '../ui';
 import { GenerationView } from './GenerationView';
 import {
-  analyzePlaywrightSymbols,
   describeAvailabilityReason,
+  extractGenerationApiError,
   extractScenarioApiError,
-  formatShortSha,
   isAbortError,
   type GenerationAvailability,
   type GenerationDetail,
 } from './generationUtils';
-import type { RepositoryView } from '../scenarios/scenarioUtils';
 
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422] });
 
 export interface ScenarioGenerationSectionProps {
   scenario: ScenarioDetail;
   repoName?: string;
-  activeRoot?: RepositoryView['roots'][number] | null;
-  canConfirm: boolean;
-  onOpenNativeConfirm: () => void;
+  onBackToReview: () => void;
+  /** 只读或场景已过期时不提供 */
+  onEdit?: () => void;
   onInspectSymbol: (repoId: number, sid: string) => void;
 }
-
-const sectionCardStyle: React.CSSProperties = {
-  background: 'var(--bg-card)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 12,
-  padding: 18,
-  display: 'grid',
-  gap: 14,
-};
-
-const insetStyle: React.CSSProperties = {
-  background: 'var(--bg-inset)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 10,
-  padding: '10px 12px',
-};
 
 export function ScenarioGenerationSection({
   scenario,
   repoName,
-  activeRoot,
-  canConfirm,
-  onOpenNativeConfirm,
+  onBackToReview,
+  onEdit,
   onInspectSymbol,
 }: ScenarioGenerationSectionProps) {
   const navigate = useNavigate();
+  const { isReadOnly } = useSession();
   const { id: scenarioId, current, request, stale } = scenario;
   const design = current.evidence.design;
-  const isPlaywright = request.framework === 'playwright';
-  const frameworkLabel = isPlaywright ? 'Playwright' : 'pytest';
 
   const [availability, setAvailability] = useState<GenerationAvailability | null>(null);
   const [loadingAvail, setLoadingAvail] = useState(false);
@@ -67,7 +49,7 @@ export function ScenarioGenerationSection({
   const [genError, setGenError] = useState<string | null>(null);
 
   const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<{ status?: number; message: string } | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
   const [replayedMsg, setReplayedMsg] = useState<string | null>(null);
 
   const seqRef = useRef(0);
@@ -78,7 +60,7 @@ export function ScenarioGenerationSection({
     setLoadingGen(true);
     setGenError(null);
     try {
-      const { data, response } = await scopedClient.GET('/api/v1/generations/{id}', {
+      const { data, error: apiError, response } = await scopedClient.GET('/api/v1/generations/{id}', {
         params: { path: { id: genId } },
         signal,
       });
@@ -89,7 +71,7 @@ export function ScenarioGenerationSection({
       } else {
         setGenDetail(null);
         setGenError(
-          await extractScenarioApiError(response, `加载生成任务 #${genId} 详情失败`),
+          extractScenarioApiError(apiError, `加载生成任务 #${genId} 失败`),
         );
       }
     } catch (err) {
@@ -111,12 +93,14 @@ export function ScenarioGenerationSection({
     const controller = new AbortController();
     abortRef.current = controller;
     setLoadingAvail(true);
+    // 可能中止了正在进行的结果加载，被中止的请求不会复位自己的状态
+    setLoadingGen(false);
     setAvailError(null);
     setGenError(null);
     setReplayedMsg(null);
     setStartError(null);
     try {
-      const { data, response } = await scopedClient.GET(
+      const { data, error: apiError, response } = await scopedClient.GET(
         '/api/v1/scenarios/{id}/generations',
         {
           params: { path: { id: scenarioId } },
@@ -142,11 +126,11 @@ export function ScenarioGenerationSection({
         setGenDetail(null);
         setAvailError({
           status: response.status,
-          message: await extractScenarioApiError(
-            response,
+          message: extractScenarioApiError(
+            apiError,
             response.status === 403
-              ? '无权限查询原生测试生成状态'
-              : '加载原生测试生成可用性失败',
+              ? '当前账号没有权限查看验证状态'
+              : '加载验证状态失败，请稍后重试',
           ),
         });
       }
@@ -155,7 +139,7 @@ export function ScenarioGenerationSection({
       if (seq === seqRef.current) {
         setAvailability(null);
         setGenDetail(null);
-        setAvailError({ message: '网络异常，无法查询原生测试生成状态' });
+        setAvailError({ message: '网络异常，无法加载验证状态' });
       }
     } finally {
       if (seq === seqRef.current && !controller.signal.aborted) {
@@ -170,6 +154,7 @@ export function ScenarioGenerationSection({
       seqRef.current += 1;
       abortRef.current?.abort();
       startAbortRef.current?.abort();
+      setStarting(false);
     };
   }, [loadAvailability, current.version, stale]);
 
@@ -183,7 +168,7 @@ export function ScenarioGenerationSection({
     startAbortRef.current = controller;
     setStarting(true);
     try {
-      const { data, response } = await scopedClient.POST(
+      const { data, error: apiError, response } = await scopedClient.POST(
         '/api/v1/scenarios/{id}/generations',
         {
           params: { path: { id: scenarioId } },
@@ -201,60 +186,40 @@ export function ScenarioGenerationSection({
         );
         if (isReplay) {
           setReplayedMsg(
-            `已幂等重放现有生成任务 #${data.id}（同确认版本 v${current.version} 不会创建重复任务）。`,
+            `已返回现有的生成任务 #${data.id}，同一版本不会重复创建。`,
           );
         } else {
           setReplayedMsg(
-            `已创建生成任务 #${data.id}，当前等候受信 CI Runner 领取。`,
+            `已创建生成任务 #${data.id}，等待仓库 CI 开始。`,
           );
         }
       } else {
-        setStartError({
-          status: response.status,
-          message: await extractScenarioApiError(
-            response,
+        setStartError(
+          extractGenerationApiError(
+            apiError,
             response.status === 403
-              ? '当前场景未获原生生成授权，禁止发起生成'
+              ? '该场景没有授权生成测试代码'
               : response.status === 409
-                ? '审批版本已变更、框架不支持或知识快照已过期，请刷新后核查'
-                : `发起 ${frameworkLabel} 原生生成失败`,
+                ? '场景或知识版本已更新，请刷新后再试'
+                : '生成请求提交失败，请稍后重试',
           ),
-        });
+        );
       }
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted) return;
-      setStartError({ message: '网络异常，无法发起生成任务' });
+      setStartError('网络异常，无法发起生成任务');
     } finally {
       if (!controller.signal.aborted) setStarting(false);
     }
   };
 
-  const selectedDeps = useMemo(() => {
-    const ids = new Set(design?.symbol_ids ?? []);
-    return current.evidence.symbols.filter((s) => ids.has(s.sid));
-  }, [design?.symbol_ids, current.evidence.symbols]);
-
-  const playwrightCapability = useMemo(() => {
-    if (!isPlaywright) return null;
-    return analyzePlaywrightSymbols(
-      current.evidence.symbols,
-      design?.symbol_ids,
-      activeRoot?.cleanup,
-    );
-  }, [isPlaywright, current.evidence.symbols, design?.symbol_ids, activeRoot?.cleanup]);
-
-  const reasonItems = useMemo(
-    () =>
-      (Array.isArray(availability?.reasons) ? availability.reasons : []).map((code) =>
-        describeAvailabilityReason(code, request.framework),
-      ),
-    [availability?.reasons, request.framework],
+  // 场景过期后其他条件无从处理，只说明需要重新设计
+  const isStale = stale || (availability?.reasons.includes('stale') ?? false);
+  const reasons = (isStale ? ['stale'] : (availability?.reasons ?? [])).map(describeAvailabilityReason);
+  const selectedSymbols = current.evidence.symbols.filter((item) =>
+    design?.symbol_ids.includes(item.sid),
   );
-
-  const hasAuthReason = Boolean(
-    Array.isArray(availability?.reasons) &&
-      availability.reasons.includes('native_generation_not_authorized'),
-  );
+  const canStart = Boolean(availability?.enabled) && !isReadOnly;
 
   const handleRefreshGeneration = useCallback(() => {
     const genId = genDetail?.id ?? availability?.generation_id;
@@ -263,348 +228,174 @@ export function ScenarioGenerationSection({
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+      // 可能中止了正在进行的条件检查
+      setLoadingAvail(false);
       void loadGeneration(genId, seq, controller.signal);
     } else {
       void loadAvailability();
     }
   }, [genDetail?.id, availability?.generation_id, loadGeneration, loadAvailability]);
 
-  return (
-    <section style={sectionCardStyle} data-testid="scenario-generation-section">
-      <div className="between wrap" style={{ gap: 10, alignItems: 'flex-start' }}>
-        <div className="stack gap4 min grow">
-          <div className="row wrap gap6">
-            <h3 className="row gap6">
-              <StudioIcon name="terminal" size={16} />
-              {frameworkLabel} 原生测试生成与隔离验证
-            </h3>
-            {isPlaywright ? (
-              <span className="pill tiny font-mono">新增 UI 测试（独立文件）</span>
-            ) : null}
-            {availability ? (
-              availability.enabled ? (
-                <span className="pill ok tiny">已就绪</span>
-              ) : (
-                <span className="pill warn tiny">功能关闭</span>
-              )
-            ) : loadingAvail ? (
-              <span className="pill tiny">检查中...</span>
-            ) : null}
-          </div>
-          <div className="hint">
-            {isPlaywright
-              ? '仅新增独立 Playwright 测试文件并复用现有自定义 test、Fixture、Page Object 与组件，不修改已有 PO/配置/定位器。已有失败脚本修复请前往测试任务的 CI 自动修复。'
-              : '仅在场景经审核确认并冻结原生生成意图后，才允许向受信 CI Runner 下发任务。平台不执行仓库脚本，也不保留第二份测试源码。'}
-          </div>
-        </div>
-
-        <div className="row wrap gap6">
-          {isPlaywright ? (
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => navigate(TASKS_PATH)}
-            >
-              <StudioIcon name="heal" size={13} />
-              已有脚本修复
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="btn sm"
-            disabled={loadingAvail}
-            onClick={() => void loadAvailability()}
-          >
-            <StudioIcon name="refresh" size={13} />
-            刷新条件
-          </button>
-          {availability?.generation_id ? (
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => navigate(`/generations/${availability.generation_id}`)}
-            >
-              <StudioIcon name="out" size={13} />
-              查看任务 #{availability.generation_id}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="btn primary sm"
-            disabled={!availability?.enabled || starting || loadingAvail}
-            onClick={() => void handleStartOrReplay()}
-          >
-            <StudioIcon name="play" size={13} />
-            {starting
-              ? '提交中...'
-              : availability?.generation_id
-                ? '重放生成任务（幂等）'
-                : `发起 ${frameworkLabel} 原生生成`}
-          </button>
-        </div>
-      </div>
-
-      {/* Engineering version, target directory and existing dependencies summary */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 10,
-        }}
-      >
-        <div style={insetStyle}>
-          <div className="tiny muted">工程版本</div>
-          <div className="sm font-mono bold" style={{ marginTop: 4 }}>
-            {repoName ?? `Repo #${scenario.repository_id}`} · 快照 #{scenario.snapshot_id}
-          </div>
-          <div className="tiny muted font-mono" style={{ marginTop: 2 }}>
-            {request.framework} · {formatShortSha(request.commit_sha)}
-          </div>
-        </div>
-        <div style={insetStyle}>
-          <div className="tiny muted">目标目录与文件</div>
-          <div className="sm font-mono bold" style={{ marginTop: 4, wordBreak: 'break-all' }}>
-            {request.target_path}
-          </div>
-          <div className="tiny muted font-mono" style={{ marginTop: 2 }}>
-            测试根：{request.root}
-          </div>
-        </div>
-        <div style={insetStyle}>
-          <div className="tiny muted">现有依赖封装</div>
-          <div className="row wrap gap4" style={{ marginTop: 6 }}>
-            {selectedDeps.length === 0 ? (
-              <span className="tiny muted">暂未选用符号依赖</span>
-            ) : (
-              selectedDeps.slice(0, 6).map((s) => (
-                <button
-                  key={s.sid}
-                  type="button"
-                  className="pill tiny font-mono"
-                  style={{ cursor: 'pointer', background: 'var(--bg-card)' }}
-                  onClick={() => onInspectSymbol(scenario.repository_id, s.sid)}
-                >
-                  {s.name}
-                </button>
-              ))
-            )}
-            {selectedDeps.length > 6 ? (
-              <span className="tiny muted">+{selectedDeps.length - 6}</span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      {/* Playwright Reusable Entry / PO / Component / Data Helper Capability Check */}
-      {isPlaywright && playwrightCapability ? (
-        <div
-          data-testid="playwright-section-capabilities"
-          style={{
-            background: 'var(--bg-inset)',
-            border: `1px solid ${playwrightCapability.gaps.length > 0 ? 'var(--heal-border)' : 'var(--border-subtle)'}`,
-            borderRadius: 10,
-            padding: 12,
-            display: 'grid',
-            gap: 10,
-          }}
-        >
-          <div className="between wrap" style={{ gap: 8 }}>
-            <span className="sm bold">Playwright 复用封装与能力核查</span>
-            <span className="tiny muted font-mono">
-              清理策略：{activeRoot?.cleanup ?? '未知'} · 快照 #{scenario.snapshot_id}
-            </span>
-          </div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: 8,
-            }}
-          >
-            {(
-              [
-                ['测试入口 (custom_test)', playwrightCapability.entries],
-                ['自定义 Fixture', playwrightCapability.fixtures],
-                ['页面对象 PO & 组件', [...playwrightCapability.pages, ...playwrightCapability.components]],
-                ['页面动作与数据助手', [...playwrightCapability.methods, ...playwrightCapability.trackMethods]],
-              ] as const
-            ).map(([label, items]) => (
-              <div
-                key={label}
-                style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 8,
-                  padding: '8px 10px',
-                  display: 'grid',
-                  gap: 6,
-                }}
-              >
-                <span className="tiny muted bold">{label}</span>
-                {items.length === 0 ? (
-                  <span className="tiny warn">未识别 / 未选用</span>
-                ) : (
-                  <div className="row wrap gap4">
-                    {Array.from(new Map(items.map((x) => [x.sid, x])).values())
-                      .slice(0, 6)
-                      .map((sym) => (
-                        <button
-                          key={sym.sid}
-                          type="button"
-                          className="pill tiny font-mono"
-                          style={{ cursor: 'pointer', background: 'var(--bg-inset)' }}
-                          onClick={() => onInspectSymbol(scenario.repository_id, sym.sid)}
-                        >
-                          {sym.name}
-                        </button>
-                      ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {playwrightCapability.gaps.length > 0 ? (
-            <div className="stack gap6" data-testid="playwright-capability-gaps">
-              <div className="tiny bold" style={{ color: 'var(--heal-fg)' }}>
-                能力缺口与来源（不绕过 PO 手写定位器，不自动新增公共 PO）：
-              </div>
-              {playwrightCapability.gaps.map((gap, idx) => (
-                <div
-                  key={`${gap.code}-${idx}`}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--heal-border)',
-                    borderRadius: 8,
-                    padding: '8px 10px',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <div className="between wrap" style={{ gap: 6 }}>
-                    <div className="row wrap gap6">
-                      <span className="tiny bold">{gap.title}</span>
-                      {gap.sourcePath ? (
-                        <code className="tiny muted font-mono">{gap.sourcePath}</code>
-                      ) : null}
-                    </div>
-                    {gap.sid ? (
-                      <button
-                        type="button"
-                        className="quiet tiny"
-                        onClick={() => onInspectSymbol(scenario.repository_id, gap.sid!)}
-                      >
-                        查看来源符号
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="tiny muted">{gap.detail}</div>
-                </div>
-              ))}
+  const renderStart = () => {
+    if (loadingAvail && !availability) return <div className="empty">正在检查是否可以生成…</div>;
+    // 页面上方已经说明场景过期并给出操作
+    if (!availability || stale) return null;
+    if (!availability.enabled) {
+      return (
+        <section className="ds-issues" aria-label="暂时不能生成测试">
+          <h3 className="ds-heading" style={{ fontSize: 15 }}>
+            暂时不能生成测试
+          </h3>
+          {reasons.map((reason) => (
+            <div key={reason.code}>
+              <div className="ds-issue-title">{reason.label}</div>
+              <div className="ds-list-sub">{reason.detail}</div>
+            </div>
+          ))}
+          {isReadOnly || isStale ? null : availability.reasons.includes('approval_required') ? (
+            <div>
+              <ActionButton variant="primary" onClick={onBackToReview}>
+                返回审核场景
+              </ActionButton>
+            </div>
+          ) : onEdit && availability.reasons.includes('native_generation_not_authorized') ? (
+            <div>
+              <ActionButton variant="primary" onClick={onEdit}>
+                编辑场景
+              </ActionButton>
             </div>
           ) : null}
+        </section>
+      );
+    }
+    return (
+      <section className="ds-card" aria-label="生成并验证">
+        <div>
+          <h3 className="ds-heading" style={{ fontSize: 15 }}>
+            可以生成测试了
+          </h3>
+          <p className="ds-hint" style={{ marginTop: 6 }}>
+            仓库 CI 会新增一个测试文件并反复验证，不会修改已有文件。通过后可以提交 Draft PR。
+          </p>
         </div>
+        {canStart ? (
+          <div className="ds-actions">
+            <ActionButton variant="primary" loading={starting} onClick={() => void handleStartOrReplay()}>
+              生成并验证
+            </ActionButton>
+          </div>
+        ) : null}
+      </section>
+    );
+  };
+
+  return (
+    <div className="ds-page" style={{ gap: 16 }} data-testid="scenario-generation-section">
+      {current.status === 'confirmed' && !stale ? (
+        <p className="ds-hint">
+          场景内容已确认。确认只代表内容审核完成，测试代码还需要经过 CI 生成和验证。
+        </p>
       ) : null}
 
       {availError ? (
         <Alert
           type="error"
           showIcon
-          message={availError.status === 403 ? '无权限检查生成条件' : '加载生成条件失败'}
+          message={availError.status === 403 ? '没有权限查看验证状态' : '加载验证状态失败'}
           description={availError.message}
-          action={
-            <button type="button" className="btn sm" onClick={() => void loadAvailability()}>
-              重试
-            </button>
-          }
+          action={<ActionButton onClick={() => void loadAvailability()}>重试</ActionButton>}
         />
       ) : null}
-
-      {availability && !availability.enabled && reasonItems.length > 0 ? (
-        <div
-          style={{
-            background: 'var(--bg-inset)',
-            border: '1px solid var(--heal-border)',
-            borderRadius: 10,
-            padding: '10px 12px',
-            display: 'grid',
-            gap: 8,
-          }}
-        >
-          <div className="between wrap" style={{ gap: 8 }}>
-            <span className="sm bold" style={{ color: 'var(--heal-fg)' }}>
-              当前无法发起 {frameworkLabel} 原生生成，原因如下：
-            </span>
-            {hasAuthReason &&
-            canConfirm &&
-            (request.framework === 'pytest' || request.framework === 'playwright') ? (
-              <button
-                type="button"
-                className="btn primary sm"
-                onClick={onOpenNativeConfirm}
-              >
-                <StudioIcon name="check" size={13} />
-                确认并授权生成
-              </button>
-            ) : null}
-          </div>
-          <div className="stack gap6">
-            {reasonItems.map((r) => (
-              <div key={r.code} className="stack gap2">
-                <div className="row wrap gap6">
-                  <span className="sm bold">{r.label}</span>
-                  <code className="tiny font-mono">{r.code}</code>
-                </div>
-                <div className="tiny muted">{r.detail}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {replayedMsg ? <Alert type="success" showIcon message={replayedMsg} /> : null}
-
       {startError ? (
         <Alert
           type="error"
           showIcon
-          message={startError.status === 403 ? '未获原生生成授权' : '发起生成失败'}
-          description={startError.message}
-          action={
-            <button type="button" className="btn sm" onClick={() => void loadAvailability()}>
-              刷新状态
-            </button>
-          }
+          message="生成失败"
+          description={startError}
+          action={<ActionButton onClick={() => void loadAvailability()}>刷新状态</ActionButton>}
         />
       ) : null}
-
       {genError ? (
         <Alert
           type="error"
           showIcon
-          message="加载生成任务详情失败"
+          message="加载验证结果失败"
           description={genError}
-          action={
-            <button type="button" className="btn sm" onClick={handleRefreshGeneration}>
-              重试
-            </button>
-          }
+          action={<ActionButton onClick={handleRefreshGeneration}>重试</ActionButton>}
         />
       ) : null}
+      {replayedMsg ? <Alert type="success" showIcon message={replayedMsg} /> : null}
 
-      {loadingGen && !genDetail ? (
-        <div className="empty">正在加载生成任务 #{availability?.generation_id}...</div>
-      ) : genDetail ? (
+      {genDetail ? (
         <GenerationView
           detail={genDetail}
           repoName={repoName}
           refreshing={loadingGen}
           embedded
           onRefresh={handleRefreshGeneration}
-          onUpdated={(next) => setGenDetail(next)}
+          onUpdated={setGenDetail}
           onInspectSymbol={onInspectSymbol}
         />
-      ) : null}
-    </section>
+      ) : loadingGen ? (
+        <div className="empty">正在加载验证结果…</div>
+      ) : genError ? null : (
+        renderStart()
+      )}
+
+      <div className="ds-folds">
+        <TechDetails title="生成条件">
+          <div className="ds-field" style={{ gap: 12 }}>
+            <MetaList
+              dense
+              columns={2}
+              items={[
+                {
+                  label: '仓库与知识版本',
+                  value: `${repoName ?? `#${scenario.repository_id}`} · 快照 #${scenario.snapshot_id}`,
+                  mono: true,
+                },
+                { label: '测试框架', value: request.framework, mono: true },
+                { label: '目标文件', value: request.target_path, mono: true },
+                {
+                  label: '不满足的条件',
+                  value: (availability?.reasons ?? []).join('、'),
+                  mono: true,
+                },
+              ]}
+            />
+            {selectedSymbols.length > 0 ? (
+              <div className="ds-row">
+                <span className="ds-list-sub">使用的测试封装</span>
+                {selectedSymbols.map((item) => (
+                  <button
+                    key={item.sid}
+                    type="button"
+                    className="ds-text-button"
+                    onClick={() => onInspectSymbol(scenario.repository_id, item.sid)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="ds-row">
+              <ActionButton size="small" loading={loadingAvail} onClick={() => void loadAvailability()}>
+                重新检查条件
+              </ActionButton>
+              {canStart && availability?.generation_id ? (
+                <ActionButton size="small" loading={starting} onClick={() => void handleStartOrReplay()}>
+                  重新提交生成请求
+                </ActionButton>
+              ) : null}
+              {request.framework === 'playwright' ? (
+                <ActionButton size="small" onClick={() => navigate(TASKS_PATH)}>
+                  修复已有脚本
+                </ActionButton>
+              ) : null}
+            </div>
+          </div>
+        </TechDetails>
+      </div>
+    </div>
   );
 }

@@ -11,7 +11,7 @@ import {
   type NativeIntent,
   type PlaywrightIntent,
 } from './generationUtils';
-import { matchesDiscoveryPattern, type RepositoryView } from '../scenarios/scenarioUtils';
+import { validateTargetPath, type RepositoryView } from '../scenarios/scenarioUtils';
 
 type Entry = ApiSchemas['Entry'];
 
@@ -274,29 +274,27 @@ export function NativeIntentModal({
     return raw || null;
   }, [design]);
 
-  const pwTargetPathError = useMemo(() => {
-    if (!isPlaywright) return null;
-    if (!request.target_path.endsWith('.ts')) {
-      return `目标文件路径 ${request.target_path} 必须以 .ts 结尾`;
-    }
-    if (activeRoot && !matchesDiscoveryPattern(request.target_path, activeRoot.discovery)) {
-      return `目标文件路径不匹配测试根发现规则（${activeRoot.discovery.join(', ')}）`;
-    }
+  // 场景创建后不能修改目标文件，路径不可用时只能重新设计
+  const targetPathError = useMemo(() => {
+    const problem = activeRoot
+      ? validateTargetPath(request.target_path, request.framework, activeRoot)
+      : null;
+    if (problem) return `${problem}请重新设计并更换文件路径。`;
     const existing = [...tests, ...ev.symbols].find((s) => s.path === request.target_path);
     if (existing) {
-      return `目标路径 ${request.target_path} 已存在文件（原生生成仅新增独立 UI 测试，不覆盖已有脚本或 PO）`;
+      return `${request.target_path} 已存在。生成的测试只能写入新文件，请重新设计并更换文件路径。`;
     }
     return null;
-  }, [isPlaywright, request.target_path, activeRoot, tests, ev.symbols]);
+  }, [request.target_path, request.framework, activeRoot, tests, ev.symbols]);
 
   const expectationMismatchWarning = isPlaywright
     ? !design || design.expectations.length !== 1 || !designSingleExpected
-      ? '后端要求场景设计包含唯一一条非空期望（如 "7" 或 "已发布"），当前 expectations 不满足该条件。请先点击「编辑设计」调整后再授权生成。'
+      ? '目前只支持一条预期结果（如「7」或「已发布」）。请先点击「编辑设计」调整。'
       : null
     : design && design.expectations.length > 0 && designExpectedStatus === null
-      ? '后端要求场景设计包含唯一一条纯 HTTP 状态码期望（如 "404"），当前 expectations 不满足该条件。请先点击「编辑设计」调整后再授权生成。'
+      ? '目前只支持一条预期结果，且内容必须是 HTTP 状态码（如 404）。请先点击「编辑设计」调整。'
       : !design || design.expectations.length === 0
-        ? '当前场景缺少期望定义，请先编辑设计。'
+        ? '场景还没有预期结果，请先点击「编辑设计」补充。'
         : null;
 
   const loadTests = useCallback(async () => {
@@ -306,7 +304,7 @@ export function NativeIntentModal({
     setLoadingTests(true);
     setTestsError(null);
     try {
-      const { data, response } = await scopedClient.GET('/api/v1/repositories/{rid}/tests', {
+      const { data, error: apiError, response } = await scopedClient.GET('/api/v1/repositories/{rid}/tests', {
         params: {
           path: { rid: scenario.repository_id },
           query: {
@@ -325,13 +323,13 @@ export function NativeIntentModal({
       } else {
         setTests([]);
         setTestsError(
-          await extractScenarioApiError(response, '加载同快照下的存量回归测试失败，请重试'),
+          extractScenarioApiError(apiError, '请稍后重试'),
         );
       }
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted) return;
       setTests([]);
-      setTestsError('网络异常，无法加载关联回归测试');
+      setTestsError('网络异常，请稍后重试');
     } finally {
       if (!controller.signal.aborted) setLoadingTests(false);
     }
@@ -480,42 +478,42 @@ export function NativeIntentModal({
     let nativePayload: NativeIntent | PlaywrightIntent;
 
     if (isPlaywright) {
-      if (pwTargetPathError) {
-        setValidationError(pwTargetPathError);
+      if (targetPathError) {
+        setValidationError(targetPathError);
         return;
       }
       if (!pwEntrySid) {
-        setValidationError('请选择自定义 test 入口 (entry)');
+        setValidationError('请选择测试入口');
         return;
       }
       if (!pwFixtureSid) {
-        setValidationError('请选择页面 Fixture');
+        setValidationError('请选择页面夹具');
         return;
       }
       if (!pwPageSid) {
-        setValidationError('请选择页面对象 Page Object');
+        setValidationError('请选择页面对象');
         return;
       }
       if (pwAmbiguousPages.some((p) => p.sid === pwPageSid)) {
-        setValidationError('所选页面对象存在同名歧义，请先在仓库中核查唯一来源');
+        setValidationError('有多个同名的页面对象，请先在仓库中改名');
         return;
       }
       if (!pwMethodSid) {
-        setValidationError('当前页面对象/组件缺少可用页面动作 (method)，禁止绕过 PO 手写定位器');
+        setValidationError('请选择页面操作');
         return;
       }
       if (Boolean(pwDataFixtureSid) !== Boolean(pwTrackSid)) {
-        setValidationError('数据助手 Fixture 与资源跟踪清理方法 (track) 必须成对绑定');
+        setValidationError('测试数据夹具和数据清理方法需要同时选择');
         return;
       }
       if (requiresTracking && (!pwDataFixtureSid || !pwTrackSid)) {
         setValidationError(
-          `当前测试根清理策略为 ${activeRoot?.cleanup}（非只读），必须绑定数据助手与 track 清理方法`,
+          '这个测试目录会写入数据，必须选择测试数据夹具和数据清理方法',
         );
         return;
       }
       if (!regressionSid) {
-        setValidationError('请选择依赖所选入口与 Fixture 的关联 UI 回归流程');
+        setValidationError('请选择关联的已有 UI 测试');
         return;
       }
       const expResult = validateNativeIntentArgValue(pwExpected, pwExpectedType);
@@ -528,7 +526,7 @@ export function NativeIntentModal({
         const row = pwArgs[i]!;
         const valResult = validateNativeIntentArgValue(row.value, row.valueType);
         if (!valResult.valid) {
-          setValidationError(`位置参数第 ${i + 1} 项：${valResult.error}`);
+          setValidationError(`第 ${i + 1} 个参数：${valResult.error}`);
           return;
         }
         parsedPosArgs.push(valResult.value);
@@ -549,19 +547,19 @@ export function NativeIntentModal({
       };
     } else {
       if (!fixtureSid) {
-        setValidationError('请选择要复用的 Fixture');
+        setValidationError('请选择测试夹具');
         return;
       }
       if (!clientSid) {
-        setValidationError('请选择要复用的客户端类');
+        setValidationError('请选择接口客户端');
         return;
       }
       if (!methodSid) {
-        setValidationError('请选择属于所选客户端类的调用方法');
+        setValidationError('请选择调用方法');
         return;
       }
       if (!regressionSid) {
-        setValidationError('请选择依赖该 Fixture 的关联回归测试');
+        setValidationError('请选择关联的已有测试');
         return;
       }
       if (expectedStatus === null || expectedStatus < 100 || expectedStatus > 599) {
@@ -575,7 +573,7 @@ export function NativeIntentModal({
         const row = args[i]!;
         const keyErr = validateNativeIntentArgKey(row.key);
         if (keyErr) {
-          setValidationError(`参数第 ${i + 1} 行：${keyErr}`);
+          setValidationError(`第 ${i + 1} 个参数：${keyErr}`);
           return;
         }
         const trimmedKey = row.key.trim();
@@ -609,7 +607,7 @@ export function NativeIntentModal({
     submitAbortRef.current = controller;
     setSubmitting(true);
     try {
-      const { data, response } = await scopedClient.POST('/api/v1/scenarios/{id}/review', {
+      const { data, error: apiError, response } = await scopedClient.POST('/api/v1/scenarios/{id}/review', {
         params: { path: { id: scenario.id } },
         body: {
           version: current.version,
@@ -626,17 +624,17 @@ export function NativeIntentModal({
         const isConflict = response.status === 409;
         setSubmitError({
           conflict: isConflict,
-          message: await extractScenarioApiError(
-            response,
+          message: extractScenarioApiError(
+            apiError,
             isConflict
-              ? '审核版本已变更，或授权意图与已审核设计/符号签名不匹配，请刷新后重试'
-              : '授权确认失败，请检查输入项',
+              ? '场景已被修改，或所选内容与场景不一致，请刷新后重试。'
+              : '请检查填写内容后重试。',
           ),
         });
       }
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted) return;
-      setSubmitError({ conflict: false, message: '网络异常，无法提交授权确认' });
+      setSubmitError({ conflict: false, message: '网络异常，请稍后重试。' });
     } finally {
       if (!controller.signal.aborted) setSubmitting(false);
     }
@@ -648,7 +646,7 @@ export function NativeIntentModal({
   const isOkDisabled = isPlaywright
     ? submitting ||
       Boolean(expectationMismatchWarning) ||
-      Boolean(pwTargetPathError) ||
+      Boolean(targetPathError) ||
       pwEntryOptions.length === 0 ||
       pwFixtureOptions.length === 0 ||
       pwPageOptions.length === 0 ||
@@ -658,6 +656,7 @@ export function NativeIntentModal({
       regressionOptions.length === 0
     : submitting ||
       Boolean(expectationMismatchWarning) ||
+      Boolean(targetPathError) ||
       fixtureOptions.length === 0 ||
       clientOptions.length === 0 ||
       methodOptions.length === 0 ||
@@ -666,14 +665,12 @@ export function NativeIntentModal({
   return (
     <Modal
       title={
-        isPlaywright
-          ? `确认并授权 Playwright 原生生成 · Scenario #${scenario.id} (v${current.version})`
-          : `确认并授权 pytest 原生生成 · Scenario #${scenario.id} (v${current.version})`
+        `确认并授权生成${isPlaywright ? ' UI 自动化测试' : '接口测试'} · 场景 #${scenario.id}`
       }
       open={open}
       onCancel={onClose}
       width={720}
-      okText="确认并冻结生成意图"
+      okText="确认并授权"
       cancelText="取消"
       confirmLoading={submitting}
       okButtonProps={{ disabled: isOkDisabled }}
@@ -684,35 +681,36 @@ export function NativeIntentModal({
           <div className="hint">
             {isPlaywright ? (
               <>
-                <span className="pill tiny font-mono" style={{ marginRight: 6 }}>
-                  新增 UI 测试
-                </span>
-                受信 CI Runner 仅通过白名单 TypeScript AST 模板新增独立测试文件（
+                仓库 CI 会按下面的选择新增测试文件{' '}
                 <code className="font-mono">{request.target_path}</code>
-                ），复用现有自定义 test、Fixture、Page Object 与组件，不修改已有 PO/配置/定位器。已有脚本修复请走测试任务的 CI 自动修复。
+                ，复用已有的页面对象和测试夹具，不修改已有文件。
               </>
             ) : (
               <>
-                受信 CI Runner 仅会将此处审核冻结的结构化意图通过白名单 Python AST 模板转换为新增测试文件（目标路径{' '}
-                <code className="font-mono">{request.target_path}</code>）。平台不接收源码，也不执行测试。
+                仓库 CI 会按下面的选择新增测试文件{' '}
+                <code className="font-mono">{request.target_path}</code>
+                ，不修改已有文件。平台不接收源码，也不执行测试。
               </>
             )}
           </div>
 
           {expectationMismatchWarning ? (
-            <Alert type="warning" showIcon message="期望格式不满足原生生成约束" description={expectationMismatchWarning} />
+            <Alert type="warning" showIcon message="这项预期暂不支持自动生成" description={expectationMismatchWarning} />
           ) : null}
 
-          {pwTargetPathError ? (
-            <Alert type="error" showIcon message="目标路径校验未通过" description={pwTargetPathError} />
+          {targetPathError ? (
+            <Alert type="error" showIcon message="目标文件路径不可用" description={targetPathError} />
           ) : null}
 
-          {!isPlaywright && (fixtureOptions.length === 0 || clientOptions.length === 0) ? (
+          {!isPlaywright &&
+          (fixtureOptions.length === 0 ||
+            clientOptions.length === 0 ||
+            (selectedClient && methodOptions.length === 0)) ? (
             <Alert
               type="warning"
               showIcon
-              message="缺少必需的授权依赖符号"
-              description="当前场景设计选中的符号 (symbol_ids) 中必须至少包含 1 个 Fixture、1 个客户端类（client/class）及该类下的 1 个方法（method）。请先编辑设计补充选用符号。"
+              message="还缺少可复用的测试封装"
+              description="生成接口测试需要选用 1 个测试夹具、1 个接口客户端和它的 1 个方法。请先点击「编辑设计」补充。"
             />
           ) : null}
 
@@ -720,8 +718,8 @@ export function NativeIntentModal({
             <Alert
               type="warning"
               showIcon
-              message="缺少必需的 Playwright 授权封装"
-              description="当前场景设计的 symbol_ids 中须包含沿着依赖链关联的 custom_test 入口、Fixture 和页面对象 PO。首版不自动新增公共 PO，请先编辑设计补充选用符号或完善仓库封装。"
+              message="还缺少可复用的测试封装"
+              description="生成 UI 测试需要选用互相关联的测试入口、页面夹具和页面对象。请先点击「编辑设计」补充，或在仓库中补充封装。"
             />
           ) : null}
 
@@ -729,8 +727,8 @@ export function NativeIntentModal({
             <Alert
               type="error"
               showIcon
-              message={`页面对象 PO 存在同名歧义（${pwAmbiguousPages.map((p) => p.name).join('、')}）`}
-              description={`检测到多个同名 PO：${pwAmbiguousPages.map((p) => p.path).join('、')}。禁止猜测或绕过 PO 拼装定位器，请先在仓库内消除歧义并重新同步快照。`}
+              message={`有多个同名的页面对象（${pwAmbiguousPages.map((p) => p.name).join('、')}）`}
+              description={`它们位于 ${pwAmbiguousPages.map((p) => p.path).join('、')}，无法确定使用哪一个。请先在仓库中改名并重新同步。`}
             />
           ) : null}
 
@@ -738,8 +736,8 @@ export function NativeIntentModal({
             <Alert
               type="warning"
               showIcon
-              message={`没有可用页面动作：${pwActionTarget.name}`}
-              description={`来源 ${pwActionTarget.path} 在当前场景设计的 symbol_ids 中没有可用公开方法 (method)。首版不绕过 PO 手写定位器，请编辑设计补充对应方法或在仓库内暴露公开动作。`}
+              message={`「${pwActionTarget.name}」没有可用的页面操作`}
+              description={`场景没有选用 ${pwActionTarget.path} 中的方法。请点击「编辑设计」补充，或在仓库中为它增加公开方法。`}
               action={
                 onInspectSymbol ? (
                   <button
@@ -747,7 +745,7 @@ export function NativeIntentModal({
                     className="btn sm"
                     onClick={() => onInspectSymbol(scenario.repository_id, pwActionTarget.sid)}
                   >
-                    查看 PO 来源
+                    查看页面对象
                   </button>
                 ) : undefined
               }
@@ -758,7 +756,7 @@ export function NativeIntentModal({
             <Alert
               type="error"
               showIcon
-              message="加载存量回归测试失败"
+              message="加载已有测试失败"
               description={testsError}
               action={
                 <button type="button" className="btn sm" onClick={() => void loadTests()}>
@@ -769,14 +767,14 @@ export function NativeIntentModal({
           ) : null}
 
           {validationError ? (
-            <Alert type="error" showIcon message="参数校验未通过" description={validationError} />
+            <Alert type="error" showIcon message="请检查填写内容" description={validationError} />
           ) : null}
 
           {submitError ? (
             <Alert
               type="error"
               showIcon
-              message={submitError.conflict ? '版本或意图冲突' : '授权确认失败'}
+              message={submitError.conflict ? '场景状态已变化' : '授权失败'}
               description={submitError.message}
               action={
                 submitError.conflict ? (
@@ -806,12 +804,12 @@ export function NativeIntentModal({
               >
                 <div className="stack gap4">
                   <label htmlFor="pw-entry" className="tiny bold muted">
-                    自定义 test 入口 (entry，必填)
+                    测试入口（必填）
                   </label>
                   <Select
                     id="pw-entry"
                     value={pwEntrySid || undefined}
-                    placeholder="选择 custom_test 入口"
+                    placeholder="选择测试入口"
                     onChange={(val) => setPwEntrySid(val)}
                     options={pwEntryOptions.map((s) => ({
                       label: `${s.name} · ${s.path}`,
@@ -822,13 +820,13 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-fixture" className="tiny bold muted">
-                    页面 Fixture（必填）
+                    页面夹具（必填）
                   </label>
                   <Select
                     id="pw-fixture"
                     value={pwFixtureSid || undefined}
                     disabled={!selectedPwEntry}
-                    placeholder={selectedPwEntry ? '选择入口挂载的 Fixture' : '请先选择测试入口'}
+                    placeholder={selectedPwEntry ? '选择该入口使用的夹具' : '请先选择测试入口'}
                     onChange={(val) => setPwFixtureSid(val)}
                     options={pwFixtureOptions.map((s) => ({
                       label: `${s.name} · ${s.path}`,
@@ -839,13 +837,13 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-page" className="tiny bold muted">
-                    页面对象 Page Object（必填）
+                    页面对象（必填）
                   </label>
                   <Select
                     id="pw-page"
                     value={pwPageSid || undefined}
                     disabled={!selectedPwFixture}
-                    placeholder={selectedPwFixture ? '选择 Fixture 提供的 PO' : '请先选择 Fixture'}
+                    placeholder={selectedPwFixture ? '选择该夹具提供的页面对象' : '请先选择页面夹具'}
                     onChange={(val) => setPwPageSid(val)}
                     options={pwPageOptions.map((s) => ({
                       label: `${s.name} · ${s.path}`,
@@ -856,14 +854,14 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-component" className="tiny bold muted">
-                    组合组件 field → component（可选）
+                    页面组件（可选）
                   </label>
                   <Select
                     id="pw-component"
                     allowClear
                     value={pwComponentPairKey || undefined}
                     disabled={!selectedPwPage}
-                    placeholder="直接调用 Page Object 方法"
+                    placeholder="不选则直接使用页面对象的方法"
                     onChange={(val) => setPwComponentPairKey(val ?? '')}
                     options={pwComponentPairs.map((pair) => ({
                       label: `${pair.field.name} → ${pair.component.name} (${pair.component.path})`,
@@ -874,7 +872,7 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-method" className="tiny bold muted">
-                    公开页面动作 method（必填）
+                    页面操作（必填）
                   </label>
                   <Select
                     id="pw-method"
@@ -882,10 +880,10 @@ export function NativeIntentModal({
                     disabled={!pwActionTarget}
                     placeholder={
                       !pwActionTarget
-                        ? '请先选择 PO'
+                        ? '请先选择页面对象'
                         : pwMethodOptions.length === 0
-                          ? '无可用页面动作'
-                          : '选择 PO/组件的公开方法'
+                          ? '没有可用的页面操作'
+                          : '选择页面对象或组件的方法'
                     }
                     onChange={(val) => setPwMethodSid(val)}
                     options={pwMethodOptions.map((s) => ({
@@ -897,14 +895,14 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-expected" className="tiny bold muted">
-                    预期结果 expected（必填）
+                    预期结果（必填）
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: '88px minmax(0, 1fr)', gap: 6 }}>
                     <Select
                       value={pwExpectedType}
                       onChange={(val) => setPwExpectedType(val)}
                       options={[
-                        { label: '字符串', value: 'string' },
+                        { label: '文本', value: 'string' },
                         { label: '整数', value: 'int' },
                       ]}
                       aria-label="预期结果类型"
@@ -920,14 +918,14 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-data-fixture" className="tiny bold muted">
-                    数据助手 Fixture {requiresTracking ? '（写入策略必填）' : '（只读可选）'}
+                    测试数据夹具{requiresTracking ? '（必填）' : '（可选）'}
                   </label>
                   <Select
                     id="pw-data-fixture"
                     allowClear={!requiresTracking}
                     value={pwDataFixtureSid || undefined}
                     disabled={!selectedPwEntry}
-                    placeholder="选择跟踪清理数据 Fixture"
+                    placeholder="选择创建并清理数据的夹具"
                     onChange={(val) => setPwDataFixtureSid(val ?? '')}
                     options={pwDataFixtureOptions.map((s) => ({
                       label: `${s.name} · ${s.path}`,
@@ -938,7 +936,7 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="pw-track" className="tiny bold muted">
-                    资源跟踪清理方法 track {requiresTracking ? '（写入策略必填）' : '（成对可选）'}
+                    数据清理方法{requiresTracking ? '（必填）' : '（可选）'}
                   </label>
                   <Select
                     id="pw-track"
@@ -947,10 +945,10 @@ export function NativeIntentModal({
                     disabled={!selectedPwDataFixture}
                     placeholder={
                       !selectedPwDataFixture
-                        ? '请先选择数据助手'
+                        ? '请先选择测试数据夹具'
                         : pwTrackOptions.length === 0
-                          ? '未找到关联 track 方法'
-                          : '选择 track 清理方法'
+                          ? '没有找到关联的清理方法'
+                          : '选择记录并清理数据的方法'
                     }
                     onChange={(val) => setPwTrackSid(val ?? '')}
                     options={pwTrackOptions.map((s) => ({
@@ -963,7 +961,7 @@ export function NativeIntentModal({
 
               <div className="stack gap4">
                 <label htmlFor="pw-regression" className="tiny bold muted">
-                  关联 UI 回归流程（必填，须依赖所选 entry 与 fixture、非参数化且无需复核）
+                  关联的已有 UI 测试（必填，需使用所选入口和夹具）
                 </label>
                 <Select
                   id="pw-regression"
@@ -971,12 +969,12 @@ export function NativeIntentModal({
                   value={regressionSid || undefined}
                   placeholder={
                     !pwEntrySid || !pwFixtureSid
-                      ? '请先选择入口与 Fixture'
+                      ? '请先选择测试入口和页面夹具'
                       : loadingTests
-                        ? '正在加载同快照 UI 测试...'
+                        ? '正在加载已有测试...'
                         : regressionOptions.length === 0
-                          ? '未找到符合条件的关联 UI 流程'
-                          : '选择关联回归流程'
+                          ? '没有找到符合条件的测试'
+                          : '选择用于回归验证的已有测试'
                   }
                   disabled={!pwEntrySid || !pwFixtureSid || loadingTests}
                   onChange={(val) => setRegressionSid(val)}
@@ -999,7 +997,7 @@ export function NativeIntentModal({
               >
                 <div className="between">
                   <span className="tiny bold muted">
-                    方法位置字面量参数 (arguments，最多 12 项，仅字符串/整数，禁止手写定位器)
+                    操作参数（最多 12 个，只能是文本或整数）
                   </span>
                   <button
                     type="button"
@@ -1008,11 +1006,11 @@ export function NativeIntentModal({
                     onClick={handleAddArg}
                   >
                     <StudioIcon name="plus" size={13} />
-                    添加位置参数
+                    添加参数
                   </button>
                 </div>
                 {pwArgs.length === 0 ? (
-                  <div className="tiny muted">暂无位置参数（可按需添加）。</div>
+                  <div className="tiny muted">没有参数。</div>
                 ) : (
                   <div className="stack gap6">
                     {pwArgs.map((row, idx) => (
@@ -1020,7 +1018,7 @@ export function NativeIntentModal({
                         key={row.id}
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: '48px 96px minmax(140px, 1fr) auto',
+                          gridTemplateColumns: '28px 76px minmax(0, 1fr) auto',
                           gap: 8,
                           alignItems: 'center',
                         }}
@@ -1031,17 +1029,17 @@ export function NativeIntentModal({
                           value={row.valueType}
                           onChange={(val) => handleUpdateArg(row.id, { valueType: val })}
                           options={[
-                            { label: '字符串', value: 'string' },
+                            { label: '文本', value: 'string' },
                             { label: '整数', value: 'int' },
                           ]}
-                          aria-label={`位置参数 ${idx + 1} 类型`}
+                          aria-label={`参数 ${idx + 1} 类型`}
                         />
                         <Input
                           size="small"
                           placeholder={row.valueType === 'int' ? '例如 7' : '例如 draft'}
                           value={row.value}
                           onChange={(e) => handleUpdateArg(row.id, { value: e.target.value })}
-                          aria-label={`位置参数 ${idx + 1} 值`}
+                          aria-label={`参数 ${idx + 1} 值`}
                         />
                         <button
                           type="button"
@@ -1069,12 +1067,12 @@ export function NativeIntentModal({
               >
                 <div className="stack gap4">
                   <label htmlFor="native-fixture" className="tiny bold muted">
-                    复用 Fixture（必填）
+                    测试夹具（必填）
                   </label>
                   <Select
                     id="native-fixture"
                     value={fixtureSid || undefined}
-                    placeholder="选择已设计选用的 Fixture"
+                    placeholder="选择场景中选用的夹具"
                     onChange={(val) => setFixtureSid(val)}
                     options={fixtureOptions.map((s) => ({
                       label: `${s.name} · ${s.path}`,
@@ -1085,12 +1083,12 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="native-client" className="tiny bold muted">
-                    客户端类 Client/Class（必填）
+                    接口客户端（必填）
                   </label>
                   <Select
                     id="native-client"
                     value={clientSid || undefined}
-                    placeholder="选择客户端类"
+                    placeholder="选择接口客户端"
                     onChange={(val) => setClientSid(val)}
                     options={clientOptions.map((s) => ({
                       label: `${s.name} · ${s.path}`,
@@ -1101,12 +1099,12 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="native-method" className="tiny bold muted">
-                    调用方法 Method（必填）
+                    调用方法（必填）
                   </label>
                   <Select
                     id="native-method"
                     value={methodSid || undefined}
-                    placeholder={selectedClient ? '选择同文件类方法' : '请先选择客户端类'}
+                    placeholder={selectedClient ? '选择该客户端的方法' : '请先选择接口客户端'}
                     disabled={!selectedClient}
                     onChange={(val) => setMethodSid(val)}
                     options={methodOptions.map((s) => ({
@@ -1118,13 +1116,13 @@ export function NativeIntentModal({
 
                 <div className="stack gap4">
                   <label htmlFor="native-assertion" className="tiny bold muted">
-                    断言助手 Function（可选）
+                    结果检查方法（可选）
                   </label>
                   <Select
                     id="native-assertion"
                     allowClear
                     value={assertionSid || undefined}
-                    placeholder="留空则使用默认状态码断言"
+                    placeholder="不选则只检查状态码"
                     onChange={(val) => setAssertionSid(val ?? '')}
                     options={assertionOptions.map((s) => ({
                       label: `${s.name}${s.signature}`,
@@ -1136,7 +1134,7 @@ export function NativeIntentModal({
 
               <div className="stack gap4">
                 <label htmlFor="native-regression" className="tiny bold muted">
-                  关联回归测试（必填，须依赖所选 Fixture、非参数化且无需身份复核）
+                  关联的已有测试（必填，需使用所选夹具）
                 </label>
                 <Select
                   id="native-regression"
@@ -1144,12 +1142,12 @@ export function NativeIntentModal({
                   value={regressionSid || undefined}
                   placeholder={
                     !fixtureSid
-                      ? '请先选择 Fixture'
+                      ? '请先选择测试夹具'
                       : loadingTests
-                        ? '正在加载同快照测试...'
+                        ? '正在加载已有测试...'
                         : regressionOptions.length === 0
-                          ? '未找到符合条件的关联回归测试'
-                          : '选择用于回归验证的存量测试'
+                          ? '没有找到符合条件的测试'
+                          : '选择用于回归验证的已有测试'
                   }
                   disabled={!fixtureSid || loadingTests}
                   onChange={(val) => setRegressionSid(val)}
@@ -1160,7 +1158,7 @@ export function NativeIntentModal({
                 />
                 {fixtureSid && !loadingTests && !testsError && regressionOptions.length === 0 ? (
                   <div className="tiny warn">
-                    当前快照下没有同时满足「非参数化」「无需复核」「依赖所选 Fixture」的 pytest 用例，暂无法完成授权。
+                    没有使用所选夹具、且可以单独运行的已有测试，暂时不能授权。
                   </div>
                 ) : null}
               </div>
@@ -1174,13 +1172,13 @@ export function NativeIntentModal({
                 }}
               >
                 <div className="stack gap4">
-                  <span className="tiny bold muted">调用方式 (receiver)</span>
+                  <span className="tiny bold muted">调用方式</span>
                   <Radio.Group
                     value={receiver}
                     onChange={(e) => setReceiver(e.target.value as 'fixture' | 'wrapper')}
                   >
-                    <Radio value="fixture">直接调用 Fixture (fixture)</Radio>
-                    <Radio value="wrapper">客户端包装调用 (wrapper)</Radio>
+                    <Radio value="fixture">直接使用测试夹具</Radio>
+                    <Radio value="wrapper">用客户端包装测试夹具</Radio>
                   </Radio.Group>
                 </div>
 
@@ -1212,7 +1210,7 @@ export function NativeIntentModal({
               >
                 <div className="between">
                   <span className="tiny bold muted">
-                    关键字字面量参数 (arguments，最多 12 项，仅允许字符串/整数)
+                    调用参数（最多 12 个，只能是文本或整数）
                   </span>
                   <button
                     type="button"
@@ -1225,7 +1223,7 @@ export function NativeIntentModal({
                   </button>
                 </div>
                 {args.length === 0 ? (
-                  <div className="tiny muted">暂无参数（可按需添加）。</div>
+                  <div className="tiny muted">没有参数。</div>
                 ) : (
                   <div className="stack gap6">
                     {args.map((row) => (
@@ -1233,7 +1231,7 @@ export function NativeIntentModal({
                         key={row.id}
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: 'minmax(110px, 1fr) 96px minmax(120px, 1.2fr) auto',
+                          gridTemplateColumns: 'minmax(0, 1fr) 76px minmax(0, 1.2fr) auto',
                           gap: 8,
                           alignItems: 'center',
                         }}
@@ -1250,7 +1248,7 @@ export function NativeIntentModal({
                           value={row.valueType}
                           onChange={(val) => handleUpdateArg(row.id, { valueType: val })}
                           options={[
-                            { label: '字符串', value: 'string' },
+                            { label: '文本', value: 'string' },
                             { label: '整数', value: 'int' },
                           ]}
                           aria-label="参数类型"

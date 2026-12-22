@@ -380,10 +380,10 @@ test.describe('V4-7 Draft PR publication & regression admission', () => {
     });
 
     await page.goto('/generations/701');
-    await expect(page.getByTestId('publish-blocked-pill')).toContainText('3 项阻断');
-    await expect(page.getByTestId('publish-blockers-list')).toContainText('尚未通过完整隔离验证');
-    await expect(page.getByTestId('publish-blockers-list')).toContainText('仓库基线提交已漂移');
-    await expect(page.getByTestId('publish-blockers-list')).toContainText('目标文件路径越界');
+    await expect(page.getByTestId('publish-blocked-pill')).toContainText('3 项');
+    await expect(page.getByTestId('publish-blockers-list')).toContainText('还没有通过验证');
+    await expect(page.getByTestId('publish-blockers-list')).toContainText('仓库代码已更新，需要重新验证');
+    await expect(page.getByTestId('publish-blockers-list')).toContainText('目标文件不在允许的目录内');
     await expect(page.getByTestId('request-draft-pr-btn')).toBeDisabled();
     await expect(page.getByTestId('candidate-excluded-badge')).toBeVisible();
   });
@@ -414,7 +414,11 @@ test.describe('V4-7 Draft PR publication & regression admission', () => {
       await page.getByTestId('request-draft-pr-btn').click();
       const modal = page.getByRole('dialog');
       await expect(modal).toContainText('仅创建 Draft PR，不会自动合并');
+      // 哈希与凭证等技术字段默认收起
+      await expect(modal).not.toContainText('candidate_sha256');
+      await modal.getByRole('button', { name: '技术信息' }).click();
       await expect(modal).toContainText('ci:publish');
+      await expect(modal).toContainText('candidate_sha256');
       await modal.getByTestId('confirm-draft-pr-btn').click();
 
       await expect(page.getByTestId('publication-status-pill')).toContainText('已申请待发布');
@@ -464,7 +468,7 @@ test.describe('V4-7 Draft PR publication & regression admission', () => {
 
     failMode = 409;
     await page.getByRole('button', { name: '重试申请' }).click();
-    await expect(page.getByTestId('publish-error-alert')).toContainText('source_changed');
+    await expect(page.getByTestId('publish-error-alert')).toContainText('仓库代码已更新，需要重新验证');
     await expect(page.getByRole('button', { name: '刷新最新状态' })).toBeVisible();
 
     failMode = 200;
@@ -560,7 +564,7 @@ test.describe('V4-7 Draft PR publication & regression admission', () => {
           regressions: [{ group_id: 92, commit_sha: SHA_MERGE, outcome: 'skipped', run_id: null, result_id: null }],
         }),
         pillText: '已合并待回归',
-        bannerText: '仅跳过（skipped）· 尚未入库',
+        bannerText: '仅跳过 · 尚未入库',
         excludedVisible: true,
       },
       {

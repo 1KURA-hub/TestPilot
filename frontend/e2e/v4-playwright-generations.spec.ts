@@ -848,50 +848,58 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
     // 1. Multi-root switching on /scenarios (dark theme default)
     await page.goto('/scenarios');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByText('多工程根 · 3')).toBeVisible();
-    await selectAntdOption(page, page.getByRole('combobox', { name: '测试根' }), 'tests/e2e (playwright)');
+    // 选择 UI 自动化测试后自动匹配目录；有多个时提示用户
+    await page.getByRole('button', { name: 'UI 自动化测试' }).click();
+    await expect(page.getByTestId('ambiguous-root-hint')).toContainText('有 2 个目录支持「UI 自动化测试」，当前使用 tests/e2e');
+    await page.getByRole('button', { name: '高级设置' }).click();
+    await expect(page.getByText('该仓库共有 3 个测试目录')).toBeVisible();
     await expect(page.getByTestId('playwright-capability-preview')).toBeVisible();
-    await expect(page.getByLabel('目标测试文件路径')).toHaveValue('tests/e2e/specs/new_scenario.spec.ts');
+    await expect(page.getByLabel('目标文件路径')).toHaveValue('tests/e2e/specs/new_scenario.spec.ts');
 
     // Switch to second Playwright root (*.check.ts)
-    await selectAntdOption(page, page.getByRole('combobox', { name: '测试根' }), 'portal (playwright)');
-    await expect(page.getByLabel('目标测试文件路径')).toHaveValue('portal/specimens/new_scenario.check.ts');
+    await selectAntdOption(page, page.getByRole('combobox', { name: '测试目录' }), 'portal（UI 自动化测试）');
+    await expect(page.getByLabel('目标文件路径')).toHaveValue('portal/specimens/new_scenario.check.ts');
 
     // 2. Missing page action gap
     await page.goto('/scenarios/102');
     await expect(page.getByTestId('playwright-capability-gaps')).toBeVisible();
-    await expect(page.getByText('没有可用页面动作：FeedPage')).toBeVisible();
+    await expect(page.getByText('「FeedPage」没有可用的页面操作')).toBeVisible();
     await expect(page.getByText('tests/e2e/pages/FeedPage.ts').first()).toBeVisible();
 
     // 3. Ambiguous PO gap
     await page.goto('/scenarios/103');
-    await expect(page.getByText('页面对象 PO 存在同名歧义：FeedPage')).toBeVisible();
+    await expect(page.getByText('有多个同名的页面对象：FeedPage')).toBeVisible();
     await expect(page.getByText('tests/e2e/legacy/FeedPage.ts').first()).toBeVisible();
 
     // 4. Full Playwright authorization -> start -> idempotent replay
     await page.goto('/scenarios/101');
-    await expect(page.getByText('Playwright 原生测试生成与隔离验证')).toBeVisible();
-    await expect(page.getByText('新增 UI 测试（独立文件）')).toBeVisible();
-    await expect(page.getByRole('button', { name: '已有脚本修复' })).toBeVisible();
+    await page.getByRole('button', { name: '验证与提交' }).click();
+    await expect(page.getByText('场景还没有确认')).toBeVisible();
+    await page.getByRole('button', { name: '生成条件' }).click();
+    await expect(page.getByRole('button', { name: '修复已有脚本' })).toBeVisible();
+    await page.getByRole('button', { name: '返回审核场景' }).click();
     await page.getByRole('button', { name: '确认并授权生成' }).first().click();
 
-    const modal = page.locator('.ant-modal').filter({ hasText: '确认并授权 Playwright 原生生成' });
+    const modal = page.locator('.ant-modal').filter({ hasText: '确认并授权生成 UI 自动化测试' });
     await expect(modal).toBeVisible();
     await selectAntdOption(page, modal.locator('#pw-component'), 'composer → ComposerModal');
     await selectAntdOption(page, modal.locator('#pw-data-fixture'), 'data · tests/e2e/src/fixtures.ts');
-    await modal.getByRole('button', { name: '添加位置参数' }).click();
-    await modal.getByLabel('位置参数 1 值').fill('草稿标题');
+    await modal.getByRole('button', { name: '添加参数' }).click();
+    await modal.getByLabel('参数 1 值').fill('草稿标题');
     await expect(modal.getByText('existing feed flow')).toBeVisible();
-    await modal.getByRole('button', { name: '确认并冻结生成意图' }).click();
-    await expect(page.getByText('已就绪')).toBeVisible();
+    await modal.getByRole('button', { name: '确认并授权' }).click();
+    await expect(page.getByText('可以生成测试了')).toBeVisible();
+    await expect(page.getByText(/新增一个测试文件并反复验证，不会修改已有文件/)).toBeVisible();
 
-    await page.getByRole('button', { name: '发起 Playwright 原生生成' }).click();
-    await expect(page.getByRole('heading', { name: 'Generation #710' })).toBeVisible();
+    await page.getByRole('button', { name: '生成并验证' }).click();
+    await expect(page.getByRole('heading', { name: '生成任务 #710' })).toBeVisible();
+    await page.getByRole('button', { name: '生成任务技术信息' }).click();
     await expect(page.getByTestId('frozen-playwright-intent')).toBeVisible();
     await expect(page.getByTestId('frozen-playwright-intent').getByText('位置参数数：1')).toBeVisible();
     await expect(page.getByTestId('frozen-playwright-intent').getByText('草稿标题')).toHaveCount(0);
-    await page.getByRole('button', { name: '重放生成任务（幂等）' }).click();
-    await expect(page.getByText('已幂等重放现有生成任务 #710')).toBeVisible();
+    await page.getByRole('button', { name: '生成条件' }).click();
+    await page.getByRole('button', { name: '重新提交生成请求' }).click();
+    await expect(page.getByText('已返回现有的生成任务 #710，同一版本不会重复创建')).toBeVisible();
     expect(startCalls).toBe(2);
 
     // 5. TypeScript type check failure
@@ -901,7 +909,7 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
 
     // 6. Preview startup failure (distinct from assertion failure)
     await page.goto('/generations/702');
-    await expect(page.getByText('独立预览服务启动失败（未进入业务断言 · 可重试）')).toBeVisible();
+    await expect(page.getByText('预览环境没有启动成功，还没有执行到检查步骤')).toBeVisible();
     await expect(page.getByRole('button', { name: '重试生成任务' })).toBeEnabled();
 
     // 7. Action failure mapped to scenario step with valid private screenshot link
@@ -914,11 +922,13 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
 
     // 8. Expired private screenshot (>7 days)
     await page.goto('/generations/704');
+    await page.getByRole('button', { name: '执行详情' }).click();
     await expect(page.getByTestId('ui-screenshot-5').getByText('私有截图链接已过期', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: '前往 CI 私有制品查看截图' })).toHaveCount(0);
 
     // 8b. Expired/missing private screenshot link (report_url null)
     await page.goto('/generations/709');
+    await page.getByRole('button', { name: '执行详情' }).click();
     await expect(page.getByTestId('ui-screenshot-5').getByText('私有截图链接已过期', { exact: true })).toBeVisible();
     await expect(page.getByTestId('ui-screenshot-5').getByText('链接不可用（请重新验证获取）')).toBeVisible();
     await expect(page.getByRole('link', { name: '前往 CI 私有制品查看截图' })).toHaveCount(0);
@@ -940,12 +950,15 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
 
     // 12. Full verified pass + switch to light theme
     await page.goto('/generations/708');
-    await expect(page.getByText('隔离验证与数据清理全部通过（verified）')).toBeVisible();
+    await expect(page.getByTestId('verify-state')).toHaveText('通过');
+    await expect(page.getByText('验证通过', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('verify-summary').getByText('已清理')).toBeVisible();
+    await page.getByRole('button', { name: '执行详情' }).click();
     await expect(page.getByText('6/6 阶段记录')).toBeVisible();
     await expect(page.getByText('已启用 (tracked)')).toBeVisible();
     await page.getByRole('button', { name: '切换浅色主题' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.getByRole('heading', { name: 'Generation #708' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '生成任务 #708' })).toBeVisible();
 
     // 13. 403 / 404 / 500 retry
     await page.goto('/generations/403');
@@ -955,7 +968,7 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
     await page.goto('/generations/500');
     await expect(page.getByText('加载生成任务失败', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByRole('heading', { name: 'Generation #708' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '生成任务 #708' })).toBeVisible();
 
     // 14. Project switch aborts in-flight generation & shows pure API notice
     await page.goto('/generations/999');
@@ -963,8 +976,8 @@ test.describe('V4-6 Playwright native test generation & PO reuse', () => {
     await page.getByRole('button', { name: 'V46-Pure-API' }).click();
     await expect(page).toHaveURL(/\/design$/);
     await expect(page.getByTestId('pure-api-ui-notice')).toBeVisible();
-    await expect(page.getByText('当前项目为纯 API 项目，Playwright UI 原生测试生成不可用')).toBeVisible();
-    await expect(page.getByText('Generation #708')).toHaveCount(0);
+    await expect(page.getByText('当前项目没有 UI 测试目录，只能设计接口测试')).toBeVisible();
+    await expect(page.getByText('生成任务 #708')).toHaveCount(0);
   });
 
   test('live backend smoke test (requires E2E_USERNAME and E2E_PASSWORD)', async ({ page }) => {

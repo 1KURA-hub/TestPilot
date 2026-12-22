@@ -11,51 +11,36 @@ export interface PublishBlockerMeta {
   code: string;
   label: string;
   detail: string;
-  severity: 'warn' | 'error';
 }
 
 export const PUBLISH_BLOCKER_META: Record<string, Omit<PublishBlockerMeta, 'code'>> = {
   verification_required: {
-    label: '尚未通过完整隔离验证',
-    detail:
-      '仅最新尝试处于 verified 且具备完整收集、三次无重试通过、关联回归、反例检出及无残留清理证据时，才允许申请创建 Draft PR。',
-    severity: 'warn',
+    label: '还没有通过验证',
+    detail: '最近一次验证的所有检查项都通过后，才能提交 Draft PR。',
   },
   already_requested: {
     label: '已提交发布申请',
-    detail:
-      '该生成任务已绑定唯一 Draft PR 发布请求，重复操作不会创建第二个 PR。',
-    severity: 'warn',
+    detail: '每个生成任务只会创建一个 Draft PR。',
   },
   source_changed: {
-    label: '仓库基线提交已漂移',
-    detail:
-      '目标分支最新提交与场景审批锁定的基线 SHA 不一致。为避免向错误基线发布，已阻断 Draft PR；请同步新快照并重新验证。',
-    severity: 'error',
+    label: '仓库代码已更新，需要重新验证',
+    detail: '目标分支有了新提交，与验证时的代码不一致。请同步最新版本后重新验证。',
   },
   outside_test_root: {
-    label: '目标文件路径越界',
-    detail:
-      '目标测试文件不在受控测试根、workdir 或允许的发现目录/匹配模式内，已阻断发布。',
-    severity: 'error',
+    label: '目标文件不在允许的目录内',
+    detail: '请修改场景的目标文件路径，再重新验证。',
   },
   stale: {
-    label: '场景版本或知识快照已过期',
-    detail:
-      '场景已产生新修订版本，或工程知识快照/备注已变更。旧审批结果不可发布，请返回场景重新设计并验证。',
-    severity: 'error',
+    label: '场景或知识版本已更新',
+    detail: '请返回场景，用最新版本重新设计并验证。',
   },
   approval_required: {
-    label: '缺少有效人工审批',
-    detail:
-      '关联的场景版本尚未确认或仍存在未解决的阻塞项，禁止进入发布阶段。',
-    severity: 'error',
+    label: '场景还没有确认',
+    detail: '请先处理问题并确认场景。',
   },
   native_generation_not_authorized: {
-    label: '未获原生生成授权',
-    detail:
-      '当前场景版本未冻结经人工审核的原生测试意图与依赖哈希，禁止申请发布。',
-    severity: 'error',
+    label: '确认时没有授权生成测试代码',
+    detail: '请编辑场景产生新版本，再点击「确认并授权生成」。',
   },
 };
 
@@ -64,9 +49,8 @@ export function describePublishBlocker(code: string): PublishBlockerMeta {
   if (known) return { code, ...known };
   return {
     code,
-    label: code,
-    detail: '当前不满足发布门禁条件，请刷新任务状态并排查阻断原因。',
-    severity: 'warn',
+    label: '有一项条件不满足',
+    detail: '请刷新后再试，详细信息见「发布技术信息」。',
   };
 }
 
@@ -175,31 +159,31 @@ export const REGRESSION_OUTCOME_META: Record<RegressionOutcome, RegressionOutcom
     label: '常规回归通过',
     cls: 'pill ok',
     admits: true,
-    detail: '默认分支常规回归已收集并实际执行通过，确认入库。',
+    detail: '默认分支的回归已执行并通过，确认入库。',
   },
   failed: {
     label: '已执行且失败',
     cls: 'pill bad',
     admits: true,
-    detail: '默认分支常规回归已收集并实际执行，但本次回归失败。保留失败状态供排查，不掩盖缺陷。',
+    detail: '默认分支的回归已执行，但结果是失败，请排查原因。',
   },
   skipped: {
     label: '仅跳过（未入库）',
     cls: 'pill warn',
     admits: false,
-    detail: '该测试在常规回归中被标记为 skipped，仅跳过不能证明已入库，保持待回归状态。',
+    detail: '回归跳过了这条测试，没有实际执行，不能证明已入库。',
   },
   uncollected: {
     label: '未收集（未入库）',
     cls: 'pill warn',
     admits: false,
-    detail: '默认分支快照中存在定义但实际收集实例为 0，不能证明已入库。',
+    detail: '默认分支中有这条测试，但回归没有执行它，不能证明已入库。',
   },
   missing: {
     label: '未发现用例',
     cls: 'pill bad',
     admits: false,
-    detail: '在默认分支同步快照中未找到匹配测试路径与名称的定义，尚未入库或已被移除。',
+    detail: '默认分支中没有找到同名同路径的测试，还没有入库或已被移除。',
   },
 };
 
@@ -271,54 +255,20 @@ export function getPublicationLifecycleStages(detail: GenerationDetail): Lifecyc
   const pub = detail.publication ?? null;
   const latestReg = getLatestRegression(pub);
 
-  if (!pub) {
-    const blockers = Array.isArray(detail.publish_blockers) ? detail.publish_blockers : [];
-    return [
-      {
-        key: 'verified',
-        label: '隔离验证',
-        state: verified ? 'done' : latestAttempt?.status === 'waiting' ? 'active' : 'warn',
-        summary: verified ? '已通过' : '待验证通过',
-      },
-      {
-        key: 'requested',
-        label: '发布申请',
-        state: verified && blockers.length === 0 ? 'active' : 'pending',
-        summary: verified && blockers.length === 0 ? '可申请' : '受阻断',
-      },
-      {
-        key: 'review',
-        label: 'Draft PR 审核',
-        state: 'pending',
-        summary: '未创建',
-      },
-      {
-        key: 'merged',
-        label: '人工合并',
-        state: 'pending',
-        summary: '待合并',
-      },
-      {
-        key: 'admitted',
-        label: '默认分支回归入库',
-        state: 'pending',
-        summary: '未入库',
-      },
-    ];
-  }
+  if (!pub) return [];
 
   const verifiedStage: LifecycleStage = {
     key: 'verified',
-    label: '隔离验证',
+    label: '验证',
     state: verified ? 'done' : 'warn',
-    summary: verified ? '已通过' : '非最新验证',
+    summary: verified ? '已通过' : '需要重新验证',
   };
 
   const requestedStage: LifecycleStage = {
     key: 'requested',
     label: '发布申请',
     state: pub.status === 'requested' ? 'active' : 'done',
-    summary: pub.status === 'requested' ? '等候 CI' : '已锁定摘要',
+    summary: pub.status === 'requested' ? '等待 CI' : '已申请',
   };
 
   const prNum = getPrNumber(pub);
@@ -369,9 +319,7 @@ export function getPublicationLifecycleStages(detail: GenerationDetail): Lifecyc
     label: '人工合并',
     state: isMergedOrLater ? 'done' : 'pending',
     summary: isMergedOrLater
-      ? pub.merge_sha
-        ? pub.merge_sha.slice(0, 7)
-        : '已合并'
+      ? '已合并'
       : pub.status === 'rejected' || pub.status === 'closed'
         ? '未合并'
         : '待合并',

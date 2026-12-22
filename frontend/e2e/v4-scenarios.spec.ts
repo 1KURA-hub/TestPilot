@@ -577,7 +577,7 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
     await expect(page.getByRole('heading', { name: 'AI 用例设计', exact: true })).toBeVisible();
     const initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
     expect(initialTheme).toBe('dark');
-    await expect(page.getByRole('heading', { name: '发起 AI 用例设计' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '描述需求' })).toBeVisible();
 
     // Toggle to light theme and confirm attribute updates
     await page.getByRole('button', { name: '切换浅色主题' }).click();
@@ -592,60 +592,65 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
     // 2. Equivalent coverage -> confirm disabled -> mark duplicate
     await page.goto('/scenarios/1');
     await expect(page.getByText('已有等价用例').first()).toBeVisible();
+    await expect(page.getByText('已有相似用例：test_anonymous_post_denied')).toBeVisible();
+    await page.getByRole('button', { name: '技术信息', exact: true }).click();
     await expect(page.getByText('already_covered', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '确认场景' })).toBeDisabled();
     await page.getByRole('button', { name: '标记为此用例重复' }).click();
-    const dupModal = page.locator('.ant-modal').filter({ hasText: '标记为已有用例的重复场景' });
+    const dupModal = page.locator('.ant-modal').filter({ hasText: '标记为重复场景' });
     await dupModal.getByRole('button', { name: '确认标记重复' }).click();
     await expect(page.getByText('已标记重复').first()).toBeVisible();
 
     // 3. Partial coverage & expectation source trace highlight
     await page.goto('/scenarios/2');
     await expect(page.getByText('部分覆盖').first()).toBeVisible();
-    await expect(page.getByText('命中 2/4 维度')).toBeVisible();
-    await page.getByRole('button', { name: '追溯原文' }).click();
-    await expect(page.getByText('当前溯源高亮')).toBeVisible();
+    await expect(page.getByText(/2\/4 项一致/)).toBeVisible();
+    await page.getByRole('button', { name: '查看依据' }).click();
+    await expect(page.getByText(/当前依据/)).toBeVisible();
 
     // 4. Conflicting requirements -> blocked as draft
     await page.goto('/scenarios/3');
-    await expect(page.getByText('conflicting_requirements', { exact: true })).toBeVisible();
     await expect(page.getByText('需求或期望存在冲突')).toBeVisible();
+    await page.getByRole('button', { name: '技术信息', exact: true }).click();
+    await expect(page.getByText('conflicting_requirements', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '确认场景' })).toBeDisabled();
 
     // 5. Missing cleanup -> edit -> pending -> confirm -> edit again invalidates approval
     await page.goto('/scenarios/4');
+    await expect(page.getByText('缺少数据清理方案')).toBeVisible();
+    await page.getByRole('button', { name: '技术信息', exact: true }).click();
     await expect(page.getByText('missing_cleanup', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '确认场景' })).toBeDisabled();
     await page.getByRole('button', { name: '编辑设计' }).click();
     const drawer = page.locator('.ant-drawer').filter({ hasText: '编辑场景设计' });
-    await drawer.getByLabel('清理方案').fill('通过已验证的 post_cleaner 清理并校验 404');
-    await drawer.getByRole('button', { name: '保存为新版本并校验' }).click();
-    await expect(page.getByText('v2').first()).toBeVisible();
+    await drawer.getByLabel('清理方式').fill('通过已验证的 post_cleaner 清理并校验 404');
+    await drawer.getByRole('button', { name: '保存并重新检查' }).click();
+    await expect(page.getByText(/第 2 版/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: '确认场景' })).toBeEnabled();
     await page.getByRole('button', { name: '确认场景' }).click();
     await expect(page.getByText('已确认').first()).toBeVisible();
     await expect(
-      page.getByText('不代表原生测试脚本已生成、已通过 CI 验证或已入库回归'),
+      page.getByText('确认只代表内容审核完成，测试代码还需要经过 CI 生成和验证'),
     ).toBeVisible();
     // Edit confirmed scenario -> v4 pending, v3 confirmed preserved in history
     await page.getByRole('button', { name: '编辑设计' }).click();
-    await expect(drawer.getByText('编辑将产生新版本（v4）')).toBeVisible();
-    await drawer.getByLabel('业务条件').fill('未登录且无令牌');
-    await drawer.getByRole('button', { name: '保存为新版本并校验' }).click();
-    await expect(page.getByText('v4').first()).toBeVisible();
+    await expect(drawer.getByText('保存后会产生第 4 版，需要重新审核')).toBeVisible();
+    await drawer.getByLabel('条件', { exact: true }).fill('未登录且无令牌');
+    await drawer.getByRole('button', { name: '保存并重新检查' }).click();
+    await expect(page.getByText(/第 4 版/).first()).toBeVisible();
     await expect(page.getByText('待审核').first()).toBeVisible();
-    await expect(page.getByText('审核修订历史（共 4 个版本）')).toBeVisible();
+    await expect(page.getByText('审核记录（共 4 个版本）')).toBeVisible();
 
     // 6. Stale snapshot locks actions & offers redesign
     await page.goto('/scenarios/5');
-    await expect(page.getByText('快照已过期').first()).toBeVisible();
+    await expect(page.getByText('知识版本已更新').first()).toBeVisible();
     await expect(page.getByRole('button', { name: '编辑设计' })).toBeDisabled();
     await expect(page.getByRole('button', { name: '确认场景' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: '基于最新快照重新设计' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '用最新版本重新设计' })).toBeVisible();
 
     // 7. Model unavailable fallback preserves evidence and allows manual edit
     await page.goto('/scenarios/6');
-    await expect(page.getByText('模型不可用 · 降级草稿').first()).toBeVisible();
+    await expect(page.getByText(/AI 暂不可用/).first()).toBeVisible();
     await expect(page.getByText('test_anonymous_post_denied')).toBeVisible();
     await expect(page.getByRole('button', { name: '手工补充设计' })).toBeVisible();
 
@@ -656,14 +661,14 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
     await expect(page.getByText('加载场景失败', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByRole('heading', { name: 'Scenario #8' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '场景 #8' })).toBeVisible();
 
     // 8b. 409 Version conflict on confirm -> shows refresh action
     await page.goto('/scenarios/9');
     await page.getByRole('button', { name: '确认场景' }).click();
-    await expect(page.getByText('版本或审核冲突')).toBeVisible();
+    await expect(page.getByText('场景状态已变化')).toBeVisible();
     await page.getByRole('button', { name: '刷新最新状态' }).click();
-    await expect(page.getByRole('heading', { name: 'Scenario #9' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '场景 #9' })).toBeVisible();
 
     // 9. Switch project cancels in-flight scenario request and shows empty repo state
     await page.goto('/scenarios/999');
@@ -671,7 +676,7 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
     await page.getByRole('button', { name: 'V44-Project-B' }).click();
     await expect(page).toHaveURL(/\/design$/);
     await expect(page.getByText('当前项目尚未接入任何 GitHub 仓库')).toBeVisible();
-    await expect(page.getByText('Scenario #999')).toHaveCount(0);
+    await expect(page.getByText('场景 #999')).toHaveCount(0);
   });
 
   test('guest mode shows guidance instead of scenario workspace', async ({ page }) => {
@@ -706,8 +711,11 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await page.goto('/scenarios');
-    await expect(page.getByText('免登录演示模式不支持基于外部仓库的 AI 用例设计')).toBeVisible();
-    await expect(page.getByRole('button', { name: '前往项目设置登录' })).toBeVisible();
+    // 免登录演示账号已停用，按未登录处理：由应用框架统一引导登录
+    await expect(page.getByText('欢迎使用 TestPilot AI')).toBeVisible();
+    await expect(page.getByRole('button', { name: '登录账号' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: '你想测试什么？' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '生成测试场景' })).toHaveCount(0);
   });
 
   test('live backend smoke test (requires E2E_USERNAME and E2E_PASSWORD)', async ({ page }) => {

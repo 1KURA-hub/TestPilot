@@ -1,5 +1,6 @@
 import './ui.css';
 
+export { ActionButton, type ActionButtonProps } from './ActionButton';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { StatusBadge, type StatusBadgeProps, type StatusKind } from './StatusBadge';
 export { TechDetails, type TechDetailsProps } from './TechDetails';

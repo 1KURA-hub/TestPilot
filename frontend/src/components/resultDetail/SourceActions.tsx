@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { StudioIcon } from '../StudioIcon';
-import { safeGithubUrl } from '../SymbolDetailDrawer';
+import { safeGithubUrl } from '../symbolUtils';
 import type { ExternalGitTest } from './resultDetailUtils';
 
 export function canOpenSymbol(

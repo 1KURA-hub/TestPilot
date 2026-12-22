@@ -1,19 +1,24 @@
-import { Alert, Switch, Tooltip } from 'antd';
+import { Alert, Switch } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
+import { useSession } from '../../contexts/SessionContext';
+import { VERIFY_STATE_TERMS, translateTerm } from '../../i18n/terms';
+import '../scenarios/design.css';
 import { StudioIcon } from '../StudioIcon';
+import { ActionButton, MetaList, StatusBadge, TechDetails, type StatusKind } from '../ui';
 import {
   analyzeEvidence,
   ATTEMPT_STATUS_META,
-  extractScenarioApiError,
+  describeGateIssues,
+  extractGenerationApiError,
   FAILURE_KIND_LABEL,
   formatDateTime,
   formatShortHash,
-  formatShortSha,
   getPipelineStageStates,
   getPrivateScreenshotLinkState,
+  getVerifyState,
   INTERRUPTION_LABEL,
   isAbortError,
   isCheckPassed,
@@ -26,10 +31,9 @@ import {
   RESIDUE_META,
   safeGithubUrl,
   SELECTION_LABEL,
-  UI_BLOCKER_META,
-  UI_FAILURE_STEP_META,
   type GenerationCheck,
   type GenerationDetail,
+  type VerifyState,
 } from './generationUtils';
 import { PublicationSection } from './PublicationSection';
 import { PUBLICATION_STATUS_META } from './publicationUtils';
@@ -173,6 +177,22 @@ function CheckMetricsRow({
   );
 }
 
+const VERIFY_STATE_KIND: Record<VerifyState, StatusKind> = {
+  waiting: 'neutral',
+  running: 'running',
+  passed: 'passed',
+  failed: 'failed',
+};
+
+function describeCheck(
+  executed: boolean,
+  passed: boolean,
+  [ok, bad]: [string, string] = ['通过', '未通过'],
+): { status: StatusKind; text: string } {
+  if (!executed) return { status: 'neutral', text: '未执行' };
+  return passed ? { status: 'passed', text: ok } : { status: 'failed', text: bad };
+}
+
 export function GenerationView({
   detail,
   repoName,
@@ -184,6 +204,7 @@ export function GenerationView({
   onNavigateScenario,
 }: GenerationViewProps) {
   const navigate = useNavigate();
+  const { isReadOnly } = useSession();
   const attempts = detail.attempts;
   const latestAttempt = attempts[attempts.length - 1] ?? null;
 
@@ -281,16 +302,14 @@ export function GenerationView({
   const canRetry = Boolean(detail.retryable && !detail.stale && latestAttempt);
 
   const retryDisabledReason = detail.stale
-    ? '任务已过期（场景修订或知识快照更新），禁止重试'
+    ? '已过期的任务不能重试'
     : latestAttempt?.status === 'assertion_failed'
-      ? '断言失败属于产品缺陷，需保留失败证据排查，不可重试绕过'
+      ? '测试没有通过时不能靠重试绕过，请先排查原因'
       : latestAttempt?.status === 'cleanup_blocked'
-        ? '清理失败或存在残留，需先排查残留资源，不可从前端重试或跳过清理'
-        : latestAttempt?.status === 'verified'
-          ? '当前任务已验证通过'
-          : !detail.retryable
-            ? '当前状态不可重试（仅租约过期或可恢复执行失败支持重试）'
-            : '';
+        ? '请先处理残留数据，不能重试或跳过清理'
+        : !detail.retryable
+          ? '当前结果不能重试，请修改场景后重新生成'
+          : '';
 
   const handleRetry = async () => {
     if (!latestAttempt || retrying || !canRetry) return;
@@ -300,7 +319,7 @@ export function GenerationView({
     retryAbortRef.current = controller;
     setRetrying(true);
     try {
-      const { data, response } = await scopedClient.POST('/api/v1/generations/{id}/retry', {
+      const { data, error: apiError, response } = await scopedClient.POST('/api/v1/generations/{id}/retry', {
         params: { path: { id: detail.id } },
         body: { attempt: latestAttempt.number },
         signal: controller.signal,
@@ -312,11 +331,11 @@ export function GenerationView({
         const isConflict = response.status === 409;
         setRetryError({
           conflict: isConflict,
-          message: await extractScenarioApiError(
-            response,
+          message: extractGenerationApiError(
+            apiError,
             isConflict
-              ? '当前尝试状态不可重试或任务已过期，请刷新最新状态'
-              : '重试任务失败，请稍后重试',
+              ? '任务状态已变化，请刷新后再试'
+              : '重试失败，请稍后再试',
           ),
         });
       }
@@ -334,8 +353,8 @@ export function GenerationView({
         <Alert
           type="warning"
           showIcon
-          message="生成任务已过期（stale）"
-          description="关联的场景已发生编辑修订，或工程知识快照/仓库配置已变更。旧审批下的生成任务不可继续执行或重试，请返回场景基于最新快照重新设计并确认。"
+          message="场景或知识版本已更新，这次验证不再有效"
+          description="请返回场景，用最新版本重新设计并确认。"
         />
       );
     }
@@ -346,8 +365,8 @@ export function GenerationView({
           <Alert
             type="info"
             showIcon
-            message="等候受信 CI Runner 领取任务（Runner 未启动或排队中）"
-            description="平台 API 与浏览器不代跑仓库脚本，也无推送权限。请在对应 GitHub 仓库触发携带 ci:generate 专用凭证的受控工作流领取此任务。可开启右上角自动轮询等待状态更新。"
+            message="等待仓库 CI 开始执行"
+            description="平台不执行仓库代码。请在 GitHub 上运行测试生成工作流，开始后刷新即可看到进度。"
           />
         );
       case 'generating':
@@ -361,15 +380,7 @@ export function GenerationView({
           <Alert
             type="info"
             showIcon
-            message={`受信 CI Runner 执行中：${ATTEMPT_STATUS_META[activeAttempt.status].label}`}
-            description={
-              <span>
-                {ATTEMPT_STATUS_META[activeAttempt.status].desc}
-                {activeAttempt.expires_at
-                  ? ` 当前租约有效期至 ${formatDateTime(activeAttempt.expires_at)}。`
-                  : ''}
-              </span>
-            }
+            message={`CI 正在执行：${ATTEMPT_STATUS_META[activeAttempt.status].label}`}
           />
         );
       case 'expired':
@@ -377,8 +388,8 @@ export function GenerationView({
           <Alert
             type="warning"
             showIcon
-            message="Runner 租约已超时过期"
-            description="该尝试在租约窗口内未续租或未提交结果，旧租约后续提交将被服务端拒绝。属可恢复问题，若任务未过期可点击「重试生成任务」发起新一轮尝试。"
+            message="CI 没有在规定时间内返回结果"
+            description="可以检查工作流运行情况后重试。"
           />
         );
       case 'failed':
@@ -388,17 +399,15 @@ export function GenerationView({
             showIcon
             message={
               analysis.hasPreviewFailure
-                ? '独立预览服务启动失败（未进入业务断言 · 可重试）'
-                : '执行中断或前置环境异常（可恢复）'
+                ? '预览环境没有启动成功，还没有执行到检查步骤'
+                : '执行中断，没有得到完整结果'
             }
             description={
               <span>
-                {analysis.hasPreviewFailure
-                  ? `${UI_FAILURE_STEP_META.preview.desc} `
-                  : evidence?.interruption
-                    ? `中断原因：${INTERRUPTION_LABEL[evidence.interruption]}。`
-                    : 'Runner 或前置 setup 阶段出现异常。'}
-                请检查 CI 工作流运行日志后，点击「重试生成任务」发起新一轮尝试。
+                {evidence?.interruption
+                  ? `中断原因：${INTERRUPTION_LABEL[evidence.interruption]}。`
+                  : ''}
+                请检查 CI 运行日志，处理后重试。
               </span>
             }
           />
@@ -408,8 +417,8 @@ export function GenerationView({
           <Alert
             type="error"
             showIcon
-            message="断言失败（产品缺陷）· 已保留失败证据"
-            description="目标测试或相关回归触发了真实断言失败，严禁通过弱化期望、跳过标记或重试掩盖缺陷。请基于下方首次失败诊断与关联报告核查被测产品或需求依据。"
+            message="测试没有通过，可能是产品缺陷"
+            description="实际结果与预期不一致。请先核对产品行为和需求，不要直接放宽预期。"
           />
         );
       case 'cleanup_blocked':
@@ -419,14 +428,10 @@ export function GenerationView({
             showIcon
             message={
               analysis.targetsPassedButCleanupBlocked
-                ? '目标用例 3 次验证已通过，但数据清理失败或存在残留 —— 发布已阻断'
-                : '数据清理未通过或残留未知 —— 发布已阻断'
+                ? '测试已通过，但测试数据没有清理干净，不能提交'
+                : '测试数据清理没有通过，不能提交'
             }
-            description={
-              isPlaywright && playwrightDiff?.tracked
-                ? '清理检查独立于用例通过率。UI 写入操作的服务端残留核验（ui[].residue）与容器隔离资源回收均须全部 absent，任何 present/unknown 残留均严格阻断发布，不能从前端跳过清理。'
-                : '清理检查独立于用例通过率，任何未删除记录、present/unknown 残留、记录数不符或缺少末尾 environment 回收证明均严格阻断进入发布阶段。用户不能从前端跳过清理。'
-            }
+            description="请先排查残留的数据。清理检查不能跳过。"
           />
         );
       case 'blocked':
@@ -434,23 +439,13 @@ export function GenerationView({
           <Alert
             type="warning"
             showIcon
-            message={
-              evidence?.ui_blocker
-                ? UI_BLOCKER_META[evidence.ui_blocker].label
-                : '隔离验证门禁阻断'
-            }
+            message="有检查项没有通过，不能提交"
             description={
-              analysis.gateIssues.length > 0 ? (
-                <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-                  {analysis.gateIssues.map((issue, idx) => (
-                    <li key={idx} className="sm">
-                      {issue}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                '未满足验证门禁要求，禁止进入发布阶段。'
-              )
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                {describeGateIssues(analysis, evidence).map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
             }
           />
         );
@@ -459,343 +454,166 @@ export function GenerationView({
           <Alert
             type="success"
             showIcon
-            message="隔离验证与数据清理全部通过（verified）"
-            description={
-              isPlaywright
-                ? 'TypeScript 类型检查 (tsc)、Playwright 收集、独立浏览器上下文禁重试 3 次验证、关联流程回归、可控反例检出与数据清理/服务端残留核验均已通过。候选测试文件保存在受控 CI 私有制品中，平台不保存第二份源码；合并并经默认分支常规回归执行前不计入正式回归总数。'
-                : '测试收集、项目检查、关闭重试 3 次验证、相关回归、可控反例检出与逆序数据清理均已通过。候选测试文件保存在受控 CI 私有制品中，平台不保存第二份源码；可在下方申请创建 Draft PR（不自动合并），合并并经默认分支常规回归执行后确认入库。'
-            }
+            message="验证通过"
+            description="新测试连续通过 3 次，相关测试没有受影响，测试数据已清理。"
           />
         );
     }
   };
 
+  const verifyState = activeAttempt ? getVerifyState(activeAttempt.status) : null;
+
+  const summary: Array<{ label: string; status: StatusKind; text: string }> =
+    evidence && analysis
+      ? [
+          {
+            label: '新测试',
+            status: analysis.targetsAllPassed ? 'passed' : 'failed',
+            text: `${analysis.targetsPassedCount}/3 次通过`,
+          },
+          {
+            label: isPlaywright ? '类型检查' : '代码检查',
+            ...describeCheck(evidence.project_exit_code !== null, analysis.projectCheckPassed),
+          },
+          {
+            label: '相关测试',
+            ...describeCheck(Boolean(evidence.regression), analysis.regressionPassed),
+          },
+          {
+            label: '能否发现故障',
+            ...describeCheck(Boolean(evidence.counterexample), analysis.counterexamplePassed, [
+              '能发现',
+              '未通过',
+            ]),
+          },
+          {
+            label: '数据清理',
+            status: analysis.cleanupPassed ? 'passed' : 'failed',
+            text: analysis.cleanupPassed ? '已清理' : '未通过',
+          },
+        ]
+      : [];
+
   return (
-    <div className="stack gap16" data-testid="generation-view">
-      {/* Header card */}
-      <section style={cardStyle}>
-        <div className="between wrap" style={{ gap: 12, alignItems: 'flex-start' }}>
-          <div className="stack gap6 min grow">
-            <div className="row wrap gap6">
-              <h2 className="font-mono">Generation #{detail.id}</h2>
-              {onNavigateScenario ? (
-                <button
-                  type="button"
-                  className="quiet tiny font-mono"
-                  style={{ padding: '1px 6px' }}
-                  onClick={() => onNavigateScenario(detail.scenario_id)}
-                >
-                  Scenario #{detail.scenario_id}
-                </button>
-              ) : (
-                <span className="pill font-mono tiny">Scenario #{detail.scenario_id}</span>
-              )}
-              <span className="pill font-mono tiny">v{detail.approval.version}</span>
-              {isPlaywright ? (
-                <span className="pill font-mono tiny">新增 UI 测试（独立文件）</span>
-              ) : null}
-              {latestMeta ? (
-                <span className={latestMeta.cls}>
-                  {latestMeta.dot ? <i className={`dot ${latestMeta.dot}`} /> : null}
-                  {latestMeta.label}
+    <div className="ds-page" style={{ gap: 16 }} data-testid="generation-view">
+      <section className="ds-card">
+        <div className="ds-between">
+          <div className="ds-list-main">
+            <h2 className="ds-heading">生成任务 #{detail.id}</h2>
+            <div className="ds-row" style={{ marginTop: 8 }}>
+              {verifyState ? (
+                <span data-testid="verify-state">
+                  <StatusBadge
+                    status={VERIFY_STATE_KIND[verifyState]}
+                    label={translateTerm(VERIFY_STATE_TERMS, verifyState)}
+                  />
                 </span>
               ) : null}
-              {pubMeta ? (
-                <span className={pubMeta.cls} data-testid="generation-header-pub-pill">
-                  {pubMeta.dot ? <i className={`dot ${pubMeta.dot}`} /> : null}
-                  {pubMeta.label}
-                </span>
+              {detail.stale ? (
+                <StatusBadge compact status="flaky_passed" label="已过期" />
               ) : null}
-              {detail.stale ? <span className="pill bad">任务已过期</span> : null}
-            </div>
-            <div className="row wrap gap6 tiny muted font-mono">
-              <span>{repoName ?? `Repo #${detail.repository_id}`}</span>
-              <span>·</span>
-              <span>快照 #{detail.snapshot_id}</span>
-              <span>·</span>
-              <span>{detail.request.root}</span>
-              <span>·</span>
-              <span>{detail.request.framework}</span>
-              <span>·</span>
-              <span>{formatShortSha(detail.request.commit_sha)}</span>
-              <span>·</span>
-              <span style={{ wordBreak: 'break-all' }}>{detail.request.target_path}</span>
+              <span className="ds-hint">
+                {[
+                  isPlaywright ? 'UI 自动化测试' : '接口测试',
+                  activeAttempt ? formatDateTime(activeAttempt.created_at) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </div>
           </div>
 
-          <div className="row wrap gap8">
+          <div className="ds-row">
             {canAutoPoll ? (
-              <label
-                className="row gap6 tiny muted"
-                style={{ cursor: 'pointer', userSelect: 'none' }}
-              >
+              <label className="ds-row ds-hint" style={{ cursor: 'pointer' }}>
                 <Switch
                   size="small"
                   checked={autoPoll}
                   onChange={(checked) => setAutoPoll(checked)}
-                  aria-label="自动轮询状态"
+                  aria-label="自动刷新"
                 />
-                <span>自动轮询 (5s)</span>
+                <span>自动刷新</span>
               </label>
             ) : null}
-            {isPlaywright ? (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => navigate(TASKS_PATH)}
-              >
-                <StudioIcon name="heal" size={13} />
-                已有脚本修复
-              </button>
+            {safeReportUrl ? (
+              <a href={safeReportUrl} target="_blank" rel="noopener noreferrer">
+                查看 CI 运行报告
+              </a>
             ) : null}
-            <button
-              type="button"
-              className="btn sm"
-              disabled={refreshing}
-              onClick={onRefresh}
-            >
-              <StudioIcon name="refresh" size={14} />
-              {refreshing ? '刷新中...' : '刷新'}
-            </button>
+            <ActionButton loading={refreshing} onClick={onRefresh}>
+              刷新
+            </ActionButton>
             {embedded ? (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => navigate(`/generations/${detail.id}`)}
-              >
-                <StudioIcon name="out" size={13} />
-                打开独立页
-              </button>
+              <ActionButton onClick={() => navigate(`/generations/${detail.id}`)}>单独打开</ActionButton>
             ) : null}
-            <Tooltip title={retryDisabledReason}>
-              <span>
-                <button
-                  type="button"
-                  className="btn primary sm"
-                  disabled={!canRetry || retrying}
-                  onClick={() => void handleRetry()}
-                >
-                  <StudioIcon name="refresh" size={14} />
-                  {retrying ? '重试中...' : '重试生成任务'}
-                </button>
-              </span>
-            </Tooltip>
+            {onNavigateScenario ? (
+              <ActionButton onClick={() => onNavigateScenario(detail.scenario_id)}>
+                返回场景 #{detail.scenario_id}
+              </ActionButton>
+            ) : null}
           </div>
         </div>
 
         {renderStatusBanner()}
 
+        {summary.length > 0 ? (
+          <dl className="ds-metrics" data-testid="verify-summary">
+            {summary.map((item) => (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>
+                  <StatusBadge status={item.status} label={item.text} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="ds-hint">还没有验证结果。</p>
+        )}
+
         {retryError ? (
           <Alert
             type="error"
             showIcon
-            message={retryError.conflict ? '重试冲突' : '重试失败'}
+            message="重试失败"
             description={retryError.message}
             action={
-              retryError.conflict ? (
-                <button type="button" className="btn sm" onClick={onRefresh}>
-                  刷新最新状态
-                </button>
-              ) : undefined
+              retryError.conflict ? <ActionButton onClick={onRefresh}>刷新最新状态</ActionButton> : undefined
             }
           />
         ) : null}
 
-        {/* Frozen approved native intent & dependencies */}
-        {approvedNative && approvedPlaywrightIntent ? (
-          <div style={insetStyle} className="stack gap6" data-testid="frozen-playwright-intent">
-            <div className="between wrap" style={{ gap: 6 }}>
-              <span className="tiny bold muted">
-                已冻结的 Playwright 授权意图与依赖哈希（{Object.keys(approvedNative.hashes).length} 项锁定）
-              </span>
-              <div className="row wrap gap6">
-                <span className="pill ok tiny font-mono">
-                  预期：{String(approvedPlaywrightIntent.expected)}
-                </span>
-                <span className={approvedPlaywrightIntent.track ? 'pill ok tiny' : 'pill tiny'}>
-                  {approvedPlaywrightIntent.track ? '写入跟踪清理' : '只读场景'}
-                </span>
-              </div>
-            </div>
-            <div className="row wrap gap8 tiny font-mono">
-              {(
-                [
-                  ['测试入口', approvedPlaywrightIntent.entry],
-                  ['Fixture', approvedPlaywrightIntent.fixture],
-                  ['PO', approvedPlaywrightIntent.page],
-                  ...(approvedPlaywrightIntent.field
-                    ? [['组件字段', approvedPlaywrightIntent.field] as const]
-                    : []),
-                  ...(approvedPlaywrightIntent.component
-                    ? [['组件', approvedPlaywrightIntent.component] as const]
-                    : []),
-                  ['动作', approvedPlaywrightIntent.method],
-                  ...(approvedPlaywrightIntent.data_fixture
-                    ? [['数据助手', approvedPlaywrightIntent.data_fixture] as const]
-                    : []),
-                  ...(approvedPlaywrightIntent.track
-                    ? [['跟踪清理', approvedPlaywrightIntent.track] as const]
-                    : []),
-                  ['关联流程', approvedPlaywrightIntent.regression],
-                ] as ReadonlyArray<readonly [string, string]>
-              ).map(([label, sid]) => (
-                <span key={`${label}-${sid}`}>
-                  {label}：
-                  {onInspectSymbol ? (
-                    <button
-                      type="button"
-                      className="quiet tiny font-mono"
-                      style={{ padding: 0 }}
-                      onClick={() => onInspectSymbol(detail.repository_id, sid)}
-                    >
-                      {symbolNameMap.get(sid) ?? formatShortHash(sid)}
-                    </button>
-                  ) : (
-                    <b>{symbolNameMap.get(sid) ?? formatShortHash(sid)}</b>
-                  )}
-                </span>
-              ))}
-              <span>位置参数数：{approvedPlaywrightIntent.arguments.length}</span>
-            </div>
-          </div>
-        ) : approvedNative && approvedPytestIntent ? (
-          <div style={insetStyle} className="stack gap6">
-            <div className="between wrap" style={{ gap: 6 }}>
-              <span className="tiny bold muted">
-                已冻结的 pytest 授权意图与依赖哈希（{Object.keys(approvedNative.hashes).length} 项锁定）
-              </span>
-              <span className="pill ok tiny font-mono">
-                预期 HTTP {approvedPytestIntent.expected_status}
-              </span>
-            </div>
-            <div className="row wrap gap8 tiny font-mono">
-              <span>
-                Fixture：
-                {onInspectSymbol ? (
-                  <button
-                    type="button"
-                    className="quiet tiny font-mono"
-                    style={{ padding: 0 }}
-                    onClick={() =>
-                      onInspectSymbol(detail.repository_id, approvedPytestIntent.fixture)
-                    }
-                  >
-                    {symbolNameMap.get(approvedPytestIntent.fixture) ??
-                      formatShortHash(approvedPytestIntent.fixture)}
-                  </button>
-                ) : (
-                  <b>{symbolNameMap.get(approvedPytestIntent.fixture) ?? approvedPytestIntent.fixture}</b>
-                )}
-              </span>
-              <span>
-                Client：
-                {onInspectSymbol ? (
-                  <button
-                    type="button"
-                    className="quiet tiny font-mono"
-                    style={{ padding: 0 }}
-                    onClick={() =>
-                      onInspectSymbol(detail.repository_id, approvedPytestIntent.client)
-                    }
-                  >
-                    {symbolNameMap.get(approvedPytestIntent.client) ??
-                      formatShortHash(approvedPytestIntent.client)}
-                  </button>
-                ) : (
-                  <b>{symbolNameMap.get(approvedPytestIntent.client) ?? approvedPytestIntent.client}</b>
-                )}
-              </span>
-              <span>
-                Method：
-                {onInspectSymbol ? (
-                  <button
-                    type="button"
-                    className="quiet tiny font-mono"
-                    style={{ padding: 0 }}
-                    onClick={() =>
-                      onInspectSymbol(detail.repository_id, approvedPytestIntent.method)
-                    }
-                  >
-                    {symbolNameMap.get(approvedPytestIntent.method) ??
-                      formatShortHash(approvedPytestIntent.method)}
-                  </button>
-                ) : (
-                  <b>{symbolNameMap.get(approvedPytestIntent.method) ?? approvedPytestIntent.method}</b>
-                )}
-              </span>
-              <span>调用方式：{approvedPytestIntent.receiver}</span>
-              <span>
-                关联回归：
-                {onInspectSymbol ? (
-                  <button
-                    type="button"
-                    className="quiet tiny font-mono"
-                    style={{ padding: 0 }}
-                    onClick={() =>
-                      onInspectSymbol(detail.repository_id, approvedPytestIntent.regression)
-                    }
-                  >
-                    {symbolNameMap.get(approvedPytestIntent.regression) ??
-                      formatShortHash(approvedPytestIntent.regression)}
-                  </button>
-                ) : (
-                  <b>{formatShortHash(approvedPytestIntent.regression)}</b>
-                )}
-              </span>
-              {approvedPytestIntent.assertion ? (
-                <span>
-                  断言助手：
-                  {symbolNameMap.get(approvedPytestIntent.assertion) ??
-                    formatShortHash(approvedPytestIntent.assertion)}
-                </span>
-              ) : null}
-              <span>
-                参数名：
-                {Object.keys(approvedPytestIntent.arguments).length > 0
-                  ? Object.keys(approvedPytestIntent.arguments).join(', ')
-                  : '无'}
-              </span>
-            </div>
+        {!isReadOnly && (detail.stale || (latestAttempt && getVerifyState(latestAttempt.status) === 'failed')) ? (
+          <div className="ds-actions">
+            {retryDisabledReason ? <span className="ds-hint">{retryDisabledReason}</span> : null}
+            <ActionButton
+              variant="primary"
+              disabled={!canRetry || retrying}
+              loading={retrying}
+              onClick={() => void handleRetry()}
+            >
+              重试生成任务
+            </ActionButton>
           </div>
         ) : null}
 
-        {/* Attempt selector */}
-        {attempts.length > 0 ? (
-          <div className="stack gap6">
-            <div className="between">
-              <span className="tiny bold muted">
-                执行尝试历史（共 {attempts.length} 次）
-              </span>
-              {activeAttempt ? (
-                <time className="tiny muted">
-                  创建于 {formatDateTime(activeAttempt.created_at)}
-                  {activeAttempt.expires_at
-                    ? ` · 租约至 ${formatDateTime(activeAttempt.expires_at)}`
-                    : ''}
-                </time>
-              ) : null}
-            </div>
-            <div className="row wrap gap6" role="tablist" aria-label="生成尝试历史">
-              {attempts.map((a) => {
-                const m = ATTEMPT_STATUS_META[a.status];
-                const selected = a.number === activeAttempt?.number;
-                const isLatest = a.number === latestAttempt?.number;
-                return (
-                  <button
-                    key={a.number}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    className={selected ? 'btn primary sm' : 'btn sm'}
-                    onClick={() => setSelectedAttemptNum(a.number)}
-                  >
-                    <span className="font-mono">#{a.number}</span>
-                    <span>{m.label}</span>
-                    {isLatest ? <span className="tiny" style={{ opacity: 0.85 }}>(最新)</span> : null}
-                  </button>
-                );
-              })}
-            </div>
+        {attempts.length > 1 ? (
+          <div className="ds-row" role="tablist" aria-label="执行记录">
+            {attempts.map((item) => {
+              const selected = item.number === activeAttempt?.number;
+              return (
+                <button
+                  key={item.number}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={selected ? 'btn strong sm' : 'btn sm'}
+                  onClick={() => setSelectedAttemptNum(item.number)}
+                >
+                  #{item.number} {translateTerm(VERIFY_STATE_TERMS, getVerifyState(item.status))}
+                </button>
+              );
+            })}
           </div>
         ) : null}
       </section>
@@ -808,6 +626,25 @@ export function GenerationView({
         onRefresh={onRefresh}
         onInspectSymbol={onInspectSymbol}
       />
+
+      <div className="ds-folds">
+        {activeAttempt ? (
+          <TechDetails
+            key={`details-${detail.id}-${activeAttempt.number}-${verifyState}`}
+            title="执行详情"
+            defaultOpen={verifyState === 'failed'}
+          >
+            <div className="ds-field" style={{ gap: 16 }}>
+      {activeAttempt.status === 'blocked' && analysis && analysis.gateIssues.length > 0 ? (
+        <section style={cardStyle} aria-label="未通过的检查项">
+          <h3>未通过的检查项</h3>
+          <ul className="ds-hint" style={{ paddingLeft: 18 }}>
+            {analysis.gateIssues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* 8-stage pipeline stepper */}
       {activeAttempt ? (
@@ -891,30 +728,11 @@ export function GenerationView({
         </section>
       ) : null}
 
-      {/* Evidence Details */}
-      {activeAttempt && analysis ? (
-        !evidence ? (
-          <section style={cardStyle}>
-            <div className="between">
-              <h3 className="row gap6">
-                <StudioIcon name="doc" size={16} />
-                验证与清理证据
-              </h3>
-              <span className="pill tiny">暂无回报证据</span>
-            </div>
-            <div style={{ ...insetStyle, color: 'var(--text-muted)' }} className="sm">
-              {activeAttempt.status === 'waiting'
-                ? '当前尝试正在等候受信 CI Runner 领取，尚未产生收集、验证、反例或清理证据。'
-                : activeAttempt.status === 'expired'
-                  ? '该尝试的 Runner 租约已过期，未收到最终证据报告。'
-                  : 'Runner 仍在执行阶段中，尚未提交完整最终证据报告。'}
-            </div>
-          </section>
-        ) : (
+      {evidence && analysis ? (
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))',
               gap: 16,
               alignItems: 'start',
             }}
@@ -1494,19 +1312,6 @@ export function GenerationView({
                     平台不保存测试源码与原始实参值，仅保存结构化脱敏差异摘要、哈希校验值与 CI 私有制品指针。
                   </div>
                 </div>
-                {safeReportUrl ? (
-                  <a
-                    href={safeReportUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn sm"
-                  >
-                    <StudioIcon name="out" size={13} />
-                    查看 GitHub Actions 运行报告
-                  </a>
-                ) : (
-                  <span className="pill tiny">暂无关联报告链接</span>
-                )}
               </div>
 
               <div
@@ -1609,8 +1414,204 @@ export function GenerationView({
               </div>
             </section>
           </div>
-        )
       ) : null}
+            </div>
+          </TechDetails>
+        ) : null}
+
+        <TechDetails title="生成任务技术信息">
+          <div className="ds-field" style={{ gap: 12 }}>
+            <MetaList
+              dense
+              columns={2}
+              items={[
+                { label: '仓库', value: repoName ?? `#${detail.repository_id}`, mono: true },
+                { label: '测试目录', value: detail.request.root, mono: true },
+                { label: '测试框架', value: detail.request.framework, mono: true },
+                { label: '目标文件', value: detail.request.target_path, mono: true },
+                { label: '知识版本提交', value: detail.request.commit_sha, mono: true },
+                { label: '知识版本 ID', value: detail.snapshot_id, mono: true },
+                { label: '场景版本', value: `v${detail.approval.version}`, mono: true },
+                {
+                  label: '内部状态',
+                  value: activeAttempt ? `${activeMeta?.label}（${activeAttempt.status}）` : null,
+                  mono: true,
+                },
+                {
+                  label: 'Runner 租约至',
+                  value: activeAttempt?.expires_at ? formatDateTime(activeAttempt.expires_at) : null,
+                  mono: true,
+                },
+              ]}
+            />
+        {/* Frozen approved native intent & dependencies */}
+        {approvedNative && approvedPlaywrightIntent ? (
+          <div style={insetStyle} className="stack gap6" data-testid="frozen-playwright-intent">
+            <div className="between wrap" style={{ gap: 6 }}>
+              <span className="tiny bold muted">
+                已冻结的 Playwright 授权意图与依赖哈希（{Object.keys(approvedNative.hashes).length} 项锁定）
+              </span>
+              <div className="row wrap gap6">
+                <span className="pill ok tiny font-mono">
+                  预期：{String(approvedPlaywrightIntent.expected)}
+                </span>
+                <span className={approvedPlaywrightIntent.track ? 'pill ok tiny' : 'pill tiny'}>
+                  {approvedPlaywrightIntent.track ? '写入跟踪清理' : '只读场景'}
+                </span>
+              </div>
+            </div>
+            <div className="row wrap gap8 tiny font-mono">
+              {(
+                [
+                  ['测试入口', approvedPlaywrightIntent.entry],
+                  ['Fixture', approvedPlaywrightIntent.fixture],
+                  ['PO', approvedPlaywrightIntent.page],
+                  ...(approvedPlaywrightIntent.field
+                    ? [['组件字段', approvedPlaywrightIntent.field] as const]
+                    : []),
+                  ...(approvedPlaywrightIntent.component
+                    ? [['组件', approvedPlaywrightIntent.component] as const]
+                    : []),
+                  ['动作', approvedPlaywrightIntent.method],
+                  ...(approvedPlaywrightIntent.data_fixture
+                    ? [['数据助手', approvedPlaywrightIntent.data_fixture] as const]
+                    : []),
+                  ...(approvedPlaywrightIntent.track
+                    ? [['跟踪清理', approvedPlaywrightIntent.track] as const]
+                    : []),
+                  ['关联流程', approvedPlaywrightIntent.regression],
+                ] as ReadonlyArray<readonly [string, string]>
+              ).map(([label, sid]) => (
+                <span key={`${label}-${sid}`}>
+                  {label}：
+                  {onInspectSymbol ? (
+                    <button
+                      type="button"
+                      className="quiet tiny font-mono"
+                      style={{ padding: 0 }}
+                      onClick={() => onInspectSymbol(detail.repository_id, sid)}
+                    >
+                      {symbolNameMap.get(sid) ?? formatShortHash(sid)}
+                    </button>
+                  ) : (
+                    <b>{symbolNameMap.get(sid) ?? formatShortHash(sid)}</b>
+                  )}
+                </span>
+              ))}
+              <span>位置参数数：{approvedPlaywrightIntent.arguments.length}</span>
+            </div>
+          </div>
+        ) : approvedNative && approvedPytestIntent ? (
+          <div style={insetStyle} className="stack gap6">
+            <div className="between wrap" style={{ gap: 6 }}>
+              <span className="tiny bold muted">
+                已冻结的 pytest 授权意图与依赖哈希（{Object.keys(approvedNative.hashes).length} 项锁定）
+              </span>
+              <span className="pill ok tiny font-mono">
+                预期 HTTP {approvedPytestIntent.expected_status}
+              </span>
+            </div>
+            <div className="row wrap gap8 tiny font-mono">
+              <span>
+                Fixture：
+                {onInspectSymbol ? (
+                  <button
+                    type="button"
+                    className="quiet tiny font-mono"
+                    style={{ padding: 0 }}
+                    onClick={() =>
+                      onInspectSymbol(detail.repository_id, approvedPytestIntent.fixture)
+                    }
+                  >
+                    {symbolNameMap.get(approvedPytestIntent.fixture) ??
+                      formatShortHash(approvedPytestIntent.fixture)}
+                  </button>
+                ) : (
+                  <b>{symbolNameMap.get(approvedPytestIntent.fixture) ?? approvedPytestIntent.fixture}</b>
+                )}
+              </span>
+              <span>
+                Client：
+                {onInspectSymbol ? (
+                  <button
+                    type="button"
+                    className="quiet tiny font-mono"
+                    style={{ padding: 0 }}
+                    onClick={() =>
+                      onInspectSymbol(detail.repository_id, approvedPytestIntent.client)
+                    }
+                  >
+                    {symbolNameMap.get(approvedPytestIntent.client) ??
+                      formatShortHash(approvedPytestIntent.client)}
+                  </button>
+                ) : (
+                  <b>{symbolNameMap.get(approvedPytestIntent.client) ?? approvedPytestIntent.client}</b>
+                )}
+              </span>
+              <span>
+                Method：
+                {onInspectSymbol ? (
+                  <button
+                    type="button"
+                    className="quiet tiny font-mono"
+                    style={{ padding: 0 }}
+                    onClick={() =>
+                      onInspectSymbol(detail.repository_id, approvedPytestIntent.method)
+                    }
+                  >
+                    {symbolNameMap.get(approvedPytestIntent.method) ??
+                      formatShortHash(approvedPytestIntent.method)}
+                  </button>
+                ) : (
+                  <b>{symbolNameMap.get(approvedPytestIntent.method) ?? approvedPytestIntent.method}</b>
+                )}
+              </span>
+              <span>调用方式：{approvedPytestIntent.receiver}</span>
+              <span>
+                关联回归：
+                {onInspectSymbol ? (
+                  <button
+                    type="button"
+                    className="quiet tiny font-mono"
+                    style={{ padding: 0 }}
+                    onClick={() =>
+                      onInspectSymbol(detail.repository_id, approvedPytestIntent.regression)
+                    }
+                  >
+                    {symbolNameMap.get(approvedPytestIntent.regression) ??
+                      formatShortHash(approvedPytestIntent.regression)}
+                  </button>
+                ) : (
+                  <b>{formatShortHash(approvedPytestIntent.regression)}</b>
+                )}
+              </span>
+              {approvedPytestIntent.assertion ? (
+                <span>
+                  断言助手：
+                  {symbolNameMap.get(approvedPytestIntent.assertion) ??
+                    formatShortHash(approvedPytestIntent.assertion)}
+                </span>
+              ) : null}
+              <span>
+                参数名：
+                {Object.keys(approvedPytestIntent.arguments).length > 0
+                  ? Object.keys(approvedPytestIntent.arguments).join(', ')
+                  : '无'}
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+            {isPlaywright ? (
+              <div>
+                <ActionButton size="small" onClick={() => navigate(TASKS_PATH)}>
+                  修复已有脚本
+                </ActionButton>
+              </div>
+            ) : null}
+          </div>
+        </TechDetails>
+      </div>
     </div>
   );
 }
