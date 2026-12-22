@@ -535,6 +535,10 @@ async function setupCommonMocks(page: Page, initialProjectId = 1) {
       return json(route, fixtures.symB.filter((s) => s.kind === 'test'));
     }
 
+    if (path.startsWith('/api/v1/repositories/202/symbols/')) {
+      const symbol = fixtures.symB.find((s) => s.sid === path.split('/').pop());
+      if (symbol) return json(route, { symbol, notes: [], publications: [] });
+    }
     if (path.startsWith('/api/v1/repositories/101/symbols/')) {
       const sid = path.split('/').pop()!;
       const sym = fixtures.symA.find((s) => s.sid === sid) ?? fixtures.symA[0];
@@ -1055,20 +1059,28 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
     await setupCommonMocks(page, 1);
 
     await page.goto('/knowledge');
-    await expect(page.getByText('工程符号').first()).toBeVisible({ timeout: 15_000 });
-    await page.getByText('工程符号').first().click();
+    await page.getByRole('tab', { name: '自动化资源' }).click();
 
-    await expect(page.getByText('OrderPage.buy').first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('tests/e2e/pages/OrderPage.ts').first()).toBeVisible();
-    await expect(page.getByText('(sku: string, qty: number)').first()).toBeVisible();
+    // UX-5: the list only shows name, type and directory; path and signature moved to the drawer
+    const resource = page.getByRole('row', { name: /^OrderPage\.buy 方法/ });
+    const drawer = page.locator('.ant-drawer-open');
+    await expect(resource).toContainText('tests/e2e/pages', { timeout: 15_000 });
+    await resource.getByRole('button', { name: '查看「OrderPage.buy」的详情' }).click();
+    await expect(drawer.getByText('tests/e2e/pages/OrderPage.ts').first()).toBeVisible();
+    await expect(drawer.getByText('(sku: string, qty: number)').first()).toBeVisible();
+    await drawer.locator('.ant-drawer-close').click();
+    await expect(drawer).toHaveCount(0);
 
     // Switch to Project B (Minimal) via top switcher
     await page.getByRole('button', { name: '切换项目' }).click();
     await page.getByRole('button', { name: 'Minimal', exact: true }).click();
 
-    await expect(page.getByText('browser/support/OrderPage.ts').first()).toBeVisible({ timeout: 15_000 });
+    await expect(resource).toContainText('browser/support', { timeout: 15_000 });
+    await expect(page.getByText('tests/e2e/pages')).toHaveCount(0);
+    await resource.getByRole('button', { name: '查看「OrderPage.buy」的详情' }).click();
+    await expect(drawer.getByText('browser/support/OrderPage.ts').first()).toBeVisible();
     await expect(page.getByText('tests/e2e/pages/OrderPage.ts')).toHaveCount(0);
-    await expect(page.getByText('(itemCode: number, express: boolean)').first()).toBeVisible();
+    await expect(drawer.getByText('(itemCode: number, express: boolean)').first()).toBeVisible();
     await expect(page.getByText('(sku: string, qty: number)')).toHaveCount(0);
 
     // Switch back on /regression?tab=git and verify clean repo switch

@@ -104,6 +104,25 @@ export const CLEANUP_STATUS_TERMS: TermDict = {
   },
 };
 
+/** 测试夹具的生效范围 */
+export const FIXTURE_SCOPE_TERMS: TermDict = {
+  function: { label: '每条用例单独创建' },
+  class: { label: '同一个测试类共用' },
+  module: { label: '同一个文件共用' },
+  package: { label: '同一个目录共用' },
+  session: { label: '整次执行共用' },
+  unknown: { label: '无法识别' },
+};
+
+/** 仓库同步记录状态 */
+export const SYNC_STATUS_TERMS: TermDict = {
+  published: { label: '已发布', description: '知识库正在使用这个版本。' },
+  pending: { label: '同步中', description: '内容还没有上传完，完成前不影响正在使用的版本。' },
+  archived: { label: '已归档', description: '已被更新的版本取代，仍可以查看。' },
+  failed: { label: '同步失败', description: '内容没有通过检查，不影响正在使用的版本。' },
+  stale: { label: '已过期', description: '还没有完成就被更新的同步取代。' },
+};
+
 /** 证据 / 解析来源 */
 export const PROVENANCE_TERMS: TermDict = {
   static: {
@@ -117,6 +136,10 @@ export const PROVENANCE_TERMS: TermDict = {
   runtime: {
     label: '运行验证',
     description: '已在实际隔离执行中验证通过。',
+  },
+  collection: {
+    label: '收集验证',
+    description: '由 CI 实际收集到这条用例。',
   },
   external_ci: {
     label: '外部 CI',
@@ -144,11 +167,17 @@ export const SCENARIO_KIND_TERMS: TermDict = {
 
 /** 知识库资料类型 */
 export const DOC_TYPE_TERMS: TermDict = {
-  requirement: { label: '需求' },
-  openapi: { label: '接口' },
-  rule: { label: '规则' },
-  defect: { label: '缺陷' },
-  insight: { label: '经验' },
+  requirement: { label: '需求', description: '需求说明、用户故事或验收标准。' },
+  openapi: { label: '接口', description: 'OpenAPI 3.x 定义（.json / .yaml），或 .md / .txt 格式的接口说明。' },
+  rule: { label: '规则', description: '业务规则、计算口径与限制条件。' },
+  defect: { label: '缺陷', description: '历史缺陷的现象、原因与复现方法。' },
+  insight: { label: '经验', description: '从测试执行和失败分析中总结的结论。' },
+};
+
+/** 接口定义的导入方式 */
+export const SPEC_SOURCE_TERMS: TermDict = {
+  upload: { label: '上传导入' },
+  target_live: { label: '从被测服务读取' },
 };
 
 /** 自动化资源（工程符号）类型 */

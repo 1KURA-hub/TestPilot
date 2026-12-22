@@ -148,7 +148,9 @@
 }
 
 .cx-app .btn:disabled,
+.cx-app .btn[aria-disabled='true'],
 .cx-app .icon:disabled,
+.cx-app .icon[aria-disabled='true'],
 .cx-app .link:disabled {
   opacity: 0.48;
   cursor: default;
@@ -1164,53 +1166,7 @@
   margin-top: 40px;
 }
 
-/* Knowledge Base */
-.cx-app .kbsearch {
-  height: 56px;
-  padding: 0 16px;
-  border-radius: 10px;
-  font-size: 17px;
-  gap: 12px;
-  border-color: var(--strong);
-}
-
-.cx-app .kbsearch .ico {
-  color: var(--brand);
-}
-
-.cx-app .hot {
-  margin: 12px 0 36px;
-  gap: 22px;
-}
-
-.cx-app .hot button {
-  font-size: 12px;
-}
-
-.cx-app .kb {
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-}
-
-.cx-app .docrow {
-  padding: 21px 0;
-}
-
-.cx-app .docrow h3 {
-  font-size: 16px;
-  margin: 9px 0 7px;
-}
-
-.cx-app .docrow p {
-  font-size: 14px;
-  color: var(--sub);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.cx-app .docrow .mono {
-  font-size: 11.5px;
-}
-
+/* Search highlight */
 .cx-app mark {
   background: var(--amber);
   color: var(--warm);
@@ -1306,8 +1262,7 @@
     --bar: 54px;
   }
   .cx-app .cols,
-  .cx-app .reportcols,
-  .cx-app .kb {
+  .cx-app .reportcols {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }

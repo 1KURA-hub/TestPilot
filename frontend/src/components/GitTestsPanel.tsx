@@ -4,9 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { TASKS_PATH } from '../config/routes';
 import { apiClient, type ApiSchemas } from '../api/client';
 import { useSession } from '../contexts/SessionContext';
+import { CLEANUP_STATUS_TERMS, translateTerm } from '../i18n/terms';
 import { StudioIcon } from './StudioIcon';
 import {
-  CLEANUP_STATUS_META,
+  CLEANUP_STATUS_CLASS,
   formatShortSha,
   safeGithubUrl,
 } from './symbolUtils';
@@ -358,9 +359,7 @@ export function GitTestsPanel() {
         <div className="empty">暂无匹配的测试用例（可尝试切换历史版本或检查仓库同步状态）</div>
       ) : (
         tests.map((item) => {
-          const cleanupMeta =
-            CLEANUP_STATUS_META[item.cleanup_status ?? 'unknown'] ??
-            CLEANUP_STATUS_META.unknown;
+          const cleanup = item.cleanup_status ?? 'unknown';
           const srcUrl = safeGithubUrl(item.source_url);
           return (
             <div
@@ -395,7 +394,9 @@ export function GitTestsPanel() {
                   <span className={item.evidence === 'collection' ? 'pill ok' : 'pill'}>
                     {item.evidence === 'collection' ? '收集验证' : '静态推断'}
                   </span>
-                  <span className={cleanupMeta.cls}>{cleanupMeta.label}</span>
+                  <span className={CLEANUP_STATUS_CLASS[cleanup]}>
+                    {translateTerm(CLEANUP_STATUS_TERMS, cleanup)}
+                  </span>
                   {(item.unresolved ?? []).length > 0 ? (
                     <span className="pill warn">缺口 {item.unresolved!.length}</span>
                   ) : null}

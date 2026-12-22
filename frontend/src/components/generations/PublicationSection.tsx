@@ -7,7 +7,7 @@ import { useSession } from '../../contexts/SessionContext';
 import '../scenarios/design.css';
 import { TEST_TYPE_LABEL } from '../scenarios/scenarioUtils';
 import { StudioIcon } from '../StudioIcon';
-import { ActionButton, MetaList, StatusBadge, TechDetails, type StatusKind } from '../ui';
+import { ActionButton, MetaList, StatusBadge, TechDetails } from '../ui';
 import {
   extractGenerationApiError,
   formatShortHash,
@@ -24,13 +24,14 @@ import {
   getLatestRegression,
   getPrNumber,
   getPublicationLifecycleStages,
+  PUBLICATION_STATUS_KIND,
   PUBLICATION_STATUS_META,
   PUBLISH_BLOCKER_META,
   PULL_EVENT_STATE_LABEL,
+  REGRESSION_OUTCOME_KIND,
   REGRESSION_OUTCOME_META,
   type LifecycleVisual,
   type Publication,
-  type PublicationRegression,
 } from './publicationUtils';
 
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422, 500] });
@@ -40,26 +41,6 @@ const insetStyle: React.CSSProperties = {
   border: '1px solid var(--border-subtle)',
   borderRadius: 10,
   padding: '10px 12px',
-};
-
-const PUBLICATION_STATUS_KIND: Record<Publication['status'], StatusKind> = {
-  requested: 'running',
-  draft: 'pending_review',
-  review: 'pending_review',
-  rejected: 'failed',
-  closed: 'failed',
-  changed: 'flaky_passed',
-  merged: 'running',
-  admitted: 'passed',
-  removed: 'skipped',
-};
-
-const REGRESSION_OUTCOME_KIND: Record<PublicationRegression['outcome'], StatusKind> = {
-  passed: 'passed',
-  failed: 'failed',
-  skipped: 'skipped',
-  uncollected: 'flaky_passed',
-  missing: 'flaky_passed',
 };
 
 function lifecycleColors(state: LifecycleVisual): {

@@ -22,11 +22,38 @@ export function translateApiError(
   message: string | null,
   fallback: string,
   messages: ErrorMessages = [],
+  status?: number,
 ): string {
   if (!message) return fallback;
-  const known = [...messages, ...COMMON_MESSAGES].find(([pattern]) => pattern.test(message));
+  // 同一个英文原因可能对应不同状态码，规则可以写成「状态码 原因」来区分
+  const text = status === undefined ? message : `${status} ${message}`;
+  const known = [...messages, ...COMMON_MESSAGES].find(([pattern]) => pattern.test(text));
   if (known) return known[1];
   return /[\u4e00-\u9fff]/.test(message) ? message : fallback;
+}
+
+/** 带有可以直接展示给用户的说明的请求错误 */
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** 取出接口返回的数据；失败时抛出 RequestError，说明文字已转换为用户可读的中文。 */
+export async function unwrap<T>(
+  request: Promise<{ data?: T; error?: unknown; response: Response }>,
+  fallback: string,
+  messages: ErrorMessages = [],
+): Promise<T> {
+  const { data, error, response } = await request;
+  if (response.ok && data !== undefined) return data;
+  throw new RequestError(
+    translateApiError(readApiErrorMessage(error), fallback, messages, response.status),
+    response.status,
+  );
 }
 
 export function isAbortError(err: unknown): boolean {

@@ -11,9 +11,11 @@ import {
   Tooltip,
 } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient, type ApiSchemas } from '../api/client';
 import { useSession } from '../contexts/SessionContext';
 import { RepoBuildConfigDrawer } from './RepoBuildConfigDrawer';
+import { RepoSyncDrawer } from './RepoSyncDrawer';
 import { StudioIcon } from './StudioIcon';
 
 type RepositoryView = ApiSchemas['RepositoryView'];
@@ -339,6 +341,21 @@ export function RepositoriesPanel({
 
   // Build config drawer
   const [buildConfigRepo, setBuildConfigRepo] = useState<RepositoryView | null>(null);
+
+  // 同步记录由地址栏参数控制，知识库和用例设计页可以直接链接过来
+  const [searchParams, setSearchParams] = useSearchParams();
+  const syncsRepoId = Number(searchParams.get('syncs'));
+  const syncsRepo = repos.find((item) => item.id === syncsRepoId) ?? null;
+  const showSyncs = (repoId: number | null) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (repoId === null) next.delete('syncs');
+        else next.set('syncs', String(repoId));
+        return next;
+      },
+      { replace: true },
+    );
 
   const listSeqRef = useRef(0);
   const detailSeqRef = useRef(0);
@@ -792,6 +809,10 @@ export function RepositoriesPanel({
                     >
                       <StudioIcon name="refresh" size={12} />
                       刷新
+                    </button>
+                    <button type="button" className="btn mini" onClick={() => showSyncs(repo.id)}>
+                      <StudioIcon name="clock" size={12} />
+                      同步记录
                     </button>
                     {!isReadOnly ? (
                       <>
@@ -1715,6 +1736,7 @@ export function RepositoriesPanel({
         open={buildConfigRepo !== null}
         onClose={() => setBuildConfigRepo(null)}
       />
+      <RepoSyncDrawer repo={syncsRepo} onClose={() => showSyncs(null)} />
     </div>
   );
 }

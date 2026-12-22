@@ -351,52 +351,66 @@ test.describe('V4-2 Engineering Knowledge & Git Test Sync', () => {
 
     await test.step('2. 工程符号检索：中断快照不覆盖旧数据、清理未知风险、依赖跳转、敏感约定拦截与正常提交', async () => {
       await page.goto('/knowledge');
-      await page.getByRole('tab', { name: '工程符号与约定' }).click();
+      await page.getByRole('tab', { name: '自动化资源' }).click();
 
-      // Pending interrupted snapshot alert visible, while published snapshot still readable
-      await expect(page.getByText(/最新同步 ccccccc 状态：同步中/)).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText('def auth_client(order_token: str) OrderClient')).toBeVisible();
-      await expect(page.getByText('清理未知')).toBeVisible();
+      // Pending interrupted snapshot notice visible, while published snapshot still readable
+      await expect(page.getByTestId('knowledge-sync-notice')).toContainText(
+        /最近一次同步还没有完成，当前显示的是 .+ 同步的内容/,
+        { timeout: 15_000 },
+      );
+      const fixtureRow = page.getByRole('row', { name: /^auth_client 测试夹具 tests\/api / });
+      await expect(fixtureRow).toBeVisible();
+
+      // Signature and cleanup risk moved from the list to the drawer
+      const drawer = page.locator('.ant-drawer-open');
+      await fixtureRow.getByRole('button', { name: '查看「auth_client」的详情' }).click();
+      await expect(drawer.getByText('def auth_client(order_token: str) OrderClient')).toBeVisible({ timeout: 10_000 });
+      await expect(drawer.getByLabel('需要处理').getByText('需确认数据清理')).toBeVisible();
+      await drawer.locator('.ant-drawer-close').click();
+      await expect(drawer).toHaveCount(0);
 
       // Search exact symbol with no vector/doc match
-      const searchInput = page.getByLabel('检索工程符号与团队约定');
+      const searchInput = page.getByLabel('搜索知识库');
       await searchInput.fill('auth_client');
       await searchInput.press('Enter');
-      await expect(page.getByText(/无匹配业务文档或向量结果，已展示精确符号索引结果/)).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/^「auth_client」：共 \d+ 项$/)).toBeVisible({ timeout: 10_000 });
+      await expect(fixtureRow).toBeVisible();
+      await expect(page.getByText('知识库文档中也有相关内容')).toHaveCount(0);
 
       // Open symbol detail drawer
-      await page.locator('.docrow').filter({ hasText: 'test_create_order' }).first().click().catch(async () => {
-        await searchInput.fill('');
-        await searchInput.press('Enter');
-        await page.locator('.docrow').filter({ hasText: 'test_create_order' }).first().click();
-      });
-      const drawer = page.locator('.ant-drawer-open');
-      await expect(drawer.getByText('运行验证通过')).toBeVisible({ timeout: 10_000 });
+      await page.getByRole('button', { name: '返回全部资源' }).click();
+      await page.getByRole('button', { name: '查看「test_create_order」的详情' }).click();
+      await expect(drawer.getByText(/已验证无残留/)).toBeVisible({ timeout: 10_000 });
       await expect(drawer.getByText('dynamic_header')).toBeVisible();
 
       // Jump to dependency auth_client
-      await drawer.getByRole('button', { name: /→/ }).first().click();
-      await expect(drawer.getByText('生命周期风险：清理未知')).toBeVisible({ timeout: 10_000 });
+      await drawer.getByRole('button', { name: '查看依赖「auth_client」' }).click();
+      await expect(drawer.getByText('auth_client · 测试夹具')).toBeVisible({ timeout: 10_000 });
+      await expect(drawer.getByLabel('需要处理').getByText('需确认数据清理')).toBeVisible();
 
       // Reject sensitive note (422) and preserve text
       const noteBox = drawer.locator('textarea');
       await noteBox.fill('my secret token abcdef');
       await drawer.getByRole('button', { name: '补充约定' }).click();
-      await expect(drawer.locator('.ant-alert-error')).toBeVisible({ timeout: 10_000 });
+      await expect(drawer.getByRole('alert')).toContainText('请删除后再提交', { timeout: 10_000 });
       await expect(noteBox).toHaveValue('my secret token abcdef');
 
       // Submit valid team note
       await noteBox.fill('仅供集成测试使用，跑完需确认订单已回收');
       await drawer.getByRole('button', { name: '补充约定' }).click();
-      await expect(drawer.getByText('仅供集成测试使用，跑完需确认订单已回收')).toBeVisible({ timeout: 10_000 });
-      await expect(drawer.getByText('人工确认', { exact: true }).first()).toBeVisible();
+      await expect(drawer.getByText('仅供集成测试使用，跑完需确认订单已回收', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(drawer.getByText(/^人工确认 · /).first()).toBeVisible();
       await drawer.locator('.ant-drawer-close').click();
+      await expect(drawer).toHaveCount(0);
 
-      // Sync snapshots tab shows published, archived, pending
-      await page.getByRole('tab', { name: '同步快照' }).click();
-      await expect(page.getByText('同步中', { exact: true })).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByText('已发布', { exact: true })).toBeVisible();
-      await expect(page.getByText('已归档', { exact: true })).toBeVisible();
+      // Sync history (moved to project settings) shows published, archived, pending
+      await page.getByRole('button', { name: '查看同步记录' }).click();
+      await expect(page).toHaveURL(/\/settings\?tab=repositories&syncs=\d+$/);
+      await expect(drawer.getByText('同步中', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(drawer.getByText('已发布', { exact: true })).toBeVisible();
+      await expect(drawer.getByText('已归档', { exact: true })).toBeVisible();
+      await drawer.getByRole('button', { name: '技术信息' }).first().click();
+      await expect(drawer.getByText(shaA3)).toBeVisible();
     });
 
     await test.step('3. Git 测试索引（只读）：验证移动待确认、参数化实例、历史版本追溯及无编辑入口', async () => {
@@ -419,9 +433,13 @@ test.describe('V4-2 Engineering Knowledge & Git Test Sync', () => {
       await expect(page.locator('.workspace').getByText(projBName)).toBeVisible({ timeout: 15_000 });
 
       await page.goto('/knowledge');
-      await page.getByRole('tab', { name: '工程符号与约定' }).click();
-      await expect(page.getByText('def auth_client(merchant_id: int) BillingClient')).toBeVisible({ timeout: 15_000 });
+      await page.getByRole('tab', { name: '自动化资源' }).click();
+      await page.getByRole('button', { name: '查看「auth_client」的详情' }).click({ timeout: 15_000 });
+      const drawer = page.locator('.ant-drawer-open');
+      await expect(drawer.getByText('def auth_client(merchant_id: int) BillingClient')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText('def auth_client(order_token: str) OrderClient')).toHaveCount(0);
+      await drawer.locator('.ant-drawer-close').click();
+      await expect(drawer).toHaveCount(0);
 
       await page.getByRole('button', { name: /切换浅色主题/ }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

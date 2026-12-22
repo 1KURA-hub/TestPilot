@@ -6,7 +6,10 @@ import {
   describeTerm,
   translateTerm,
 } from '../../i18n/terms';
+import { symbolKey } from '../symbolUtils';
 import type { StatusKind } from '../ui/StatusBadge';
+
+export { symbolKey };
 
 export type GitImpact = ApiSchemas['Impact'];
 export type GitRegressionTask = ApiSchemas['Task'];
@@ -140,14 +143,6 @@ export function deriveImpactConclusion(
         ? reasonParts.join('')
         : `${changes} 个变更文件均未命中现有用例，建议补测或手动补选用例。`,
   };
-}
-
-/**
- * sid 的格式是「快照编号-符号键」。同一提交重新同步后快照编号会变，符号键不变，
- * 历史任务与当前目录之间只能按符号键对应。
- */
-export function symbolKey(sid: string): string {
-  return sid.slice(sid.indexOf('-') + 1);
 }
 
 /** 用例总数 = 当前版本收录的用例与本次选中用例的并集。 */
