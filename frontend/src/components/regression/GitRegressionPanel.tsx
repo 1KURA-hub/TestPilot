@@ -1,6 +1,7 @@
 import { Alert, Checkbox, Input, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { DESIGN_PATH, TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
 import { useSession } from '../../contexts/SessionContext';
 import { StudioIcon } from '../StudioIcon';
@@ -713,7 +714,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
       <Alert
         type="info"
         showIcon
-        message="请先登录正式账号以使用 Git 仓库变更回归"
+        message="请先登录正式账号以使用智能回归"
         description="浏览器仅通过 Cookie 会话提交回归选集并查看任务状态，绝不使用 CI 凭证。"
         action={
           <button
@@ -734,7 +735,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
         <Alert
           type="info"
           showIcon
-          message="免登录演示模式不支持外部 Git 仓库变更回归"
+          message="免登录演示模式不支持外部仓库的智能回归"
           description="浏览器仅通过 Cookie 会话提交回归选集并查看任务状态，绝不使用 CI 凭证。请登录正式账号并接入 GitHub 仓库后使用 Git 变更影响分析与受信 CI 回归触发。"
           action={
             <button
@@ -804,7 +805,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
         type="info"
         showIcon
         message="受信 CI 回归调度（平台不直接执行仓库代码）"
-        description="基于不可变 Git 快照的反向依赖图计算受影响测试与推荐补测候选。下发任务后仅登记冻结选集并处于「等待 Runner」状态，由项目侧受信 CI 工作流使用专用凭证领取并回传构建组原始结果。"
+        description="基于不可变 Git 快照的反向依赖图计算受影响测试与推荐补测候选。下发任务后仅登记冻结选集并处于「等待 Runner」状态，由项目侧受信 CI 工作流使用专用凭证领取并回传原始结果。"
       />
 
       {/* Controls */}
@@ -983,7 +984,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
             type="success"
             showIcon
             message={`已登记受信 CI 回归任务 #${lastCreatedTaskId}（等待 Runner 领取）`}
-            description="任务已在下方历史列表中展开，平台不会代跑仓库脚本；请在项目侧触发受信 CI 工作流执行并回报构建组结果。"
+            description="任务已在下方历史列表中展开，平台不会代跑仓库脚本；请在项目侧触发受信 CI 工作流执行并回报测试结果。"
           />
         ) : null}
       </div>
@@ -1198,7 +1199,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
                           className="btn mini primary"
                           onClick={() =>
                             navigate(
-                              `/scenarios?repoId=${selectedRepoId}&root=${encodeURIComponent(
+                              `${DESIGN_PATH}?repoId=${selectedRepoId}&root=${encodeURIComponent(
                                 selectedRoot,
                               )}&commitSha=${encodeURIComponent(
                                 targetSha,
@@ -1470,10 +1471,10 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
                         <button
                           type="button"
                           className="btn mini strong"
-                          onClick={() => navigate(`/build-groups/${task.group_id}`)}
+                          onClick={() => navigate(`${TASKS_PATH}/${task.group_id}`)}
                         >
                           <StudioIcon name="layers" size={13} />
-                          查看构建组与原始结果 (#{task.group_id})
+                          查看测试任务与原始结果 (#{task.group_id})
                         </button>
                       ) : null}
                       <button

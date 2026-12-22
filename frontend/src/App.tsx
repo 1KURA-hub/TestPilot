@@ -4,13 +4,23 @@ import { GitRegressionPanel } from './components/regression/GitRegressionPanel';
 import { App as AntdApp, ConfigProvider, Space } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes, Navigate, useSearchParams } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { registerApiNotifier, type RateLimitInfo } from './api/notifier';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PreferencesProvider } from './contexts/PreferencesContext';
 import { SessionProvider, useSession } from './contexts/SessionContext';
 import { ThemeProvider, useThemeMode } from './contexts/ThemeContext';
+import { PageHeader } from './components/ui';
 import { UiKitPreview } from './components/ui/UiKitPreview';
+import { DESIGN_PATH, TASKS_PATH } from './config/routes';
 import { AppLayout } from './layouts/AppLayout';
 import { BuildGroupDetailPage } from './pages/BuildGroupDetailPage';
 import { BuildGroupsPage } from './pages/BuildGroupsPage';
@@ -106,15 +116,39 @@ function ApiNotifierBridge() {
   return null;
 }
 
-function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' | 'runs' }) {
+/** 旧路由重定向到新路由，保留 ID、查询参数与锚点，已发出的链接不失效。 */
+function LegacyRedirect({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  const { id } = useParams<{ id?: string }>();
+  const pathname = id === undefined ? to : `${to}/${encodeURIComponent(id)}`;
+  return <Navigate to={{ pathname, search, hash }} replace />;
+}
+
+function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' }) {
   const { loading, projectEpoch } = useSession();
   const [params] = useSearchParams();
   if (loading) return null;
-  if (page === 'home') return <BuildGroupsPage />;
-  if (page === 'runs') return <Navigate to="/build-groups" replace />;
-  if (page === 'cases') return <GitTestsPanel key={projectEpoch} />;
+  if (page === 'home') {
+    return <BuildGroupsPage title="工作台" description="最近的测试任务与执行结果。" />;
+  }
+  if (page === 'cases') {
+    return (
+      <>
+        <PageHeader title="测试用例" description="查看仓库中的测试用例，勾选后提交 CI 执行。" />
+        <GitTestsPanel key={projectEpoch} />
+      </>
+    );
+  }
   const repo = Number(params.get('repoId'));
-  return <GitRegressionPanel key={projectEpoch} initialRepoId={Number.isSafeInteger(repo) && repo > 0 ? repo : null} />;
+  return (
+    <>
+      <PageHeader title="智能回归" description="分析代码变更，推荐本次需要执行的测试用例。" />
+      <GitRegressionPanel
+        key={projectEpoch}
+        initialRepoId={Number.isSafeInteger(repo) && repo > 0 ? repo : null}
+      />
+    </>
+  );
 }
 
 function ThemedApp() {
@@ -133,15 +167,19 @@ function ThemedApp() {
                   <Route path="/aitp" element={<ProjectPage page="home" />} />
                   <Route path="/knowledge" element={<KnowledgePage />} />
                   <Route path="/cases" element={<ProjectPage page="cases" />} />
-                  <Route path="/scenarios" element={<ScenariosPage />} />
-                  <Route path="/scenarios/:id" element={<ScenariosPage />} />
+                  <Route path={DESIGN_PATH} element={<ScenariosPage />} />
+                  <Route path={`${DESIGN_PATH}/:id`} element={<ScenariosPage />} />
                   <Route path="/generations/:id" element={<GenerationDetailPage />} />
                   <Route path="/regression" element={<ProjectPage page="regression" />} />
                   <Route path="/settings" element={<ProjectSettingsPage />} />
-                  <Route path="/runs" element={<ProjectPage page="runs" />} />
-                  <Route path="/build-groups" element={<BuildGroupsPage />} />
-                  <Route path="/build-groups/:id" element={<BuildGroupDetailPage />} />
+                  <Route path={TASKS_PATH} element={<BuildGroupsPage />} />
+                  <Route path={`${TASKS_PATH}/:id`} element={<BuildGroupDetailPage />} />
                   <Route path="/runs/:id/report" element={<ReportPage />} />
+                  <Route path="/scenarios" element={<LegacyRedirect to={DESIGN_PATH} />} />
+                  <Route path="/scenarios/:id" element={<LegacyRedirect to={DESIGN_PATH} />} />
+                  <Route path="/build-groups" element={<LegacyRedirect to={TASKS_PATH} />} />
+                  <Route path="/build-groups/:id" element={<LegacyRedirect to={TASKS_PATH} />} />
+                  <Route path="/runs" element={<Navigate to={TASKS_PATH} replace />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>
                 <Route path="/r/:token" element={<ReportPage readonly />} />

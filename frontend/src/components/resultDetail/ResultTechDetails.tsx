@@ -44,8 +44,8 @@ export function ResultTechDetails({
       label: '用例关联',
       value: isExternal
         ? canOpenSymbol(gitTest)
-          ? '已定位到 Git 测试用例'
-          : '未映射到 Git 用例'
+          ? '已定位到测试用例'
+          : '未映射到测试用例'
         : null,
     },
     { label: '原始状态', value: formatTechTerm(RESULT_STATUS_TERMS, detail.status), mono: true },

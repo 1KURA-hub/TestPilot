@@ -227,7 +227,7 @@ export function getTaskStatusMeta(task: GitRegressionTask): TaskStatusMeta {
         label: 'CI 执行中',
         cls: 'pill',
         dot: 'warn',
-        detail: '受信 CI 工作流已领取任务并持有短期租约，正在运行并等待构建组回传原始结果。',
+        detail: '受信 CI 工作流已领取任务并持有短期租约，正在运行并等待测试任务回传原始结果。',
       };
     case 'expired':
       return {
@@ -241,14 +241,14 @@ export function getTaskStatusMeta(task: GitRegressionTask): TaskStatusMeta {
         label: '回归失败',
         cls: 'pill bad',
         dot: 'bad',
-        detail: '关联构建组存在失败或门禁阻断项，请前往构建组查看原始报告与失败明细。',
+        detail: '关联的测试任务存在失败或门禁阻断项，请前往测试任务查看原始报告与失败明细。',
       };
     case 'incomplete':
       return {
         label: '覆盖不完整（阻断）',
         cls: 'pill bad',
         dot: 'bad',
-        detail: '回传的构建组未完整覆盖所有应测用例或参数化实例，不能视作回归通过，亦不得用于证明无回归。',
+        detail: '回传的测试任务未完整覆盖所有应测用例或参数化实例，不能视作回归通过，亦不得用于证明无回归。',
       };
     case 'passed':
       if (task.selection.full) {

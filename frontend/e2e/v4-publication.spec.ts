@@ -752,7 +752,7 @@ test.describe('V4-7 Draft PR publication & regression admission', () => {
     });
 
     await page.goto('/cases');
-    await page.getByRole('button', { name: 'Git 测试索引（只读）' }).click();
+    await expect(page.getByRole('heading', { name: '测试用例', exact: true })).toBeVisible();
     await expect(page.getByTestId('git-official-regression-count')).toContainText('正式回归用例数：1');
     await page.getByText('test_reviewed_status').click();
 
@@ -763,7 +763,7 @@ test.describe('V4-7 Draft PR publication & regression admission', () => {
       'href',
       'https://github.com/acme/shop-v47/pull/71',
     );
-    await expect(pubCard.getByRole('button', { name: '构建组 #94' })).toBeVisible();
+    await expect(pubCard.getByRole('button', { name: '测试任务 #94' })).toBeVisible();
     await expect(pubCard.getByRole('button', { name: '报告 #402' })).toBeVisible();
 
     // Jump to Generation #701 and verify both Dark (default) and Light themes

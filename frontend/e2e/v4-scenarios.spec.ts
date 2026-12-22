@@ -574,10 +574,10 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
 
     // 1. Dark default & design form
     await page.goto('/scenarios');
-    await expect(page.getByRole('heading', { name: '增量测试设计', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI 用例设计', exact: true })).toBeVisible();
     const initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
     expect(initialTheme).toBe('dark');
-    await expect(page.getByRole('heading', { name: '发起增量测试设计' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '发起 AI 用例设计' })).toBeVisible();
 
     // Toggle to light theme and confirm attribute updates
     await page.getByRole('button', { name: '切换浅色主题' }).click();
@@ -669,7 +669,7 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
     await page.goto('/scenarios/999');
     await page.getByRole('button', { name: '切换项目' }).click();
     await page.getByRole('button', { name: 'V44-Project-B' }).click();
-    await expect(page).toHaveURL(/\/scenarios$/);
+    await expect(page).toHaveURL(/\/design$/);
     await expect(page.getByText('当前项目尚未接入任何 GitHub 仓库')).toBeVisible();
     await expect(page.getByText('Scenario #999')).toHaveCount(0);
   });
@@ -706,13 +706,13 @@ test.describe('V4-4 Incremental Test Design (Mocked Contract Verification)', () 
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await page.goto('/scenarios');
-    await expect(page.getByText('免登录演示模式不支持基于外部仓库的增量测试设计')).toBeVisible();
+    await expect(page.getByText('免登录演示模式不支持基于外部仓库的 AI 用例设计')).toBeVisible();
     await expect(page.getByRole('button', { name: '前往项目设置登录' })).toBeVisible();
   });
 
   test('live backend smoke test (requires E2E_USERNAME and E2E_PASSWORD)', async ({ page }) => {
     test.skip(!USERNAME || !PASSWORD, 'Set E2E_USERNAME and E2E_PASSWORD for live backend integration');
     await page.goto('/scenarios');
-    await expect(page.getByRole('heading', { name: '增量测试设计', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI 用例设计', exact: true })).toBeVisible();
   });
 });

@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               lineHeight: 1.65,
             }}
           >
-            应用捕获到运行时错误，已自动阻止白屏扩散。你可以刷新当前页面或返回平台总览继续体验。
+            应用捕获到运行时错误，已自动阻止白屏扩散。你可以刷新当前页面或返回工作台继续体验。
           </Typography.Paragraph>
 
           <Space size={10} wrap style={{ justifyContent: 'center' }}>
@@ -73,7 +73,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               重新加载页面
             </Button>
             <Button icon={<HomeOutlined />} onClick={this.handleGoHome}>
-              返回平台总览
+              返回工作台
             </Button>
           </Space>
 

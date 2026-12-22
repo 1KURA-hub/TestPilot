@@ -689,7 +689,7 @@ export function NativeIntentModal({
                 </span>
                 受信 CI Runner 仅通过白名单 TypeScript AST 模板新增独立测试文件（
                 <code className="font-mono">{request.target_path}</code>
-                ），复用现有自定义 test、Fixture、Page Object 与组件，不修改已有 PO/配置/定位器。已有脚本修复请走构建报告的 CI 自动修复。
+                ），复用现有自定义 test、Fixture、Page Object 与组件，不修改已有 PO/配置/定位器。已有脚本修复请走测试任务的 CI 自动修复。
               </>
             ) : (
               <>

@@ -1165,7 +1165,7 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
 
     // Jump to scenario prefill from unmapped candidate
     await page.getByRole('button', { name: '去设计补测' }).click();
-    await expect(page).toHaveURL(/\/scenarios\?repoId=101/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/design\?repoId=101/, { timeout: 15_000 });
   });
 
   test('4. verifies scenario approval, blocks Draft PR when cleanup proof fails, and enforces regression admission for pytest and playwright', async ({

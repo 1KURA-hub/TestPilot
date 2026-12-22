@@ -3,6 +3,7 @@ import type { UploadFile } from 'antd/es/upload/interface';
 import { InboxOutlined, UploadOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { DESIGN_PATH } from '../config/routes';
 import { apiClient, type ApiSchemas } from '../api/client';
 import { DOC_TYPE_META, extractBugId } from '../components/cases/caseConstants';
 import { EngineeringKnowledgePanel } from '../components/EngineeringKnowledgePanel';
@@ -204,8 +205,8 @@ export function KnowledgePage() {
   if (sessionLoading) {
     return (
       <>
-        <div className="intro"><div><h1>RAG 知识库</h1></div></div>
-        <div className="empty">正在加载 RAG 知识库...</div>
+        <div className="intro"><div><h1>知识库</h1></div></div>
+        <div className="empty">正在加载知识库...</div>
       </>
     );
   }
@@ -215,12 +216,12 @@ export function KnowledgePage() {
       <>
         <div className="intro">
           <div>
-            <h1>RAG 知识库</h1>
+            <h1>知识库</h1>
             <div className="lead">业务规则、历史缺陷与接口文档</div>
           </div>
         </div>
         <div className="empty">
-          <div className="mb">请先登录正式账号以管理项目 RAG 知识库</div>
+          <div className="mb">请先登录正式账号以管理项目知识库</div>
           <a className="btn primary" href="/aitp?view=demo">
             <StudioIcon name="report" size={15} />
             查看 DevFlow 只读报告
@@ -235,7 +236,7 @@ export function KnowledgePage() {
       <div className="intro">
         <div>
           <div className="row wrap">
-            <h1>RAG 知识库</h1>
+            <h1>知识库</h1>
           </div>
           <div className="lead row wrap">业务规则、历史缺陷与接口文档</div>
         </div>
@@ -249,7 +250,7 @@ export function KnowledgePage() {
           <button
             type="button"
             className="btn strong"
-            onClick={() => navigate('/scenarios')}
+            onClick={() => navigate(DESIGN_PATH)}
           >
             <StudioIcon name="spark" size={16} />
             引用生成用例
@@ -265,7 +266,7 @@ export function KnowledgePage() {
           className={kbTab === 'rag' ? 'active' : ''}
           onClick={() => setKbTab('rag')}
         >
-          业务资料 (RAG)
+          业务资料
         </button>
         <button
           type="button"
@@ -295,7 +296,7 @@ export function KnowledgePage() {
         <StudioIcon name="search" size={21} />
         <input
           placeholder="搜索规则、缺陷或接口"
-          aria-label="检索 RAG 知识库"
+          aria-label="检索知识库"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -328,7 +329,7 @@ export function KnowledgePage() {
 
       {isReadOnly ? (
         <div className="sm muted" style={{ marginTop: 6, marginBottom: 12 }}>
-          登录后可上传文档并执行 RAG 检索
+          登录后可上传文档并检索资料
         </div>
       ) : null}
 
@@ -358,7 +359,7 @@ export function KnowledgePage() {
             <div className="empty">正在检索...</div>
           ) : !hasSearched ? (
             <div className="empty">
-              {isReadOnly ? '当前为只读模式，登录后可上传文档并执行 RAG 检索' : '输入关键词检索项目 RAG 文档'}
+              {isReadOnly ? '当前为只读模式，登录后可上传文档并检索资料' : '输入关键词检索项目资料'}
             </div>
           ) : hits.length === 0 ? (
             <div className="empty">未找到相关内容</div>
@@ -410,7 +411,7 @@ export function KnowledgePage() {
                 <span className="grow truncate">{doc.title}</span>
                 {!isReadOnly ? (
                   <Popconfirm
-                    title="删除该 RAG 知识库文档？"
+                    title="删除该知识库文档？"
                     okText="删除"
                     cancelText="取消"
                     onConfirm={() => void handleDelete(doc.id)}

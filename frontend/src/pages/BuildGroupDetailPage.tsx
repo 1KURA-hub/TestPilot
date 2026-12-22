@@ -1,6 +1,7 @@
 import { Alert, Skeleton, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { TASKS_PATH } from '../config/routes';
 import { createApiClient, type ApiSchemas } from '../api/client';
 import {
   expectedJobKey,
@@ -166,7 +167,7 @@ export function BuildGroupDetailPage() {
       setJobErrors({});
       setLoadingJobs({});
       setError(null);
-      navigate('/build-groups', { replace: true });
+      navigate(TASKS_PATH, { replace: true });
     }
   }, [projectEpoch, navigate, cancelAllRequests]);
 
@@ -238,10 +239,10 @@ export function BuildGroupDetailPage() {
             message: await extractApiError(
               response,
               response.status === 404
-                ? '未找到该构建组（可能不存在或不属于当前项目）'
+                ? '未找到该测试任务（可能不存在或不属于当前项目）'
                 : response.status === 403
-                  ? '无权限访问该构建组'
-                  : '加载构建组详情失败，请稍后重试',
+                  ? '无权限访问该测试任务'
+                  : '加载测试任务详情失败，请稍后重试',
             ),
           });
         }
@@ -251,7 +252,7 @@ export function BuildGroupDetailPage() {
         }
         if (seq === groupSeqRef.current && !options?.silent) {
           setGroup(null);
-          setError({ message: '网络异常，无法加载构建组详情' });
+          setError({ message: '网络异常，无法加载测试任务详情' });
         }
       } finally {
         if (seq === groupSeqRef.current) {
@@ -271,7 +272,7 @@ export function BuildGroupDetailPage() {
     }
     if (groupId === null) {
       setGroup(null);
-      setError({ status: 'invalid', message: '构建组 ID 格式无效' });
+      setError({ status: 'invalid', message: '测试任务 ID 格式无效' });
       setLoading(false);
       return;
     }
@@ -408,7 +409,7 @@ export function BuildGroupDetailPage() {
       <>
         <div className="intro">
           <div>
-            <h1>构建报告详情</h1>
+            <h1>测试任务详情</h1>
           </div>
         </div>
         <Skeleton active paragraph={{ rows: 8 }} />
@@ -421,13 +422,13 @@ export function BuildGroupDetailPage() {
       <>
         <div className="intro">
           <div>
-            <h1>构建报告详情</h1>
+            <h1>测试任务详情</h1>
           </div>
         </div>
         <Alert
           type="info"
           showIcon
-          message="免登录演示模式不支持访问多任务外部构建组报告"
+          message="免登录演示模式不支持查看外部仓库的测试任务"
           description="请使用正式账号登录并切换到对应项目后查看。"
           action={
             <button type="button" className="btn mini" onClick={() => navigate('/settings')}>
@@ -448,12 +449,12 @@ export function BuildGroupDetailPage() {
               type="button"
               className="link"
               style={{ marginBottom: 8 }}
-              onClick={() => navigate('/build-groups')}
+              onClick={() => navigate(TASKS_PATH)}
             >
               <StudioIcon name="back" size={14} />
-              返回构建报告列表
+              返回测试任务列表
             </button>
-            <h1>构建报告详情</h1>
+            <h1>测试任务详情</h1>
           </div>
         </div>
         <Alert
@@ -461,14 +462,14 @@ export function BuildGroupDetailPage() {
           showIcon
           message={
             error?.status === 403
-              ? '无权访问该构建组'
+              ? '无权访问该测试任务'
               : error?.status === 404
-                ? '未找到构建组'
+                ? '未找到测试任务'
                 : error?.status === 'invalid'
-                  ? '无效的构建组链接'
+                  ? '无效的测试任务链接'
                   : '加载失败'
           }
-          description={error?.message ?? '请稍后重试或返回构建报告列表'}
+          description={error?.message ?? '请稍后重试或返回测试任务列表'}
           action={
             <div className="row" style={{ gap: 8 }}>
               {groupId !== null && error?.status !== 404 && error?.status !== 403 ? (
@@ -483,7 +484,7 @@ export function BuildGroupDetailPage() {
               <button
                 type="button"
                 className="btn mini"
-                onClick={() => navigate('/build-groups')}
+                onClick={() => navigate(TASKS_PATH)}
               >
                 返回列表
               </button>
@@ -522,13 +523,13 @@ export function BuildGroupDetailPage() {
             type="button"
             className="link"
             style={{ marginBottom: 8 }}
-            onClick={() => navigate('/build-groups')}
+            onClick={() => navigate(TASKS_PATH)}
           >
             <StudioIcon name="back" size={14} />
-            返回构建报告列表
+            返回测试任务列表
           </button>
           <div className="row wrap">
-            <h1>构建汇总 · #{group.id}</h1>
+            <h1>测试任务 · #{group.id}</h1>
             <span className={st.cls}>门禁：{st.label}</span>
           </div>
           <div className="lead row wrap">
@@ -596,7 +597,7 @@ export function BuildGroupDetailPage() {
           </span>
           <span className="summary">
             {group.status === 'collecting'
-              ? `已到达 ${group.jobs.length} / ${expectedTotal} 个预期 Job，等待其余任务上报及 finalize 结束信号。`
+              ? `已到达 ${group.jobs.length} / ${expectedTotal} 个预期 Job，等待其余 Job 上报及 finalize 结束信号。`
               : group.status === 'passed'
                 ? `全部 ${expectedTotal} 个预期 Job 已上报且无阻断项。`
                 : `共 ${group.reasons.length} 项阻断原因${
@@ -625,7 +626,7 @@ export function BuildGroupDetailPage() {
         <div className="metric">
           <div className="row">
             <StudioIcon name="layers" size={15} />
-            门禁与任务进度
+            门禁与 Job 进度
           </div>
           <div className="num">
             {group.jobs.length}
@@ -649,7 +650,7 @@ export function BuildGroupDetailPage() {
           <div className="foot">
             {hasResults
               ? `通过率 ${formatPassRateOrUnknown(group.summary, hasResults)} · 通过 ${formatCountOrUnknown(group.summary, 'passed', hasResults)} · 失败 ${formatCountOrUnknown(group.summary, 'failed', hasResults)} · 异常 ${formatCountOrUnknown(group.summary, 'error', hasResults)} · 跳过 ${formatCountOrUnknown(group.summary, 'skipped', hasResults)}`
-              : '等待任务上报（无结果时保留未知）'}
+              : '等待 Job 上报（无结果时保留未知）'}
           </div>
         </div>
 
@@ -668,7 +669,7 @@ export function BuildGroupDetailPage() {
           <div className="foot">
             {hasResults
               ? `清理失败 ${teardownFailed} · Flaky ${flakyCount} · 重试 ${retriesCount} · 隔离 ${quarantinedCount}（失败 ${quarantinedFailed}）`
-              : '等待任务上报'}
+              : '等待 Job 上报'}
           </div>
         </div>
 
@@ -685,7 +686,7 @@ export function BuildGroupDetailPage() {
               ? `修复记录 ${repairSummaryAll.total} · 已开 PR ${repairSummaryAll.byStatus.pr_opened} · 已验证 ${repairSummaryAll.byStatus.verified} · 失败 ${repairSummaryAll.byStatus.verify_failed}`
               : hasResults
                 ? '可修复候选数（不影响原始门禁）'
-                : '等待任务上报'}
+                : '等待 Job 上报'}
           </div>
         </div>
       </div>
@@ -695,7 +696,7 @@ export function BuildGroupDetailPage() {
         <div className="head">
           <h2>
             <StudioIcon name="layers" size={18} />
-            测试任务（Job）明细
+            Job 明细
           </h2>
           <div className="meta">
             <span>每个 Job 仅统计配置的主报告来源，避免同一 UI 的 JSON 与 Allure 重复计数</span>
@@ -706,7 +707,7 @@ export function BuildGroupDetailPage() {
           <div className="empty">
             {group.finalized_at
               ? '构建已结束，但没有任何 Job 上报结果（原始结果保留未知，门禁已阻断）。'
-              : '暂无已上报的 Job，正在等待 CI 任务陆续到达...'}
+              : '暂无已上报的 Job，正在等待 CI Job 陆续到达...'}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}>
@@ -884,7 +885,7 @@ export function BuildGroupDetailPage() {
                   {/* Job-level gate reasons */}
                   {job.reasons.length > 0 ? (
                     <div className="row wrap" style={{ gap: 6 }}>
-                      <span className="sm muted">任务门禁原因：</span>
+                      <span className="sm muted">Job 门禁原因：</span>
                       {job.reasons.map((code) => {
                         const meta = getGateReasonMeta(code);
                         return (
@@ -955,7 +956,7 @@ export function BuildGroupDetailPage() {
         <div className="head">
           <h2>
             <StudioIcon name="bug" size={18} />
-            跨任务结果与失败明细
+            跨 Job 结果与失败明细
           </h2>
           <div className="row wrap" style={{ gap: 8 }}>
             {group.jobs.length > 1 ? (

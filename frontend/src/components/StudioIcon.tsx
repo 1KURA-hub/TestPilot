@@ -87,7 +87,7 @@ export function StudioLogo({ onClick }: { onClick?: () => void }) {
     <button
       type="button"
       className="brandMark"
-      aria-label="TestPilot AI 总览"
+      aria-label="TestPilot AI 工作台"
       onClick={onClick}
     >
       <svg className="logo" viewBox="0 0 36 32" fill="none" aria-hidden="true">

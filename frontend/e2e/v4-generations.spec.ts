@@ -845,7 +845,7 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
     await page.goto('/generations/999');
     await page.getByRole('button', { name: '切换项目' }).click();
     await page.getByRole('button', { name: 'V45-Project-B' }).click();
-    await expect(page).toHaveURL(/\/scenarios$/);
+    await expect(page).toHaveURL(/\/design$/);
     await expect(page.getByText('当前项目尚未接入任何 GitHub 仓库')).toBeVisible();
     await expect(page.getByText('Generation #606')).toHaveCount(0);
   });
@@ -891,6 +891,6 @@ test.describe('V4-5 pytest native generation & isolation verification', () => {
   test('live backend smoke test (requires E2E_USERNAME and E2E_PASSWORD)', async ({ page }) => {
     test.skip(!USERNAME || !PASSWORD, 'Set E2E_USERNAME and E2E_PASSWORD for live backend integration');
     await page.goto('/scenarios');
-    await expect(page.getByRole('heading', { name: '增量测试设计', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI 用例设计', exact: true })).toBeVisible();
   });
 });

@@ -512,6 +512,15 @@
   font-weight: 500;
 }
 
+.cx-app nav > div:first-child {
+  margin-top: 22px;
+}
+
+.cx-app .navrule {
+  border-top: 1px solid var(--rule);
+  margin: 22px 12px 14px;
+}
+
 .cx-app .navitem {
   display: flex;
   justify-content: flex-start;
@@ -666,6 +675,10 @@
 .cx-app.compact aside.cx-aside :is(.brand, .navitem, .user, .workspace) {
   justify-content: center;
   padding-inline: 0;
+}
+
+.cx-app.compact .navrule {
+  margin: 20px 7px 14px;
 }
 
 .cx-app.compact .navtitle {

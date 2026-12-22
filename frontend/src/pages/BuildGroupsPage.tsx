@@ -1,6 +1,7 @@
 import { Alert, Tooltip } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TASKS_PATH } from '../config/routes';
 import { createApiClient, type ApiSchemas } from '../api/client';
 import {
   extractApiError,
@@ -26,7 +27,13 @@ interface AppliedFilters {
   commit_sha?: string;
 }
 
-export function BuildGroupsPage() {
+export function BuildGroupsPage({
+  title = '测试任务',
+  description = '每次云端运行单独保留。打开任务查看用例明细、失败分析和自愈证据。',
+}: {
+  title?: string;
+  description?: string;
+}) {
   const navigate = useNavigate();
   const {
     session,
@@ -121,10 +128,10 @@ export function BuildGroupsPage() {
             message: await extractApiError(
               response,
               response.status === 403
-                ? '无权限查看多任务构建报告，请确认使用正式账号并拥有当前项目访问权限。'
+                ? '无权限查看测试任务，请确认使用正式账号并拥有当前项目访问权限。'
                 : response.status === 401
-                  ? '会话已过期，请重新登录后查看构建报告。'
-                  : '加载构建报告列表失败，请稍后重试。',
+                  ? '会话已过期，请重新登录后查看测试任务。'
+                  : '加载测试任务失败，请稍后重试。',
             ),
           });
         }
@@ -134,7 +141,7 @@ export function BuildGroupsPage() {
         }
         if (seq === groupsSeqRef.current) {
           setGroups([]);
-          setError({ message: '网络异常，无法加载构建报告列表' });
+          setError({ message: '网络异常，无法加载测试任务' });
         }
       } finally {
         if (seq === groupsSeqRef.current) setLoading(false);
@@ -205,7 +212,7 @@ export function BuildGroupsPage() {
       <>
         <div className="intro">
           <div>
-            <h1>构建报告</h1>
+            <h1>{title}</h1>
           </div>
         </div>
         <div className="empty">正在加载...</div>
@@ -218,11 +225,11 @@ export function BuildGroupsPage() {
       <>
         <div className="intro">
           <div>
-            <h1>构建报告</h1>
-            <div className="lead">按项目、分支与提交查看多任务 CI 构建汇总</div>
+            <h1>{title}</h1>
+            <div className="lead">按项目、分支与提交查看多 Job 的 CI 执行汇总</div>
           </div>
         </div>
-        <div className="empty">请先登录正式账号以查看外部仓库构建报告</div>
+        <div className="empty">请先登录正式账号以查看测试任务</div>
       </>
     );
   }
@@ -232,25 +239,21 @@ export function BuildGroupsPage() {
       <>
         <div className="intro">
           <div>
-            <h1>构建报告</h1>
-            <div className="lead">按项目、分支与提交查看多任务 CI 构建汇总</div>
+            <h1>{title}</h1>
+            <div className="lead">按项目、分支与提交查看多 Job 的 CI 执行汇总</div>
           </div>
         </div>
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="免登录演示模式不支持多任务外部构建组报告"
-          description="正式账号接入 GitHub 仓库并配置预期 Job 后，每次提交的多任务 / Allure / Playwright JSON 结果将在此汇总展示。免登录模式可前往「执行中心」体验单次运行报告。"
+          message="免登录演示模式不支持查看外部仓库的测试任务"
+          description="正式账号接入 GitHub 仓库并配置预期 Job 后，每次提交的多 Job / Allure / Playwright JSON 结果将在此汇总展示。"
         />
         <div className="row wrap" style={{ gap: 10 }}>
           <button type="button" className="btn primary" onClick={() => navigate('/settings')}>
             <StudioIcon name="user" size={15} />
             前往项目设置登录
-          </button>
-          <button type="button" className="btn" onClick={() => navigate('/runs')}>
-            <StudioIcon name="runs" size={15} />
-            前往执行中心
           </button>
         </div>
       </>
@@ -262,7 +265,7 @@ export function BuildGroupsPage() {
       <>
         <div className="intro">
           <div>
-            <h1>构建报告</h1>
+            <h1>{title}</h1>
           </div>
         </div>
         <div className="empty">请先创建或选择一个项目</div>
@@ -274,10 +277,8 @@ export function BuildGroupsPage() {
     <>
       <div className="intro">
         <div>
-          <h1>构建报告</h1>
-          <div className="lead">
-            每次云端运行单独保留。打开构建查看用例明细、失败分析和自愈证据。
-          </div>
+          <h1>{title}</h1>
+          <div className="lead">{description}</div>
         </div>
         <div className="group">
           <button
@@ -384,18 +385,18 @@ export function BuildGroupsPage() {
       ) : null}
 
       {loading && groups.length === 0 ? (
-        <div className="empty">正在加载构建报告...</div>
+        <div className="empty">正在加载测试任务...</div>
       ) : groups.length === 0 && !error ? (
         <div className="empty">
           <div className="mb">
             {hasFilters
-              ? '未找到匹配筛选条件的构建组'
-              : '当前项目暂无多任务构建组记录'}
+              ? '未找到匹配筛选条件的测试任务'
+              : '当前项目还没有测试任务'}
           </div>
           <div className="sm muted mb">
             {hasFilters
               ? '可尝试清空仓库、分支或提交 SHA 条件后重新查询。'
-              : '在「项目设置 → 仓库接入 → 构建 Job 配置」声明预期 Job 后，CI 上报会自动在此按提交聚合成一份报告。上一版单次 CI 报告仍在「执行中心」保留。'}
+              : '在「项目设置 → 仓库接入 → 构建 Job 配置」声明预期 Job 后，CI 上报会自动在此按提交聚合成一份报告。'}
           </div>
           <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
             {hasFilters ? (
@@ -455,7 +456,7 @@ export function BuildGroupsPage() {
                   gap: 10,
                   boxShadow: 'none',
                 }}
-                onClick={() => navigate(`/build-groups/${group.id}`)}
+                onClick={() => navigate(`${TASKS_PATH}/${group.id}`)}
               >
                 {/* Row 1: Identity + Gate */}
                 <div className="between wrap" style={{ gap: 10 }}>
@@ -504,7 +505,7 @@ export function BuildGroupsPage() {
                         <span className="mono muted">通过率 {passRateText}</span>
                       </>
                     ) : (
-                      <span className="pill warn">未知（等待任务上报）</span>
+                      <span className="pill warn">未知（等待 Job 上报）</span>
                     )}
                     {hasResults && flakyCount > 0 ? (
                       <span className="pill warn">Flaky {flakyCount}</span>

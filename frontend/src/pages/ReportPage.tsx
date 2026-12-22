@@ -28,7 +28,7 @@ import { pickResultHeals } from '../components/resultDetail/resultDetailUtils';
 import { SymbolDetailDrawer } from '../components/SymbolDetailDrawer';
 import { StatusBadge } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
-import { HOME_PATH } from '../config/routes';
+import { HOME_PATH, TASKS_PATH } from '../config/routes';
 import { useThemeMode } from '../contexts/ThemeContext';
 
 type RunReport = ApiSchemas['RunReport'];
@@ -518,7 +518,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     scrollToRepairs();
   }, [scrollToRepairs]);
 
-  // 从构建报告跳转到「修复记录」时，内容异步加载完成后再定位。
+  // 从测试任务跳转到「修复记录」时，内容异步加载完成后再定位。
   const loadedRunId = report?.run.id ?? null;
   useEffect(() => {
     if (loadedRunId !== null && !loading && hash === '#ci-repair') scrollToRepairs();
@@ -563,11 +563,11 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
       return (
         <Card>
           <Empty
-            description="当前项目还没有任何构建报告，前往变更回归发起第一次任务吧"
+            description="当前项目还没有测试报告，前往智能回归发起第一次任务吧"
             style={{ padding: '40px 0' }}
           >
             <Button type="primary" onClick={() => navigate('/regression')}>
-              前往变更回归
+              前往智能回归
             </Button>
           </Empty>
         </Card>
@@ -591,7 +591,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
                 ? '该只读分享链接可能已过期、不存在或格式不正确。'
                 : errorStatus === 403
                   ? '该运行记录不属于当前体验沙箱，请查看本沙箱的最新运行报告。'
-                  : '请确认运行 ID 是否正确，或前往执行中心查看历史运行列表。'
+                  : '请确认运行 ID 是否正确，或前往测试任务查看历史运行。'
             }
             extra={
               readonly ? (
@@ -603,7 +603,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
                   <Button type="primary" onClick={() => navigate('/runs/latest/report')}>
                     查看最新报告
                   </Button>
-                  <Button onClick={() => navigate('/runs')}>前往执行中心</Button>
+                  <Button onClick={() => navigate(TASKS_PATH)}>前往测试任务</Button>
                 </Space>
               )
             }
@@ -620,7 +620,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         jobContext={readonly ? null : jobContext}
         onBackToGroup={
           !readonly && parsedGroupId !== null
-            ? () => navigate(`/build-groups/${parsedGroupId}`)
+            ? () => navigate(`${TASKS_PATH}/${parsedGroupId}`)
             : undefined
         }
         exportingMd={exportingMd}

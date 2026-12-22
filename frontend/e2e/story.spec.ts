@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('TestPilot AI 8-step demo playbook', () => {
-  test('walks through auto-loaded project, RAG, cases, datasets, baseline, regression, report, and read-only share', async ({
+  test('walks through auto-loaded project, knowledge base, cases, datasets, baseline, regression, report, and read-only share', async ({
     page,
     browser,
   }) => {
@@ -20,7 +20,7 @@ test.describe('TestPilot AI 8-step demo playbook', () => {
       await expect(statsDrawer).toBeHidden();
     });
 
-    await test.step('2. RAG 知识库检索「订单数量上限」命中规则与 BUG-0312', async () => {
+    await test.step('2. 知识库检索「订单数量上限」命中规则与 BUG-0312', async () => {
       await page.goto(`/knowledge?q=${encodeURIComponent('订单数量上限')}`);
       await expect(page.getByText('BUG-0312').first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText(/\d+\.\d+%/).first()).toBeVisible();
@@ -129,7 +129,7 @@ test.describe('TestPilot AI 8-step demo playbook', () => {
         await expect(sharePage.getByRole('button', { name: '导出 Markdown' })).toBeVisible();
         await expect(sharePage.getByRole('button', { name: '一键回写用例库' })).toHaveCount(0);
         await expect(sharePage.getByRole('button', { name: '驳回' })).toHaveCount(0);
-        await expect(sharePage.getByRole('button', { name: '写入 RAG 知识库' })).toHaveCount(0);
+        await expect(sharePage.getByRole('button', { name: '写入知识库' })).toHaveCount(0);
         await expect(sharePage.getByRole('button', { name: '重新分析' })).toHaveCount(0);
         await expect(
           sharePage.getByRole('button', { name: '复制只读分享链接' }),

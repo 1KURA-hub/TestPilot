@@ -776,7 +776,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
 
     await page.goto('/build-groups');
     // Check either live guest notice (when guest quota available) or graceful HTTP 429 rate-limit gate
-    const guestNotice = page.getByText('免登录演示模式不支持多任务外部构建组报告');
+    const guestNotice = page.getByText('免登录演示模式不支持查看外部仓库的测试任务');
     const rateLimited = page.getByText(/Guest limit reached/);
     await expect(guestNotice.or(rateLimited).first()).toBeVisible({ timeout: 15_000 });
 
@@ -844,7 +844,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     // 2. Build groups list & filtering
     await page.goto('/build-groups');
     await expect(page.getByText('原始结果：').first()).toBeVisible();
-    await expect(page.getByText('未知（等待任务上报）')).toBeVisible();
+    await expect(page.getByText('未知（等待 Job 上报）')).toBeVisible();
     await page.getByLabel('分支筛选').fill('release');
     await page.getByRole('button', { name: '查询' }).click();
     await expect(page.getByText('#102')).toBeVisible();
@@ -853,7 +853,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     // 3. Staggered arrival on collecting group #101
     await page.goto('/build-groups/101');
     await expect(page.getByText('构建收集中（自动轮询中）')).toBeVisible();
-    await expect(page.getByText('等待任务上报（无结果时保留未知）')).toBeVisible();
+    await expect(page.getByText('等待 Job 上报（无结果时保留未知）')).toBeVisible();
     arriveJob101();
     await page.getByRole('button', { name: '刷新' }).click();
     await expect(page.getByRole('button', { name: '查看运行报告' })).toBeVisible();
@@ -872,7 +872,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     const resDrawer = page.locator('.ant-drawer-open').filter({ hasText: '结果详情' });
     await expect(resDrawer.getByText('Fixture 后置清理（Teardown）失败')).toBeVisible();
     await resDrawer.getByRole('button', { name: '技术信息' }).click();
-    await expect(resDrawer.getByText('已定位到 Git 测试用例')).toBeVisible();
+    await expect(resDrawer.getByText('已定位到测试用例')).toBeVisible();
     await resDrawer.getByRole('button', { name: '执行详情' }).click();
     await expect(resDrawer.getByText('qty=1')).toBeVisible();
     await expect(resDrawer.getByText('DELETE /orders returned 500')).toBeVisible();
@@ -893,14 +893,14 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     // Unmapped failure preserves original name & error
     await page.getByText('unmapped_legacy_case').click();
     await resDrawer.getByRole('button', { name: '技术信息' }).click();
-    await expect(resDrawer.getByText('未映射到 Git 用例')).toBeVisible();
+    await expect(resDrawer.getByText('未映射到测试用例')).toBeVisible();
     await expect(resDrawer.getByText('legacy.mod.unmapped_legacy_case').first()).toBeVisible();
     await resDrawer.locator('.ant-drawer-close').click();
     await expect(resDrawer).toHaveCount(0);
 
     // Navigate into Run Report with groupId context & check light theme
     await page.getByRole('button', { name: '查看运行报告' }).first().click();
-    await expect(page.getByRole('button', { name: /返回构建汇总 #102/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /返回测试任务 #102/ })).toBeVisible();
     await expect(page.getByText('私有附件（需项目会话）')).toBeVisible();
     await page.getByRole('button', { name: '切换浅色主题' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -915,10 +915,10 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
 
     // Project switch clears stale build group view
     await page.goto('/build-groups/102');
-    await expect(page.getByText('构建汇总 · #102')).toBeVisible();
+    await expect(page.getByText('测试任务 · #102')).toBeVisible();
     await page.getByRole('button', { name: '切换项目' }).click();
     await page.getByRole('button', { name: 'V43-Mock-B' }).click();
-    await expect(page).toHaveURL(/\/build-groups$/);
+    await expect(page).toHaveURL(/\/tasks$/);
     await expect(page.getByText('#102')).toHaveCount(0);
 
     // Public read-only summary fires zero private requests and leaks no attachment/original URL
@@ -1156,7 +1156,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     });
     const group = await groupRes.json();
     await page.goto(`/build-groups/${group.id}`);
-    await expect(page.getByText('等待任务上报（无结果时保留未知）')).toBeVisible();
+    await expect(page.getByText('等待 Job 上报（无结果时保留未知）')).toBeVisible();
 
     // Non-primary Allure upload to UI slot must be rejected (409)
     const rejectRes = await page.request.post('/api/v1/ci/builds', {
@@ -1310,6 +1310,6 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     // Project B isolation
     await page.request.post('/api/v1/projects', { data: { name: projBName, from_template: false } });
     await page.goto(`/build-groups/${group.id}`);
-    await expect(page.getByText('未找到构建组')).toBeVisible();
+    await expect(page.getByText('未找到测试任务')).toBeVisible();
   });
 });

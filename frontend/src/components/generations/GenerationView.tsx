@@ -1,6 +1,7 @@
 import { Alert, Switch, Tooltip } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
 import { StudioIcon } from '../StudioIcon';
 import {
@@ -541,7 +542,7 @@ export function GenerationView({
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => navigate('/build-groups')}
+                onClick={() => navigate(TASKS_PATH)}
               >
                 <StudioIcon name="heal" size={13} />
                 已有脚本修复

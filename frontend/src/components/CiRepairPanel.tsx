@@ -1,6 +1,7 @@
 import { Image } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TASKS_PATH } from '../config/routes';
 import type { ApiSchemas } from '../api/client';
 import {
   ANCESTRY_LABEL,
@@ -310,9 +311,9 @@ function RepairPublicationSection({
           <button
             type="button"
             className="btn mini"
-            onClick={() => navigate(`/build-groups/${latestReg.group_id}`)}
+            onClick={() => navigate(`${TASKS_PATH}/${latestReg.group_id}`)}
           >
-            构建组 #{latestReg.group_id}
+            测试任务 #{latestReg.group_id}
           </button>
           {latestReg.run_id ? (
             <button
@@ -362,9 +363,9 @@ function RepairPublicationSection({
                     <button
                       type="button"
                       className="btn mini"
-                      onClick={() => navigate(`/build-groups/${ev.group_id}`)}
+                      onClick={() => navigate(`${TASKS_PATH}/${ev.group_id}`)}
                     >
-                      构建组 #{ev.group_id}
+                      测试任务 #{ev.group_id}
                     </button>
                   ) : null}
                   {actionsUrl ? (

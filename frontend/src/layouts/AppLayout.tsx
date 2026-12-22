@@ -8,12 +8,12 @@ import { StudioIcon, StudioLogo, type StudioIconName } from '../components/Studi
 import { SystemStatsDrawer } from '../components/SystemStatsDrawer';
 import { StatusBadge } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
-import { HOME_PATH } from '../config/routes';
+import { DESIGN_PATH, HOME_PATH, TASKS_PATH } from '../config/routes';
 import { useThemeMode } from '../contexts/ThemeContext';
 
 const REPORT_PATH_REGEX = /^\/runs\/([^/]+)\/report$/;
-const BUILD_GROUP_PATH_REGEX = /^\/build-groups\/([^/]+)$/;
-const SCENARIO_PATH_REGEX = /^\/scenarios\/([^/]+)$/;
+const TASK_PATH_REGEX = /^\/tasks\/([^/]+)$/;
+const DESIGN_PATH_REGEX = /^\/design\/([^/]+)$/;
 const GENERATION_PATH_REGEX = /^\/generations\/([^/]+)$/;
 
 interface NavEntry {
@@ -23,45 +23,38 @@ interface NavEntry {
   showCount?: boolean;
 }
 
-const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
+const NAV_GROUPS: Array<{ title: string | null; items: NavEntry[] }> = [
   {
-    title: '工作空间',
-    items: [
-      { key: HOME_PATH, label: '项目总览', icon: 'home' },
-      { key: '/build-groups', label: '构建报告', icon: 'layers' },
-      { key: '/runs/latest/report', label: '测试报告', icon: 'report' },
-    ],
+    title: null,
+    items: [{ key: HOME_PATH, label: '工作台', icon: 'home' }],
   },
   {
     title: '测试管理',
     items: [
-      { key: '/cases', label: 'Git 用例', icon: 'cases' },
-      { key: '/scenarios', label: '增量测试设计', icon: 'spark' },
-      { key: '/knowledge', label: 'RAG 知识库', icon: 'book' },
+      { key: '/cases', label: '测试用例', icon: 'cases' },
+      { key: DESIGN_PATH, label: 'AI 用例设计', icon: 'spark' },
+      { key: '/knowledge', label: '知识库', icon: 'book' },
     ],
   },
   {
-    title: '质量工具',
+    title: '测试执行',
     items: [
-      { key: '/regression', label: '变更回归', icon: 'branch' },
-      { key: '/settings', label: '项目设置', icon: 'settings' },
+      { key: TASKS_PATH, label: '测试任务', icon: 'runs' },
+      { key: '/regression', label: '智能回归', icon: 'branch' },
     ],
   },
+  {
+    title: '质量分析',
+    items: [{ key: '/runs/latest/report', label: '测试报告', icon: 'report' }],
+  },
+  {
+    title: null,
+    items: [{ key: '/settings', label: '项目设置', icon: 'settings' }],
+  },
 ];
-
 const ALL_NAV_ITEMS: NavEntry[] = NAV_GROUPS.flatMap((g) => g.items);
-
-const PAGE_LABELS: Record<string, string> = {
-  '/': '项目总览',
-  [HOME_PATH]: '项目总览',
-  '/build-groups': '构建报告',
-  '/runs/latest/report': '测试报告',
-  '/cases': 'Git 用例',
-  '/scenarios': '增量测试设计',
-  '/knowledge': 'RAG 知识库',
-  '/regression': '变更回归',
-  '/settings': '项目设置',
-};
+/** 面包屑与菜单共用同一份名称 */
+const PAGE_LABELS = new Map(ALL_NAV_ITEMS.map((item) => [item.key, item.label]));
 
 export function AppLayout() {
   const [compact, setCompact] = useState(false);
@@ -111,37 +104,40 @@ export function AppLayout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // 路由匹配会忽略末尾斜杠，面包屑与菜单高亮需要保持一致
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+
   const reportMatch = useMemo(
-    () => REPORT_PATH_REGEX.exec(location.pathname),
-    [location.pathname],
+    () => REPORT_PATH_REGEX.exec(pathname),
+    [pathname],
   );
-  const buildGroupMatch = useMemo(
-    () => BUILD_GROUP_PATH_REGEX.exec(location.pathname),
-    [location.pathname],
+  const taskMatch = useMemo(
+    () => TASK_PATH_REGEX.exec(pathname),
+    [pathname],
   );
   const scenarioMatch = useMemo(
-    () => SCENARIO_PATH_REGEX.exec(location.pathname),
-    [location.pathname],
+    () => DESIGN_PATH_REGEX.exec(pathname),
+    [pathname],
   );
   const generationMatch = useMemo(
-    () => GENERATION_PATH_REGEX.exec(location.pathname),
-    [location.pathname],
+    () => GENERATION_PATH_REGEX.exec(pathname),
+    [pathname],
   );
 
   const activeKey = useMemo(() => {
-    if (location.pathname === '/' || location.pathname === '/aitp') return HOME_PATH;
+    if (pathname === '/' || pathname === '/aitp') return HOME_PATH;
     if (reportMatch) return '/runs/latest/report';
-    if (buildGroupMatch) return '/build-groups';
-    if (scenarioMatch || generationMatch) return '/scenarios';
-    return location.pathname;
-  }, [location.pathname, reportMatch, buildGroupMatch, scenarioMatch, generationMatch]);
+    if (taskMatch) return TASKS_PATH;
+    if (scenarioMatch || generationMatch) return DESIGN_PATH;
+    return pathname;
+  }, [pathname, reportMatch, taskMatch, scenarioMatch, generationMatch]);
 
-  const pageLabel = PAGE_LABELS[activeKey] ?? '项目总览';
+  const pageLabel = PAGE_LABELS.get(activeKey) ?? '页面不存在';
   const reportRunLabel =
     reportMatch && reportMatch[1] && reportMatch[1] !== 'latest'
       ? `Run #${reportMatch[1]}`
-      : buildGroupMatch && buildGroupMatch[1]
-        ? `Build #${buildGroupMatch[1]}`
+      : taskMatch && taskMatch[1]
+        ? `#${taskMatch[1]}`
         : scenarioMatch && scenarioMatch[1]
           ? `Scenario #${scenarioMatch[1]}`
           : generationMatch && generationMatch[1]
@@ -473,9 +469,13 @@ export function AppLayout() {
         </Popover>
 
         <nav>
-          {NAV_GROUPS.map((group) => (
-            <div key={group.title}>
-              <div className="navtitle">{group.title}</div>
+          {NAV_GROUPS.map((group, index) => (
+            <div key={group.items[0].key}>
+              {group.title ? (
+                <div className="navtitle">{group.title}</div>
+              ) : index > 0 ? (
+                <div className="navrule" />
+              ) : null}
               {group.items.map((item) => {
                 const active = activeKey === item.key;
                 return (
@@ -696,6 +696,9 @@ export function AppLayout() {
           style={{ marginBottom: 10 }}
         />
         <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
+          {filteredQuickItems.length === 0 ? (
+            <div className="empty">没有匹配的页面</div>
+          ) : null}
           {filteredQuickItems.map((item) => (
             <button
               key={item.key}
