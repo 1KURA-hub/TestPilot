@@ -1,8 +1,12 @@
 import { Alert, Input, InputNumber, Modal, Radio, Select } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createApiClient, type ApiSchemas } from '../../api/client';
-import { StudioIcon } from '../StudioIcon';
-import type { ScenarioDetail } from '../scenarios/scenarioUtils';
+import {
+  validateTargetPath,
+  type RepositoryView,
+  type ScenarioDetail,
+} from '../scenarios/scenarioUtils';
+import { ActionButton } from '../ui';
 import {
   extractScenarioApiError,
   isAbortError,
@@ -11,18 +15,46 @@ import {
   type NativeIntent,
   type PlaywrightIntent,
 } from './generationUtils';
-import { validateTargetPath, type RepositoryView } from '../scenarios/scenarioUtils';
+import {
+  ArgumentEditor,
+  errorProps,
+  Field,
+  SelectField,
+  VALUE_TYPE_OPTIONS,
+  type ArgRow,
+} from './view/IntentFields';
 
 type Entry = ApiSchemas['Entry'];
 
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422] });
 
-interface ArgRow {
-  id: number;
-  key: string;
-  valueType: 'string' | 'int';
-  value: string;
+/** 校验不通过的字段，错误显示在该字段下方 */
+type FieldKey =
+  | 'entry'
+  | 'fixture'
+  | 'page'
+  | 'client'
+  | 'method'
+  | 'expected'
+  | 'dataFixture'
+  | 'track'
+  | 'regression'
+  | 'args';
+
+/** 授权前需要在场景或仓库中解决的问题 */
+interface Issue {
+  title: string;
+  detail: string;
+  inspectSid?: string;
 }
+
+type SymbolRef = Pick<Entry, 'sid' | 'name' | 'path' | 'signature'>;
+
+const withPath = (items: SymbolRef[]) =>
+  items.map((item) => ({ label: `${item.name} · ${item.path}`, value: item.sid }));
+
+const withSignature = (items: SymbolRef[]) =>
+  items.map((item) => ({ label: `${item.name}${item.signature}`, value: item.sid }));
 
 export interface NativeIntentModalProps {
   open: boolean;
@@ -79,9 +111,10 @@ export function NativeIntentModal({
   const [submitError, setSubmitError] = useState<{ conflict: boolean; message: string } | null>(
     null,
   );
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<{ field: FieldKey; message: string } | null>(
+    null,
+  );
 
-  const nextArgIdRef = useRef(1);
   const testsAbortRef = useRef<AbortController | null>(null);
   const submitAbortRef = useRef<AbortController | null>(null);
 
@@ -166,13 +199,11 @@ export function NativeIntentModal({
     [pwPageOptions, pwPageSid],
   );
 
+  // 只有选中的页面对象重名才需要处理，其他页面对象重名不影响授权
   const pwAmbiguousPages = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const p of pwPageOptions) {
-      counts.set(p.name, (counts.get(p.name) ?? 0) + 1);
-    }
-    return pwPageOptions.filter((p) => (counts.get(p.name) ?? 0) > 1);
-  }, [pwPageOptions]);
+    const sameName = pwPageOptions.filter((p) => p.name === selectedPwPage?.name);
+    return sameName.length > 1 ? sameName : [];
+  }, [pwPageOptions, selectedPwPage]);
 
   const pwComponentPairs = useMemo(() => {
     if (!selectedPwPage) return [] as Array<{ key: string; field: typeof ev.symbols[number]; component: typeof ev.symbols[number] }>;
@@ -442,165 +473,108 @@ export function NativeIntentModal({
     }
   }, [open, regressionOptions, regressionSid]);
 
-  const handleAddArg = () => {
-    if (isPlaywright) {
-      if (pwArgs.length >= 12) return;
-      const id = nextArgIdRef.current++;
-      setPwArgs((prev) => [...prev, { id, key: '', valueType: 'string', value: '' }]);
-      return;
+  // 内容有改动后，上次的校验结果不再适用
+  useEffect(() => {
+    setValidationError(null);
+  }, [
+    fixtureSid,
+    clientSid,
+    methodSid,
+    regressionSid,
+    expectedStatus,
+    args,
+    pwEntrySid,
+    pwFixtureSid,
+    pwPageSid,
+    pwMethodSid,
+    pwDataFixtureSid,
+    pwTrackSid,
+    pwExpected,
+    pwExpectedType,
+    pwArgs,
+  ]);
+
+  const fail = (field: FieldKey, message: string): null => {
+    setValidationError({ field, message });
+    return null;
+  };
+  const errorOf = (field: FieldKey) =>
+    validationError?.field === field ? validationError.message : undefined;
+
+  const buildPlaywrightIntent = (): PlaywrightIntent | null => {
+    if (!pwEntrySid) return fail('entry', '请选择测试入口');
+    if (!pwFixtureSid) return fail('fixture', '请选择页面夹具');
+    if (!pwPageSid) return fail('page', '请选择页面对象');
+    if (!pwMethodSid) return fail('method', '请选择页面操作');
+    const expected = validateNativeIntentArgValue(pwExpected, pwExpectedType);
+    if (!expected.valid) return fail('expected', expected.error);
+    if (String(expected.value).trim() === '') return fail('expected', '请填写预期结果');
+    if (pwDataFixtureSid && !pwTrackSid) {
+      return fail('track', '测试数据夹具和数据清理方法需要同时选择');
     }
-    if (args.length >= 12) return;
-    const id = nextArgIdRef.current++;
-    setArgs((prev) => [...prev, { id, key: '', valueType: 'string', value: '' }]);
+    if (!pwDataFixtureSid && (pwTrackSid || requiresTracking)) {
+      return fail('dataFixture', '这个测试目录会写入数据，请选择测试数据夹具和数据清理方法');
+    }
+    if (!regressionSid) return fail('regression', '请选择关联的已有 UI 测试');
+    const values: Array<string | number> = [];
+    for (const [index, row] of pwArgs.entries()) {
+      const result = validateNativeIntentArgValue(row.value, row.valueType);
+      if (!result.valid) return fail('args', `第 ${index + 1} 个参数：${result.error}`);
+      values.push(result.value);
+    }
+    return {
+      framework: 'playwright',
+      entry: pwEntrySid,
+      fixture: pwFixtureSid,
+      page: pwPageSid,
+      component: selectedPwComponentPair?.component.sid ?? null,
+      field: selectedPwComponentPair?.field.sid ?? null,
+      method: pwMethodSid,
+      arguments: values,
+      expected: expected.value,
+      data_fixture: pwDataFixtureSid || null,
+      track: pwTrackSid || null,
+      regression: regressionSid,
+    };
   };
 
-  const handleRemoveArg = (id: number) => {
-    if (isPlaywright) {
-      setPwArgs((prev) => prev.filter((item) => item.id !== id));
-      return;
+  const buildPytestIntent = (): NativeIntent | null => {
+    if (!fixtureSid) return fail('fixture', '请选择测试夹具');
+    if (!clientSid) return fail('client', '请选择接口客户端');
+    if (!methodSid) return fail('method', '请选择调用方法');
+    if (!regressionSid) return fail('regression', '请选择关联的已有测试');
+    if (expectedStatus === null || expectedStatus < 100 || expectedStatus > 599) {
+      return fail('expected', '请填写 100–599 之间的状态码');
     }
-    setArgs((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const handleUpdateArg = (id: number, patch: Partial<Omit<ArgRow, 'id'>>) => {
-    if (isPlaywright) {
-      setPwArgs((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-      return;
+    const values: Record<string, string | number> = {};
+    for (const [index, row] of args.entries()) {
+      const position = `第 ${index + 1} 个参数`;
+      const key = row.key.trim();
+      const keyError = validateNativeIntentArgKey(key);
+      if (keyError) return fail('args', `${position}：${keyError}`);
+      if (Object.hasOwn(values, key)) return fail('args', `${position}：参数名 ${key} 重复`);
+      const result = validateNativeIntentArgValue(row.value, row.valueType);
+      if (!result.valid) return fail('args', `${position}：${result.error}`);
+      values[key] = result.value;
     }
-    setArgs((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+    return {
+      fixture: fixtureSid,
+      client: clientSid,
+      method: methodSid,
+      regression: regressionSid,
+      assertion: assertionSid || null,
+      receiver,
+      arguments: values,
+      expected_status: expectedStatus,
+    };
   };
 
   const handleSubmit = async () => {
     if (submitting) return;
     setSubmitError(null);
     setValidationError(null);
-
-    let nativePayload: NativeIntent | PlaywrightIntent;
-
-    if (isPlaywright) {
-      if (targetPathError) {
-        setValidationError(targetPathError);
-        return;
-      }
-      if (!pwEntrySid) {
-        setValidationError('请选择测试入口');
-        return;
-      }
-      if (!pwFixtureSid) {
-        setValidationError('请选择页面夹具');
-        return;
-      }
-      if (!pwPageSid) {
-        setValidationError('请选择页面对象');
-        return;
-      }
-      if (pwAmbiguousPages.some((p) => p.sid === pwPageSid)) {
-        setValidationError('有多个同名的页面对象，请先在仓库中改名');
-        return;
-      }
-      if (!pwMethodSid) {
-        setValidationError('请选择页面操作');
-        return;
-      }
-      if (Boolean(pwDataFixtureSid) !== Boolean(pwTrackSid)) {
-        setValidationError('测试数据夹具和数据清理方法需要同时选择');
-        return;
-      }
-      if (requiresTracking && (!pwDataFixtureSid || !pwTrackSid)) {
-        setValidationError(
-          '这个测试目录会写入数据，必须选择测试数据夹具和数据清理方法',
-        );
-        return;
-      }
-      if (!regressionSid) {
-        setValidationError('请选择关联的已有 UI 测试');
-        return;
-      }
-      const expResult = validateNativeIntentArgValue(pwExpected, pwExpectedType);
-      if (!expResult.valid || String(expResult.value).trim() === '') {
-        setValidationError(expResult.valid ? '预期结果不能为空' : `预期结果：${expResult.error}`);
-        return;
-      }
-      const parsedPosArgs: Array<string | number> = [];
-      for (let i = 0; i < pwArgs.length; i += 1) {
-        const row = pwArgs[i]!;
-        const valResult = validateNativeIntentArgValue(row.value, row.valueType);
-        if (!valResult.valid) {
-          setValidationError(`第 ${i + 1} 个参数：${valResult.error}`);
-          return;
-        }
-        parsedPosArgs.push(valResult.value);
-      }
-      nativePayload = {
-        framework: 'playwright',
-        entry: pwEntrySid,
-        fixture: pwFixtureSid,
-        page: pwPageSid,
-        component: selectedPwComponentPair?.component.sid ?? null,
-        field: selectedPwComponentPair?.field.sid ?? null,
-        method: pwMethodSid,
-        arguments: parsedPosArgs,
-        expected: expResult.value,
-        data_fixture: pwDataFixtureSid || null,
-        track: pwTrackSid || null,
-        regression: regressionSid,
-      };
-    } else {
-      if (!fixtureSid) {
-        setValidationError('请选择测试夹具');
-        return;
-      }
-      if (!clientSid) {
-        setValidationError('请选择接口客户端');
-        return;
-      }
-      if (!methodSid) {
-        setValidationError('请选择调用方法');
-        return;
-      }
-      if (!regressionSid) {
-        setValidationError('请选择关联的已有测试');
-        return;
-      }
-      if (expectedStatus === null || expectedStatus < 100 || expectedStatus > 599) {
-        setValidationError('请填写有效的 HTTP 预期状态码（100–599）');
-        return;
-      }
-
-      const parsedArgs: Record<string, string | number> = {};
-      const seenKeys = new Set<string>();
-      for (let i = 0; i < args.length; i += 1) {
-        const row = args[i]!;
-        const keyErr = validateNativeIntentArgKey(row.key);
-        if (keyErr) {
-          setValidationError(`第 ${i + 1} 个参数：${keyErr}`);
-          return;
-        }
-        const trimmedKey = row.key.trim();
-        if (seenKeys.has(trimmedKey)) {
-          setValidationError(`参数名 "${trimmedKey}" 重复`);
-          return;
-        }
-        seenKeys.add(trimmedKey);
-        const valResult = validateNativeIntentArgValue(row.value, row.valueType);
-        if (!valResult.valid) {
-          setValidationError(`参数 "${trimmedKey}"：${valResult.error}`);
-          return;
-        }
-        parsedArgs[trimmedKey] = valResult.value;
-      }
-
-      nativePayload = {
-        fixture: fixtureSid,
-        client: clientSid,
-        method: methodSid,
-        regression: regressionSid,
-        assertion: assertionSid || null,
-        receiver,
-        arguments: parsedArgs,
-        expected_status: expectedStatus,
-      };
-    }
+    const nativePayload = isPlaywright ? buildPlaywrightIntent() : buildPytestIntent();
+    if (!nativePayload) return;
 
     submitAbortRef.current?.abort();
     const controller = new AbortController();
@@ -640,8 +614,48 @@ export function NativeIntentModal({
     }
   };
 
-  const pwMissingActionGap =
-    isPlaywright && pwActionTarget && pwMethodOptions.length === 0;
+  const issues: Issue[] = [];
+  if (expectationMismatchWarning) {
+    issues.push({ title: '这项预期暂不支持自动生成', detail: expectationMismatchWarning });
+  }
+  if (targetPathError) issues.push({ title: '目标文件路径不可用', detail: targetPathError });
+  if (
+    !isPlaywright &&
+    (fixtureOptions.length === 0 ||
+      clientOptions.length === 0 ||
+      (selectedClient && methodOptions.length === 0))
+  ) {
+    issues.push({
+      title: '还缺少可复用的测试封装',
+      detail: '生成接口测试需要选用 1 个测试夹具、1 个接口客户端和它的 1 个方法。请先点击「编辑设计」补充。',
+    });
+  }
+  if (
+    isPlaywright &&
+    (pwEntryOptions.length === 0 || pwFixtureOptions.length === 0 || pwPageOptions.length === 0)
+  ) {
+    issues.push({
+      title: '还缺少可复用的测试封装',
+      detail:
+        '生成 UI 测试需要选用互相关联的测试入口、页面夹具和页面对象。请先点击「编辑设计」补充，或在仓库中补充封装。',
+    });
+  }
+  if (isPlaywright && pwAmbiguousPages.length > 0) {
+    const hasOthers = pwPageOptions.length > pwAmbiguousPages.length;
+    issues.push({
+      title: `有多个同名的页面对象（${pwAmbiguousPages[0].name}）`,
+      detail: `它们位于 ${pwAmbiguousPages.map((item) => item.path).join('、')}，无法确定使用哪一个。请先在仓库中改名并重新同步${hasOthers ? '，或改选其他页面对象' : ''}。`,
+    });
+  }
+  if (isPlaywright && pwActionTarget && pwMethodOptions.length === 0) {
+    issues.push({
+      title: `「${pwActionTarget.name}」没有可用的页面操作`,
+      detail: `场景没有选用 ${pwActionTarget.path} 中的方法。请点击「编辑设计」补充，或在仓库中为它增加公开方法。`,
+      inspectSid: pwActionTarget.sid,
+    });
+  }
+
+  const noRegression = !loadingTests && !testsError && regressionOptions.length === 0;
 
   const isOkDisabled = isPlaywright
     ? submitting ||
@@ -651,7 +665,7 @@ export function NativeIntentModal({
       pwFixtureOptions.length === 0 ||
       pwPageOptions.length === 0 ||
       pwMethodOptions.length === 0 ||
-      pwAmbiguousPages.some((p) => p.sid === pwPageSid) ||
+      pwAmbiguousPages.length > 0 ||
       (requiresTracking && (!pwDataFixtureSid || !pwTrackSid)) ||
       regressionOptions.length === 0
     : submitting ||
@@ -676,607 +690,307 @@ export function NativeIntentModal({
       okButtonProps={{ disabled: isOkDisabled }}
       onOk={() => void handleSubmit()}
     >
-      <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
-        <div className="stack gap12">
-          <div className="hint">
-            {isPlaywright ? (
-              <>
-                仓库 CI 会按下面的选择新增测试文件{' '}
-                <code className="font-mono">{request.target_path}</code>
-                ，复用已有的页面对象和测试夹具，不修改已有文件。
-              </>
-            ) : (
-              <>
-                仓库 CI 会按下面的选择新增测试文件{' '}
-                <code className="font-mono">{request.target_path}</code>
-                ，不修改已有文件。平台不接收源码，也不执行测试。
-              </>
-            )}
-          </div>
+      {/* 弹窗在应用根节点之外渲染，需要自带 .cx-app 才能使用站内按钮样式 */}
+      <div className="cx-app ds-portal">
+        <p className="ds-hint">
+          仓库 CI 会按下面的选择新增测试文件 <code className="font-mono">{request.target_path}</code>
+          {isPlaywright ? '，复用已有的页面对象和测试夹具' : ''}，不修改已有文件。
+        </p>
 
-          {expectationMismatchWarning ? (
-            <Alert type="warning" showIcon message="这项预期暂不支持自动生成" description={expectationMismatchWarning} />
-          ) : null}
-
-          {targetPathError ? (
-            <Alert type="error" showIcon message="目标文件路径不可用" description={targetPathError} />
-          ) : null}
-
-          {!isPlaywright &&
-          (fixtureOptions.length === 0 ||
-            clientOptions.length === 0 ||
-            (selectedClient && methodOptions.length === 0)) ? (
-            <Alert
-              type="warning"
-              showIcon
-              message="还缺少可复用的测试封装"
-              description="生成接口测试需要选用 1 个测试夹具、1 个接口客户端和它的 1 个方法。请先点击「编辑设计」补充。"
-            />
-          ) : null}
-
-          {isPlaywright && (pwEntryOptions.length === 0 || pwFixtureOptions.length === 0 || pwPageOptions.length === 0) ? (
-            <Alert
-              type="warning"
-              showIcon
-              message="还缺少可复用的测试封装"
-              description="生成 UI 测试需要选用互相关联的测试入口、页面夹具和页面对象。请先点击「编辑设计」补充，或在仓库中补充封装。"
-            />
-          ) : null}
-
-          {isPlaywright && pwAmbiguousPages.length > 0 ? (
-            <Alert
-              type="error"
-              showIcon
-              message={`有多个同名的页面对象（${pwAmbiguousPages.map((p) => p.name).join('、')}）`}
-              description={`它们位于 ${pwAmbiguousPages.map((p) => p.path).join('、')}，无法确定使用哪一个。请先在仓库中改名并重新同步。`}
-            />
-          ) : null}
-
-          {pwMissingActionGap && pwActionTarget ? (
-            <Alert
-              type="warning"
-              showIcon
-              message={`「${pwActionTarget.name}」没有可用的页面操作`}
-              description={`场景没有选用 ${pwActionTarget.path} 中的方法。请点击「编辑设计」补充，或在仓库中为它增加公开方法。`}
-              action={
-                onInspectSymbol ? (
-                  <button
-                    type="button"
-                    className="btn sm"
-                    onClick={() => onInspectSymbol(scenario.repository_id, pwActionTarget.sid)}
+        {issues.length > 0 ? (
+          <section className="ds-issues" aria-label="授权前需要处理">
+            <h3 className="ds-heading" style={{ fontSize: 15 }}>
+              授权前需要处理（{issues.length}）
+            </h3>
+            {issues.map(({ title, detail, inspectSid }) => (
+              <div key={title} className="ds-between">
+                <div className="ds-list-main">
+                  <div className="ds-issue-title">{title}</div>
+                  <div className="ds-list-sub">{detail}</div>
+                </div>
+                {inspectSid && onInspectSymbol ? (
+                  <ActionButton
+                    size="small"
+                    onClick={() => onInspectSymbol(scenario.repository_id, inspectSid)}
                   >
                     查看页面对象
-                  </button>
-                ) : undefined
-              }
-            />
-          ) : null}
-
-          {testsError ? (
-            <Alert
-              type="error"
-              showIcon
-              message="加载已有测试失败"
-              description={testsError}
-              action={
-                <button type="button" className="btn sm" onClick={() => void loadTests()}>
-                  重试
-                </button>
-              }
-            />
-          ) : null}
-
-          {validationError ? (
-            <Alert type="error" showIcon message="请检查填写内容" description={validationError} />
-          ) : null}
-
-          {submitError ? (
-            <Alert
-              type="error"
-              showIcon
-              message={submitError.conflict ? '场景状态已变化' : '授权失败'}
-              description={submitError.message}
-              action={
-                submitError.conflict ? (
-                  <button
-                    type="button"
-                    className="btn sm"
-                    onClick={() => {
-                      onVersionConflictReload();
-                      onClose();
-                    }}
-                  >
-                    刷新最新状态
-                  </button>
-                ) : undefined
-              }
-            />
-          ) : null}
-
-          {isPlaywright ? (
-            <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                  gap: 12,
-                }}
-              >
-                <div className="stack gap4">
-                  <label htmlFor="pw-entry" className="tiny bold muted">
-                    测试入口（必填）
-                  </label>
-                  <Select
-                    id="pw-entry"
-                    value={pwEntrySid || undefined}
-                    placeholder="选择测试入口"
-                    onChange={(val) => setPwEntrySid(val)}
-                    options={pwEntryOptions.map((s) => ({
-                      label: `${s.name} · ${s.path}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-fixture" className="tiny bold muted">
-                    页面夹具（必填）
-                  </label>
-                  <Select
-                    id="pw-fixture"
-                    value={pwFixtureSid || undefined}
-                    disabled={!selectedPwEntry}
-                    placeholder={selectedPwEntry ? '选择该入口使用的夹具' : '请先选择测试入口'}
-                    onChange={(val) => setPwFixtureSid(val)}
-                    options={pwFixtureOptions.map((s) => ({
-                      label: `${s.name} · ${s.path}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-page" className="tiny bold muted">
-                    页面对象（必填）
-                  </label>
-                  <Select
-                    id="pw-page"
-                    value={pwPageSid || undefined}
-                    disabled={!selectedPwFixture}
-                    placeholder={selectedPwFixture ? '选择该夹具提供的页面对象' : '请先选择页面夹具'}
-                    onChange={(val) => setPwPageSid(val)}
-                    options={pwPageOptions.map((s) => ({
-                      label: `${s.name} · ${s.path}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-component" className="tiny bold muted">
-                    页面组件（可选）
-                  </label>
-                  <Select
-                    id="pw-component"
-                    allowClear
-                    value={pwComponentPairKey || undefined}
-                    disabled={!selectedPwPage}
-                    placeholder="不选则直接使用页面对象的方法"
-                    onChange={(val) => setPwComponentPairKey(val ?? '')}
-                    options={pwComponentPairs.map((pair) => ({
-                      label: `${pair.field.name} → ${pair.component.name} (${pair.component.path})`,
-                      value: pair.key,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-method" className="tiny bold muted">
-                    页面操作（必填）
-                  </label>
-                  <Select
-                    id="pw-method"
-                    value={pwMethodSid || undefined}
-                    disabled={!pwActionTarget}
-                    placeholder={
-                      !pwActionTarget
-                        ? '请先选择页面对象'
-                        : pwMethodOptions.length === 0
-                          ? '没有可用的页面操作'
-                          : '选择页面对象或组件的方法'
-                    }
-                    onChange={(val) => setPwMethodSid(val)}
-                    options={pwMethodOptions.map((s) => ({
-                      label: `${s.name}${s.signature}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-expected" className="tiny bold muted">
-                    预期结果（必填）
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '88px minmax(0, 1fr)', gap: 6 }}>
-                    <Select
-                      value={pwExpectedType}
-                      onChange={(val) => setPwExpectedType(val)}
-                      options={[
-                        { label: '文本', value: 'string' },
-                        { label: '整数', value: 'int' },
-                      ]}
-                      aria-label="预期结果类型"
-                    />
-                    <Input
-                      id="pw-expected"
-                      value={pwExpected}
-                      onChange={(e) => setPwExpected(e.target.value)}
-                      placeholder="例如 7 或 已发布"
-                    />
-                  </div>
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-data-fixture" className="tiny bold muted">
-                    测试数据夹具{requiresTracking ? '（必填）' : '（可选）'}
-                  </label>
-                  <Select
-                    id="pw-data-fixture"
-                    allowClear={!requiresTracking}
-                    value={pwDataFixtureSid || undefined}
-                    disabled={!selectedPwEntry}
-                    placeholder="选择创建并清理数据的夹具"
-                    onChange={(val) => setPwDataFixtureSid(val ?? '')}
-                    options={pwDataFixtureOptions.map((s) => ({
-                      label: `${s.name} · ${s.path}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="pw-track" className="tiny bold muted">
-                    数据清理方法{requiresTracking ? '（必填）' : '（可选）'}
-                  </label>
-                  <Select
-                    id="pw-track"
-                    allowClear={!requiresTracking}
-                    value={pwTrackSid || undefined}
-                    disabled={!selectedPwDataFixture}
-                    placeholder={
-                      !selectedPwDataFixture
-                        ? '请先选择测试数据夹具'
-                        : pwTrackOptions.length === 0
-                          ? '没有找到关联的清理方法'
-                          : '选择记录并清理数据的方法'
-                    }
-                    onChange={(val) => setPwTrackSid(val ?? '')}
-                    options={pwTrackOptions.map((s) => ({
-                      label: `${s.name}${s.signature}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-              </div>
-
-              <div className="stack gap4">
-                <label htmlFor="pw-regression" className="tiny bold muted">
-                  关联的已有 UI 测试（必填，需使用所选入口和夹具）
-                </label>
-                <Select
-                  id="pw-regression"
-                  loading={loadingTests}
-                  value={regressionSid || undefined}
-                  placeholder={
-                    !pwEntrySid || !pwFixtureSid
-                      ? '请先选择测试入口和页面夹具'
-                      : loadingTests
-                        ? '正在加载已有测试...'
-                        : regressionOptions.length === 0
-                          ? '没有找到符合条件的测试'
-                          : '选择用于回归验证的已有测试'
-                  }
-                  disabled={!pwEntrySid || !pwFixtureSid || loadingTests}
-                  onChange={(val) => setRegressionSid(val)}
-                  options={regressionOptions.map((t) => ({
-                    label: `${t.name} · ${t.path}`,
-                    value: t.sid,
-                  }))}
-                />
-              </div>
-
-              <div
-                style={{
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 10,
-                  padding: 12,
-                  background: 'var(--bg-inset)',
-                  display: 'grid',
-                  gap: 8,
-                }}
-              >
-                <div className="between">
-                  <span className="tiny bold muted">
-                    操作参数（最多 12 个，只能是文本或整数）
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={pwArgs.length >= 12}
-                    onClick={handleAddArg}
-                  >
-                    <StudioIcon name="plus" size={13} />
-                    添加参数
-                  </button>
-                </div>
-                {pwArgs.length === 0 ? (
-                  <div className="tiny muted">没有参数。</div>
-                ) : (
-                  <div className="stack gap6">
-                    {pwArgs.map((row, idx) => (
-                      <div
-                        key={row.id}
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '28px 76px minmax(0, 1fr) auto',
-                          gap: 8,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <span className="tiny muted font-mono">#{idx + 1}</span>
-                        <Select
-                          size="small"
-                          value={row.valueType}
-                          onChange={(val) => handleUpdateArg(row.id, { valueType: val })}
-                          options={[
-                            { label: '文本', value: 'string' },
-                            { label: '整数', value: 'int' },
-                          ]}
-                          aria-label={`参数 ${idx + 1} 类型`}
-                        />
-                        <Input
-                          size="small"
-                          placeholder={row.valueType === 'int' ? '例如 7' : '例如 draft'}
-                          value={row.value}
-                          onChange={(e) => handleUpdateArg(row.id, { value: e.target.value })}
-                          aria-label={`参数 ${idx + 1} 值`}
-                        />
-                        <button
-                          type="button"
-                          className="icon"
-                          style={{ width: 26, height: 26 }}
-                          aria-label="删除参数"
-                          onClick={() => handleRemoveArg(row.id)}
-                        >
-                          <StudioIcon name="trash" size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                  gap: 12,
-                }}
-              >
-                <div className="stack gap4">
-                  <label htmlFor="native-fixture" className="tiny bold muted">
-                    测试夹具（必填）
-                  </label>
-                  <Select
-                    id="native-fixture"
-                    value={fixtureSid || undefined}
-                    placeholder="选择场景中选用的夹具"
-                    onChange={(val) => setFixtureSid(val)}
-                    options={fixtureOptions.map((s) => ({
-                      label: `${s.name} · ${s.path}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="native-client" className="tiny bold muted">
-                    接口客户端（必填）
-                  </label>
-                  <Select
-                    id="native-client"
-                    value={clientSid || undefined}
-                    placeholder="选择接口客户端"
-                    onChange={(val) => setClientSid(val)}
-                    options={clientOptions.map((s) => ({
-                      label: `${s.name} · ${s.path}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="native-method" className="tiny bold muted">
-                    调用方法（必填）
-                  </label>
-                  <Select
-                    id="native-method"
-                    value={methodSid || undefined}
-                    placeholder={selectedClient ? '选择该客户端的方法' : '请先选择接口客户端'}
-                    disabled={!selectedClient}
-                    onChange={(val) => setMethodSid(val)}
-                    options={methodOptions.map((s) => ({
-                      label: `${s.name}${s.signature}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-
-                <div className="stack gap4">
-                  <label htmlFor="native-assertion" className="tiny bold muted">
-                    结果检查方法（可选）
-                  </label>
-                  <Select
-                    id="native-assertion"
-                    allowClear
-                    value={assertionSid || undefined}
-                    placeholder="不选则只检查状态码"
-                    onChange={(val) => setAssertionSid(val ?? '')}
-                    options={assertionOptions.map((s) => ({
-                      label: `${s.name}${s.signature}`,
-                      value: s.sid,
-                    }))}
-                  />
-                </div>
-              </div>
-
-              <div className="stack gap4">
-                <label htmlFor="native-regression" className="tiny bold muted">
-                  关联的已有测试（必填，需使用所选夹具）
-                </label>
-                <Select
-                  id="native-regression"
-                  loading={loadingTests}
-                  value={regressionSid || undefined}
-                  placeholder={
-                    !fixtureSid
-                      ? '请先选择测试夹具'
-                      : loadingTests
-                        ? '正在加载已有测试...'
-                        : regressionOptions.length === 0
-                          ? '没有找到符合条件的测试'
-                          : '选择用于回归验证的已有测试'
-                  }
-                  disabled={!fixtureSid || loadingTests}
-                  onChange={(val) => setRegressionSid(val)}
-                  options={regressionOptions.map((t) => ({
-                    label: `${t.name} · ${t.path}`,
-                    value: t.sid,
-                  }))}
-                />
-                {fixtureSid && !loadingTests && !testsError && regressionOptions.length === 0 ? (
-                  <div className="tiny warn">
-                    没有使用所选夹具、且可以单独运行的已有测试，暂时不能授权。
-                  </div>
+                  </ActionButton>
                 ) : null}
               </div>
+            ))}
+          </section>
+        ) : null}
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr) 160px',
-                  gap: 12,
-                  alignItems: 'start',
-                }}
-              >
-                <div className="stack gap4">
-                  <span className="tiny bold muted">调用方式</span>
-                  <Radio.Group
-                    value={receiver}
-                    onChange={(e) => setReceiver(e.target.value as 'fixture' | 'wrapper')}
-                  >
-                    <Radio value="fixture">直接使用测试夹具</Radio>
-                    <Radio value="wrapper">用客户端包装测试夹具</Radio>
-                  </Radio.Group>
-                </div>
+        {testsError ? (
+          <Alert
+            type="error"
+            showIcon
+            message="加载已有测试失败"
+            description={testsError}
+            action={
+              <ActionButton size="small" onClick={() => void loadTests()}>
+                重试
+              </ActionButton>
+            }
+          />
+        ) : null}
 
-                <div className="stack gap4">
-                  <label htmlFor="native-status" className="tiny bold muted">
-                    预期 HTTP 状态码
-                  </label>
-                  <InputNumber
-                    id="native-status"
-                    min={100}
-                    max={599}
-                    style={{ width: '100%' }}
-                    value={expectedStatus}
-                    onChange={(v) => setExpectedStatus(typeof v === 'number' ? v : null)}
-                    placeholder="例如 404"
+        {submitError ? (
+          <Alert
+            type="error"
+            showIcon
+            message={submitError.conflict ? '场景状态已变化' : '授权失败'}
+            description={submitError.message}
+            action={
+              submitError.conflict ? (
+                <ActionButton
+                  size="small"
+                  onClick={() => {
+                    onVersionConflictReload();
+                    onClose();
+                  }}
+                >
+                  刷新最新状态
+                </ActionButton>
+              ) : undefined
+            }
+          />
+        ) : null}
+
+        {isPlaywright ? (
+          <>
+            <div className="gv-form-grid">
+              <SelectField
+                id="pw-entry"
+                label="测试入口（必填）"
+                value={pwEntrySid}
+                placeholder="选择测试入口"
+                options={withPath(pwEntryOptions)}
+                error={errorOf('entry')}
+                onChange={setPwEntrySid}
+              />
+              <SelectField
+                id="pw-fixture"
+                label="页面夹具（必填）"
+                value={pwFixtureSid}
+                disabled={!selectedPwEntry}
+                placeholder={selectedPwEntry ? '选择该入口使用的夹具' : '请先选择测试入口'}
+                options={withPath(pwFixtureOptions)}
+                error={errorOf('fixture')}
+                onChange={setPwFixtureSid}
+              />
+              <SelectField
+                id="pw-page"
+                label="页面对象（必填）"
+                value={pwPageSid}
+                disabled={!selectedPwFixture}
+                placeholder={selectedPwFixture ? '选择该夹具提供的页面对象' : '请先选择页面夹具'}
+                options={withPath(pwPageOptions)}
+                error={errorOf('page')}
+                onChange={setPwPageSid}
+              />
+              <SelectField
+                id="pw-component"
+                label="页面组件（可选）"
+                allowClear
+                value={pwComponentPairKey}
+                disabled={!selectedPwPage}
+                placeholder="不选则直接使用页面对象的方法"
+                options={pwComponentPairs.map((pair) => ({
+                  label: `${pair.field.name} → ${pair.component.name} (${pair.component.path})`,
+                  value: pair.key,
+                }))}
+                onChange={setPwComponentPairKey}
+              />
+              <SelectField
+                id="pw-method"
+                label="页面操作（必填）"
+                value={pwMethodSid}
+                disabled={!pwActionTarget}
+                placeholder={
+                  !pwActionTarget
+                    ? '请先选择页面对象'
+                    : pwMethodOptions.length === 0
+                      ? '没有可用的页面操作'
+                      : '选择页面对象或组件的方法'
+                }
+                options={withSignature(pwMethodOptions)}
+                error={errorOf('method')}
+                onChange={setPwMethodSid}
+              />
+              <Field id="pw-expected" label="预期结果（必填）" error={errorOf('expected')}>
+                <div style={{ display: 'grid', gridTemplateColumns: '88px minmax(0, 1fr)', gap: 6 }}>
+                  <Select
+                    value={pwExpectedType}
+                    onChange={setPwExpectedType}
+                    options={VALUE_TYPE_OPTIONS}
+                    aria-label="预期结果类型"
+                  />
+                  <Input
+                    {...errorProps('pw-expected', errorOf('expected'))}
+                    id="pw-expected"
+                    value={pwExpected}
+                    onChange={(event) => setPwExpected(event.target.value)}
+                    placeholder="例如 7 或 已发布"
                   />
                 </div>
+              </Field>
+              <SelectField
+                id="pw-data-fixture"
+                label={`测试数据夹具${requiresTracking ? '（必填）' : '（可选）'}`}
+                allowClear={!requiresTracking}
+                value={pwDataFixtureSid}
+                disabled={!selectedPwEntry}
+                placeholder="选择创建并清理数据的夹具"
+                options={withPath(pwDataFixtureOptions)}
+                error={errorOf('dataFixture')}
+                onChange={setPwDataFixtureSid}
+              />
+              <SelectField
+                id="pw-track"
+                label={`数据清理方法${requiresTracking ? '（必填）' : '（可选）'}`}
+                allowClear={!requiresTracking}
+                value={pwTrackSid}
+                disabled={!selectedPwDataFixture}
+                placeholder={
+                  !selectedPwDataFixture
+                    ? '请先选择测试数据夹具'
+                    : pwTrackOptions.length === 0
+                      ? '没有找到关联的清理方法'
+                      : '选择记录并清理数据的方法'
+                }
+                options={withSignature(pwTrackOptions)}
+                error={errorOf('track')}
+                onChange={setPwTrackSid}
+              />
+            </div>
+            <SelectField
+              id="pw-regression"
+              label="关联的已有 UI 测试（必填，需使用所选入口和夹具）"
+              value={regressionSid}
+              loading={loadingTests}
+              disabled={!pwEntrySid || !pwFixtureSid || loadingTests}
+              placeholder={
+                !pwEntrySid || !pwFixtureSid
+                  ? '请先选择测试入口和页面夹具'
+                  : loadingTests
+                    ? '正在加载已有测试...'
+                    : regressionOptions.length === 0
+                      ? '没有找到符合条件的测试'
+                      : '选择用于回归验证的已有测试'
+              }
+              options={withPath(regressionOptions)}
+              error={errorOf('regression')}
+              onChange={setRegressionSid}
+            />
+            {pwEntrySid && pwFixtureSid && noRegression ? (
+              <p className="ds-warn">没有使用所选入口和夹具、且可以单独运行的已有测试，暂时不能授权。</p>
+            ) : null}
+            <ArgumentEditor
+              label="操作参数"
+              named={false}
+              rows={pwArgs}
+              error={errorOf('args')}
+              onChange={setPwArgs}
+            />
+          </>
+        ) : (
+          <>
+            <div className="gv-form-grid">
+              <SelectField
+                id="native-fixture"
+                label="测试夹具（必填）"
+                value={fixtureSid}
+                placeholder="选择场景中选用的夹具"
+                options={withPath(fixtureOptions)}
+                error={errorOf('fixture')}
+                onChange={setFixtureSid}
+              />
+              <SelectField
+                id="native-client"
+                label="接口客户端（必填）"
+                value={clientSid}
+                placeholder="选择接口客户端"
+                options={withPath(clientOptions)}
+                error={errorOf('client')}
+                onChange={setClientSid}
+              />
+              <SelectField
+                id="native-method"
+                label="调用方法（必填）"
+                value={methodSid}
+                disabled={!selectedClient}
+                placeholder={selectedClient ? '选择该客户端的方法' : '请先选择接口客户端'}
+                options={withSignature(methodOptions)}
+                error={errorOf('method')}
+                onChange={setMethodSid}
+              />
+              <SelectField
+                id="native-assertion"
+                label="结果检查方法（可选）"
+                allowClear
+                value={assertionSid}
+                placeholder="不选则只检查状态码"
+                options={withSignature(assertionOptions)}
+                onChange={setAssertionSid}
+              />
+              <Field id="native-status" label="预期 HTTP 状态码（必填）" error={errorOf('expected')}>
+                <InputNumber
+                  {...errorProps('native-status', errorOf('expected'))}
+                  id="native-status"
+                  min={100}
+                  max={599}
+                  style={{ width: '100%' }}
+                  value={expectedStatus}
+                  onChange={(value) => setExpectedStatus(typeof value === 'number' ? value : null)}
+                  placeholder="例如 404"
+                />
+              </Field>
+              <div className="ds-field">
+                <span className="ds-label" id="native-receiver">
+                  调用方式
+                </span>
+                <Radio.Group
+                  aria-labelledby="native-receiver"
+                  value={receiver}
+                  onChange={(event) => setReceiver(event.target.value as 'fixture' | 'wrapper')}
+                >
+                  <Radio value="fixture">直接使用测试夹具</Radio>
+                  <Radio value="wrapper">用客户端包装测试夹具</Radio>
+                </Radio.Group>
               </div>
-
-              <div
-                style={{
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 10,
-                  padding: 12,
-                  background: 'var(--bg-inset)',
-                  display: 'grid',
-                  gap: 8,
-                }}
-              >
-                <div className="between">
-                  <span className="tiny bold muted">
-                    调用参数（最多 12 个，只能是文本或整数）
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={args.length >= 12}
-                    onClick={handleAddArg}
-                  >
-                    <StudioIcon name="plus" size={13} />
-                    添加参数
-                  </button>
-                </div>
-                {args.length === 0 ? (
-                  <div className="tiny muted">没有参数。</div>
-                ) : (
-                  <div className="stack gap6">
-                    {args.map((row) => (
-                      <div
-                        key={row.id}
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'minmax(0, 1fr) 76px minmax(0, 1.2fr) auto',
-                          gap: 8,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Input
-                          size="small"
-                          placeholder="参数名，如 material"
-                          value={row.key}
-                          onChange={(e) => handleUpdateArg(row.id, { key: e.target.value })}
-                          aria-label="参数名"
-                        />
-                        <Select
-                          size="small"
-                          value={row.valueType}
-                          onChange={(val) => handleUpdateArg(row.id, { valueType: val })}
-                          options={[
-                            { label: '文本', value: 'string' },
-                            { label: '整数', value: 'int' },
-                          ]}
-                          aria-label="参数类型"
-                        />
-                        <Input
-                          size="small"
-                          placeholder={row.valueType === 'int' ? '例如 42' : '例如 silver'}
-                          value={row.value}
-                          onChange={(e) => handleUpdateArg(row.id, { value: e.target.value })}
-                          aria-label="参数值"
-                        />
-                        <button
-                          type="button"
-                          className="icon"
-                          style={{ width: 26, height: 26 }}
-                          aria-label="删除参数"
-                          onClick={() => handleRemoveArg(row.id)}
-                        >
-                          <StudioIcon name="trash" size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
+            </div>
+            <SelectField
+              id="native-regression"
+              label="关联的已有测试（必填，需使用所选夹具）"
+              value={regressionSid}
+              loading={loadingTests}
+              disabled={!fixtureSid || loadingTests}
+              placeholder={
+                !fixtureSid
+                  ? '请先选择测试夹具'
+                  : loadingTests
+                    ? '正在加载已有测试...'
+                    : regressionOptions.length === 0
+                      ? '没有找到符合条件的测试'
+                      : '选择用于回归验证的已有测试'
+              }
+              options={withPath(regressionOptions)}
+              error={errorOf('regression')}
+              onChange={setRegressionSid}
+            />
+            {fixtureSid && noRegression ? (
+              <p className="ds-warn">没有使用所选夹具、且可以单独运行的已有测试，暂时不能授权。</p>
+            ) : null}
+            <ArgumentEditor
+              label="调用参数"
+              named
+              rows={args}
+              error={errorOf('args')}
+              onChange={setArgs}
+            />
+          </>
+        )}
       </div>
     </Modal>
   );

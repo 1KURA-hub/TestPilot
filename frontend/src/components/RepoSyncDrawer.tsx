@@ -9,11 +9,18 @@ import { useSession } from '../contexts/SessionContext';
 import { describeTerm, formatTechTerm, FRAMEWORK_TERMS, SYNC_STATUS_TERMS, translateTerm } from '../i18n/terms';
 import './knowledge/knowledge.css';
 import { isSuperseded, uniqueBy } from './knowledge/knowledgeUtils';
-import { LoadError, LoadMore } from './knowledge/ResourceTable';
-import './scenarios/design.css';
+import { LoadMore } from './knowledge/ResourceTable';
 import { StudioIcon } from './StudioIcon';
 import { formatDateTime } from './symbolUtils';
-import { ActionButton, EmptyState, MetaList, StatusBadge, TechDetails, type StatusKind } from './ui';
+import {
+  ActionButton,
+  EmptyState,
+  LoadError,
+  MetaList,
+  StatusBadge,
+  TechDetails,
+  type StatusKind,
+} from './ui';
 import { useLast } from './useLast';
 
 type Progress = ApiSchemas['Progress'];
@@ -128,6 +135,11 @@ function SyncGuide({ repo, isReadOnly }: { repo: RepositoryView; isReadOnly: boo
         <pre className="kb-code" aria-label="同步命令" tabIndex={0}>
           {`aitp-ci sync --checkout "$GITHUB_WORKSPACE"${configured.length > 0 ? ` --config ${CONFIG_FILE}` : ''} --upload ${repo.id}`}
         </pre>
+      ) : null}
+      {ready && !isReadOnly ? (
+        <p className="ds-hint">
+          要在「测试用例」页勾选执行，还需要在 CI 中收集用例，并用 --collection 上传收集清单，每次只能同步一个测试目录。
+        </p>
       ) : null}
       {ready && !isReadOnly && configured.length > 0 ? (
         <>

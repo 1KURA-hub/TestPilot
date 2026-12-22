@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles/global.css';
 import './styles/codex-studio.css';
+import './styles/design.css';
 
 async function bootstrap() {
   if (import.meta.env.VITE_USE_MSW === 'true') {

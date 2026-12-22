@@ -1,0 +1,114 @@
+/* 项目设置：文字、列表与提示沿用 ds-* 通用样式，这里只有各标签页特有的布局 */
+
+.set-intro {
+  flex: 1 1 320px;
+}
+
+.set-intro .ui-help-tip {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* 窄屏时操作按钮换到下一行 */
+.set-list > li {
+  flex-wrap: wrap;
+}
+
+.set-list .ds-list-main {
+  flex: 1 1 260px;
+}
+
+/* 项目与凭证列表保留 .listrow 类名，外观与其他列表一致 */
+.cx-app .set-list > .listrow {
+  padding: 9px 14px;
+  border: 0;
+  cursor: default;
+  user-select: text;
+}
+
+.cx-app .set-list > .listrow + .listrow {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* 用分割线分隔的条目，用在卡片和抽屉中，避免再套一层边框 */
+.set-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-rows > li {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.set-rows > li:last-child {
+  padding-bottom: 0;
+}
+
+.set-root {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.set-issues {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.set-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.set-var-row,
+.set-report-row {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+}
+
+.set-var-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto auto;
+}
+
+.set-report-row {
+  grid-template-columns: 190px minmax(0, 1fr) auto;
+}
+
+.set-tech {
+  display: grid;
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .set-var-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .set-var-row > button {
+    justify-self: end;
+  }
+
+  .set-report-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .set-report-row > :first-child {
+    grid-column: 1 / -1;
+  }
+}

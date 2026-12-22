@@ -1,4 +1,5 @@
 import { Drawer } from 'antd';
+import { useSession } from '../../contexts/SessionContext';
 import {
   DOC_TYPE_TERMS,
   formatTechTerm,
@@ -16,6 +17,7 @@ const metaText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : null;
 
 function DetailBody({ target }: { target: DetailTarget }) {
+  const { isReadOnly } = useSession();
   if (target.kind === 'hit') {
     const { hit } = target;
     return (
@@ -97,7 +99,7 @@ function DetailBody({ target }: { target: DetailTarget }) {
       />
       <p className="ds-hint">
         {failed
-          ? '这份资料没有处理成功，不能选为参考资料。请检查文件内容，删除后重新上传。'
+          ? `这份资料没有处理成功，不能选为参考资料。${isReadOnly ? '' : '请检查文件内容，删除后重新上传。'}`
           : '暂时不能在这里查看全文，可以在知识库顶部搜索其中的内容。'}
       </p>
       <TechDetails>
@@ -130,7 +132,7 @@ export function KnowledgeDetailDrawer({
       width={560}
       open={target !== null}
       onClose={onClose}
-      destroyOnClose
+      destroyOnHidden
     >
       <div className="cx-app ds-portal">{content ? <DetailBody target={content} /> : null}</div>
     </Drawer>

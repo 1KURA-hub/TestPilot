@@ -134,7 +134,7 @@ export function ResultDetailDrawer({
       width={780}
       open={open}
       onClose={onClose}
-      destroyOnClose={false}
+      destroyOnHidden={false}
     >
       {renderDetail()}
       <SymbolDetailDrawer

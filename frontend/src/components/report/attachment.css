@@ -1,0 +1,45 @@
+/* CI 附件：同时用于报告页面和结果详情抽屉（不在 .cx-app 下），颜色只用 CSS 变量 */
+
+.att-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.att-item--compact {
+  padding: 6px 0;
+}
+
+.att-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--text-muted);
+}
+
+.att-name {
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.att-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.att-note {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.att-note--error {
+  color: var(--status-fail);
+}

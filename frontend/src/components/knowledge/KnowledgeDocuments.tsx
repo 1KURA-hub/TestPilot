@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { DOC_TYPE_TERMS, translateTerm } from '../../i18n/terms';
 import { LoginPrompt } from '../LoginPrompt';
 import { formatDateTime } from '../symbolUtils';
-import { ActionButton, EmptyState, StatusBadge } from '../ui';
+import { ActionButton, EmptyState, LoadError, StatusBadge } from '../ui';
 import type { DetailTarget } from './KnowledgeDetailDrawer';
 import {
   DOC_TYPE_TAB,
@@ -15,7 +15,7 @@ import {
   type DocTab,
   type LibraryItem,
 } from './knowledgeUtils';
-import { LoadError, ResourceTable, type ResourceRow } from './ResourceTable';
+import { ResourceTable, type ResourceRow } from './ResourceTable';
 import { SEARCH_LIMIT, type DocumentSearch } from './useDocumentSearch';
 
 const EMPTY_REASON: Record<DocTab, string> = {

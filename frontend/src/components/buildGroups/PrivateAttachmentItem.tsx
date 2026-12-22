@@ -1,5 +1,6 @@
-import { Image } from 'antd';
+import { Button, Image } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import '../report/attachment.css';
 import { StudioIcon } from '../StudioIcon';
 
 export interface PrivateAttachmentItemProps {
@@ -166,6 +167,7 @@ export function PrivateAttachmentItem({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      setState((current) => (current === 'error' ? 'idle' : current));
     } catch {
       setState('error');
       setExpanded(true);
@@ -176,139 +178,61 @@ export function PrivateAttachmentItem({
 
   const statusErrorMessage =
     state === 'unauthorized'
-      ? '需登录项目会话访问私有附件（401）'
+      ? '登录后才能查看该附件。'
       : state === 'forbidden'
-        ? '无权限访问该私有附件（403）'
+        ? '当前账号没有权限查看该附件。'
         : state === 'missing'
-          ? '附件不存在（404）'
+          ? '附件不存在，可能没有上传成功。'
           : state === 'expired'
             ? '附件已过期清理（410）'
             : state === 'error'
-              ? '附件加载失败，请重试'
+              ? '附件加载失败，请重试。'
               : null;
 
   return (
-    <div
-      style={{
-        border: '1px solid var(--border-subtle)',
-        background: 'var(--bg-inset)',
-        borderRadius: 6,
-        padding: compact ? '6px 10px' : '10px 12px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            minWidth: 0,
-            flex: 1,
-          }}
-        >
-          <StudioIcon name="doc" size={compact ? 13 : 15} />
-          <span
-            className="font-mono"
-            style={{
-              fontSize: compact ? 11.5 : 12.5,
-              color: 'var(--text-primary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-            title={fileName}
-          >
-            {compact ? displayName : fileName}
-          </span>
-          <span className="pill-info font-mono" style={{ fontSize: 10.5 }}>
-            私有
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+    <div className={compact ? 'att-item att-item--compact' : 'att-item'}>
+      <div className="att-head">
+        <StudioIcon name="doc" size={compact ? 13 : 15} />
+        <span className="att-name" title={fileName}>
+          {compact ? displayName : fileName}
+        </span>
+        {/* 结果详情抽屉在 .cx-app 之外，这里使用 AntD 按钮，两处显示一致 */}
+        <div className="att-actions">
           {kind !== 'download' ? (
-            <button
-              type="button"
-              className="btn mini"
-              style={{
-                padding: '2px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--border-subtle)',
-                background: 'var(--bg-card)',
-                color: 'var(--text-primary)',
-                fontSize: 11.5,
-                cursor: 'pointer',
-              }}
-              onClick={handleTogglePreview}
-            >
+            <Button size="small" aria-expanded={expanded} onClick={handleTogglePreview}>
               {expanded ? '收起预览' : '预览附件'}
-            </button>
+            </Button>
           ) : null}
-          <button
-            type="button"
-            className="btn mini"
-            disabled={downloading}
-            style={{
-              padding: '2px 8px',
-              borderRadius: 6,
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--bg-card)',
-              color: 'var(--text-primary)',
-              fontSize: 11.5,
-              cursor: downloading ? 'default' : 'pointer',
-              opacity: downloading ? 0.6 : 1,
-            }}
+          <Button
+            size="small"
+            autoInsertSpace={false}
+            loading={downloading}
             onClick={() => void handleDownload()}
           >
-            {downloading ? '下载中...' : '下载'}
-          </button>
+            下载
+          </Button>
         </div>
       </div>
 
       {expanded && state === 'loading' ? (
-        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          正在通过项目会话加载私有附件...
+        <div className="att-note" role="status">
+          正在加载附件…
         </div>
       ) : null}
 
       {expanded && statusErrorMessage ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: 12,
-              color: state === 'expired' ? 'var(--heal-fg)' : 'var(--fail-fg)',
-            }}
-          >
+        <div className="att-actions">
+          <span className={state === 'expired' ? 'att-note' : 'att-note att-note--error'}>
             {statusErrorMessage}
           </span>
           {state === 'error' ? (
-            <button
-              type="button"
-              className="btn mini"
-              style={{
-                padding: '2px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--border-subtle)',
-                background: 'var(--bg-card)',
-                color: 'var(--text-primary)',
-                fontSize: 11.5,
-                cursor: 'pointer',
-              }}
-              onClick={() => void fetchPreview()}
+            <Button
+              size="small"
+              autoInsertSpace={false}
+              onClick={() => void (kind === 'download' ? handleDownload() : fetchPreview())}
             >
               重试
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}

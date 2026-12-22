@@ -13,13 +13,11 @@ import {
   formatTechTerm,
   translateTerm,
 } from '../../i18n/terms';
-import { AiMetaBadges } from '../AiMetaBadges';
 import { analyzePlaywrightSymbols } from '../generations/generationUtils';
 import { NativeIntentModal } from '../generations/NativeIntentModal';
 import { ScenarioGenerationSection } from '../generations/ScenarioGenerationSection';
 import { StudioIcon } from '../StudioIcon';
 import { ActionButton, EmptyState, MetaList, StatusBadge, TechDetails } from '../ui';
-import './design.css';
 import { ScenarioCard } from './ScenarioCard';
 import { SCENARIO_STATUS_KIND, ScenarioCaseList } from './ScenarioCaseList';
 import { ScenarioEditorDrawer } from './ScenarioEditorDrawer';
@@ -41,6 +39,7 @@ import {
   type ScenarioDetail,
   type ScenarioRevision,
 } from './scenarioUtils';
+import { useScenarioMerged } from './useScenarioMerged';
 
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422] });
 
@@ -100,7 +99,7 @@ function RevisionContent({ revision }: { revision: ScenarioRevision }) {
           </>
         ) : null}
       </dl>
-      <TechDetails title={`第 ${revision.version} 版技术信息`} defaultOpen={false}>
+      <TechDetails title={`第 ${revision.version} 版技术信息`}>
         <MetaList
           dense
           columns={1}
@@ -179,6 +178,12 @@ export function ScenarioReviewPanel({
   useEffect(() => {
     if (source) sourceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [source]);
+
+  const mergeState = useScenarioMerged(scenario);
+  // 「验证与提交」中会刷新生成任务，合并后以最新结果为准
+  const [mergedScenarioId, setMergedScenarioId] = useState<number | null>(null);
+  const merged = stale && (mergeState === 'merged' || mergedScenarioId === scenario.id);
+  const needsRedesign = stale && !merged && mergeState === 'unmerged';
 
   const reviewable = current.status === 'pending' || current.status === 'draft';
   const editable = !isReadOnly && !stale;
@@ -288,11 +293,12 @@ export function ScenarioReviewPanel({
             <EmptyState
               compact
               title="还没有场景内容"
-              reason={
+              reason={[
                 evidence.model_status === 'unavailable'
-                  ? 'AI 暂不可用，已保留找到的相似用例和参考资料。可以手工补充，或稍后重新生成。'
-                  : '请手工补充场景内容后再审核。'
-              }
+                  ? 'AI 暂不可用，已保留找到的相似用例和参考资料。'
+                  : '',
+                isReadOnly ? '' : '请手工补充场景内容后再审核。',
+              ].join('')}
               readOnly={isReadOnly}
               action={
                 <ActionButton disabled={!editable} onClick={() => setEditorOpen(true)}>
@@ -328,7 +334,7 @@ export function ScenarioReviewPanel({
         </section>
       ) : null}
 
-      {!isReadOnly && (reviewable || stale) ? (
+      {!isReadOnly && (reviewable || needsRedesign) ? (
         <div className="ds-actions" role="group" aria-label="审核操作">
           {!canConfirm && !stale ? (
             <span className="ds-hint">处理完上面的问题后才能确认</span>
@@ -368,7 +374,7 @@ export function ScenarioReviewPanel({
         </div>
       ) : null}
 
-      {!stale && current.status === 'confirmed' ? (
+      {(!stale || merged) && current.status === 'confirmed' ? (
         <div className="ds-actions">
           <span className="ds-hint">场景已确认</span>
           <ActionButton variant="primary" onClick={() => onGoToStep('verify')}>
@@ -469,7 +475,6 @@ export function ScenarioReviewPanel({
             key={`symbols-${scenario.id}`}
             title={`可复用的测试封装（${symbols.length}）`}
             summary={`已选用 ${usedSymbols.length} 个`}
-            defaultOpen={false}
           >
             <div className="ds-field" style={{ gap: 12 }}>
               {usedSymbols.length > 0 ? (
@@ -535,11 +540,13 @@ export function ScenarioReviewPanel({
         </div>
       </header>
 
-      {isReadOnly ? (
-        <p className="ds-hint">当前为只读模式，可以查看场景内容和完整的审核过程。</p>
+      {merged ? <p className="ds-hint">这个场景生成的测试已经合并，不需要重新设计。</p> : null}
+      {!merged && mergeState === 'unknown' ? (
+        <p className="ds-warn">
+          知识版本已更新，但没有读取到这个场景的发布状态。请刷新后再确认是否需要重新设计。
+        </p>
       ) : null}
-
-      {stale ? (
+      {needsRedesign ? (
         <Alert
           type="warning"
           showIcon
@@ -581,33 +588,36 @@ export function ScenarioReviewPanel({
           onBackToReview={() => onGoToStep('review')}
           onEdit={editable ? () => setEditorOpen(true) : undefined}
           onInspectSymbol={onInspectSymbol}
+          onMerged={() => setMergedScenarioId(scenario.id)}
         />
       )}
 
-      <section className="ds-field" aria-label="同一需求下的场景">
-        {siblings.length > 0 ? (
-          <>
-            <h3 className="ds-heading" style={{ fontSize: 15 }}>
-              同一需求下的其他场景（{siblings.length}）
-            </h3>
-            <ScenarioCaseList
-              items={siblings}
-              label="同一需求下的其他场景"
-              onOpen={onOpenScenario}
-            />
-          </>
-        ) : null}
-        {!isReadOnly ? (
-          <div>
-            <ActionButton
-              icon={<StudioIcon name="plus" size={14} />}
-              onClick={() => onRedesign({ keepTarget: false })}
-            >
-              基于此需求再设计一个场景
-            </ActionButton>
-          </div>
-        ) : null}
-      </section>
+      {siblings.length > 0 || !isReadOnly ? (
+        <section className="ds-field" aria-label="同一需求下的场景">
+          {siblings.length > 0 ? (
+            <>
+              <h3 className="ds-heading" style={{ fontSize: 15 }}>
+                同一需求下的其他场景（{siblings.length}）
+              </h3>
+              <ScenarioCaseList
+                items={siblings}
+                label="同一需求下的其他场景"
+                onOpen={onOpenScenario}
+              />
+            </>
+          ) : null}
+          {!isReadOnly ? (
+            <div>
+              <ActionButton
+                icon={<StudioIcon name="plus" size={14} />}
+                onClick={() => onRedesign({ keepTarget: false })}
+              >
+                基于此需求再设计一个场景
+              </ActionButton>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="ds-folds">
         <TechDetails
@@ -662,7 +672,6 @@ export function ScenarioReviewPanel({
 
         <TechDetails>
           <div className="ds-field" style={{ gap: 12 }}>
-            {evidence.ai ? <AiMetaBadges meta={evidence.ai} /> : null}
             <MetaList
               dense
               columns={2}
@@ -686,6 +695,12 @@ export function ScenarioReviewPanel({
                   value: formatTechTerm(SCENARIO_MODEL_TERMS, evidence.model_status),
                   mono: true,
                 },
+                {
+                  label: '模型结果',
+                  value: evidence.ai ? (evidence.ai.cache_hit ? '使用缓存' : '实时生成') : null,
+                },
+                { label: '模型用量', value: evidence.ai ? `${evidence.ai.tokens} Token` : null, mono: true },
+                { label: '模型耗时', value: evidence.ai ? `${evidence.ai.latency_ms} ms` : null, mono: true },
                 { label: '重复用例 ID', value: evidence.duplicate_sid, mono: true },
                 { label: '发送给模型的资料', value: request.approved_refs?.join('、'), mono: true },
                 { label: '依据编号', value: references.map((item) => item.ref).join('、'), mono: true },

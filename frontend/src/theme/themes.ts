@@ -59,7 +59,8 @@ export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'indigo'): Them
         colorBorderSecondary: '#e7e8ed',
         colorText: '#171923',
         colorTextSecondary: '#505665',
-        colorTextTertiary: '#70778a',
+        colorTextTertiary: '#64748b',
+        colorTextPlaceholder: '#64748b',
       },
       components: {
         Layout: {
@@ -76,7 +77,7 @@ export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'indigo'): Them
         Table: {
           colorBgContainer: 'transparent',
           headerBg: '#f6f7fa',
-          headerColor: '#70778a',
+          headerColor: '#64748b',
           rowHoverBg: '#f3f4f8',
           borderColor: '#e7e8ed',
         },
@@ -135,6 +136,7 @@ export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'indigo'): Them
       colorText: '#f2f4fa',
       colorTextSecondary: '#b0b5c5',
       colorTextTertiary: '#8991a6',
+      colorTextPlaceholder: '#8991a6',
     },
     components: {
       Layout: {
@@ -183,6 +185,13 @@ export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'indigo'): Them
         itemSelectedBg: '#191c27',
         itemSelectedColor: '#f2f4fa',
       },
+      // 深色算法会压暗主色，选中项的文字反而比未选中的更难看清，改用较亮的一档
+      Tabs: {
+        itemSelectedColor: primary.hover,
+        itemActiveColor: primary.hover,
+        inkBarColor: primary.hover,
+      },
+      Radio: { colorPrimary: primary.hover },
       Tag: { borderRadiusSM: 6 },
     },
   };

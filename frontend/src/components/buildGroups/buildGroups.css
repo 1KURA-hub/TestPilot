@@ -1,0 +1,139 @@
+/*
+ * 测试任务：文字、间距和列表沿用 ds-* 通用样式，这里只有行内布局和筛选区。
+ * design.css 在组件样式之后加载，需要覆盖 ds-* 时用两个类名提高优先级。
+ */
+
+.ds-list-item.tk-row {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 14px;
+  min-width: 0;
+}
+
+.tk-row > .ds-list-main {
+  flex: 1 1 260px;
+}
+
+.tk-row .tk-status {
+  min-width: 80px;
+  line-height: 22px;
+}
+
+/* 整行可以点击：标题中的链接或按钮覆盖整行，读屏只读标题 */
+.tk-row--open {
+  position: relative;
+}
+
+.tk-row--open:hover {
+  background: var(--bg-hover);
+}
+
+.tk-row--open:first-child {
+  border-top-left-radius: 9px;
+  border-top-right-radius: 9px;
+}
+
+.tk-row--open:last-child {
+  border-bottom-right-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+
+.tk-open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* 同一行中的几段文字，空间不足时整段换行 */
+.tk-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.tk-name {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-id {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.tk-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+
+.tk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 12.5px;
+}
+
+.tk-mono {
+  font-family: var(--font-mono);
+}
+
+.tk-bad {
+  color: var(--status-fail);
+}
+
+.tk-warn {
+  color: var(--status-pending);
+}
+
+.tk-reasons {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-app .tk-filters .input {
+  flex: 0 1 230px;
+}
+
+.cx-app .tk-filters .seg {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .tk-row > .ds-list-main {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .tk-side {
+    margin-left: auto;
+  }
+
+  .tk-actions {
+    order: 2;
+  }
+
+  .cx-app .tk-filters :is(.input, .cx-select) {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+}

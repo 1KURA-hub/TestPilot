@@ -11,51 +11,42 @@
   --mono: "SFMono-Regular", Menlo, Consolas, monospace;
   --pad: clamp(26px, 3.2vw, 62px);
   --side: 208px;
-  --bar: 60px;
+  --bar: 56px;
 }
 
-.cx-app h1,
-.cx-app h2,
-.cx-app h3,
-.cx-app p,
-.cx-app dl,
-.cx-app dd {
+/*
+ * 标签的默认样式只有标签选择器的优先级：能覆盖 AntD 的重置样式，又能被组件类名（如 ui-*、ds-*）覆盖
+ */
+:where(.cx-app) :is(h1, h2, h3, p, dl, dd) {
   margin: 0;
 }
 
-.cx-app b,
-.cx-app strong,
-.cx-app h1,
-.cx-app h2,
-.cx-app h3 {
+:where(.cx-app) :is(b, strong, h1, h2, h3) {
   font-weight: 600;
 }
 
-.cx-app h1 {
-  font-size: clamp(24px, 2vw, 32px);
-  letter-spacing: -0.04em;
-  line-height: 1.33;
+:where(.cx-app) h1 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
   color: var(--ink);
 }
 
-.cx-app h2 {
+:where(.cx-app) h2 {
   font-size: 16px;
   letter-spacing: -0.012em;
+  line-height: 1.4;
   color: var(--ink);
 }
 
-.cx-app h3 {
+:where(.cx-app) h3 {
   font-size: 15px;
+  line-height: 1.4;
   color: var(--ink);
 }
 
-.cx-app small,
-.cx-app .sm {
+.cx-app small {
   font-size: 12px;
-}
-
-.cx-app .tiny {
-  font-size: 11px;
 }
 
 .cx-app code,
@@ -74,13 +65,9 @@
   color: var(--mut);
 }
 
-.cx-app .sub,
-.cx-app p {
+:where(.cx-app) p {
   color: var(--sub);
-}
-
-.cx-app p {
-  line-height: 1.8;
+  line-height: 1.6;
 }
 
 .cx-app .hint {
@@ -103,14 +90,6 @@
   color: var(--brand);
 }
 
-.cx-app .bold {
-  font-weight: 600;
-}
-
-.cx-app .ink {
-  color: var(--ink);
-}
-
 /* Interactive primitives (explicitly reset without touching bare button/ant-btn) */
 .cx-app .btn,
 .cx-app .icon,
@@ -121,9 +100,7 @@
 .cx-app .workspace,
 .cx-app .user,
 .cx-app .brandMark,
-.cx-app .cause-title,
-.cx-app .seg button,
-.cx-app .tabs button {
+.cx-app .seg button {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
@@ -156,11 +133,6 @@
   cursor: default;
 }
 
-.cx-app :is(.btn, .icon, .link, .navitem, .workspace, .user, .brandMark, .listrow, .seg button, .tabs button):focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 3px;
-}
-
 /* Layout helpers */
 .cx-app .ico {
   display: inline-block;
@@ -169,7 +141,6 @@
 }
 
 .cx-app .row,
-.cx-app .between,
 .cx-app .brand,
 .cx-app .tool,
 .cx-app .btn,
@@ -177,15 +148,10 @@
 .cx-app .group,
 .cx-app .icon,
 .cx-app .brandMark,
-.cx-app .pill,
 .cx-app .seg {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.cx-app .between {
-  justify-content: space-between;
 }
 
 .cx-app .wrap {
@@ -195,30 +161,9 @@
 .cx-app .start {
   align-items: flex-start;
 }
-
-.cx-app .grow {
-  flex: 1;
-  min-width: 0;
-}
-
-.cx-app .stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.cx-app .gap4 { gap: 4px; }
-.cx-app .gap6 { gap: 6px; }
-.cx-app .gap16 { gap: 16px; }
-.cx-app .min { min-width: 0; }
 .cx-app .truncate { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .cx-app .right { text-align: right; }
-.cx-app .mt { margin-top: 22px; }
-.cx-app .mt8 { margin-top: 8px; }
-.cx-app .mb { margin-bottom: 20px; }
 .cx-app .wide { width: 100%; }
-.cx-app .rel { position: relative; }
 
 /* Controls */
 .cx-app .btn,
@@ -239,8 +184,7 @@
 
 .cx-app .btn:hover,
 .cx-app .icon:hover,
-.cx-app .seg button:hover,
-.cx-app .pill.click:hover {
+.cx-app .seg button:hover {
   background: var(--hover);
   color: var(--ink);
 }
@@ -316,13 +260,19 @@
   font: inherit;
 }
 
-.cx-app .input input::placeholder {
+.cx-app .input input::placeholder,
+.cx-app input.input::placeholder {
   color: var(--mut);
 }
 
 .cx-app .input:focus-within {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--accent);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-app input.input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .cx-app .input .ico {
@@ -331,12 +281,8 @@
 
 .cx-app .cx-select {
   cursor: pointer;
-  outline: none;
+  max-width: 100%;
   padding-inline: 10px;
-}
-
-.cx-app .cx-select:focus {
-  border-color: var(--brand);
 }
 
 /* Status dots, pills, segmented controls, tabs */
@@ -350,41 +296,14 @@
   flex: none;
 }
 
-.cx-app .pill {
-  display: inline-flex;
-  width: fit-content;
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  line-height: 1.55;
-  background: var(--ghost);
-  border: 1px solid color-mix(in srgb, currentColor 17%, transparent);
-  color: var(--sub);
-}
-
-.cx-app .pill.ok,
 .cx-app .add {
   background: var(--green);
   color: var(--pass);
 }
 
-.cx-app .pill.bad,
 .cx-app .del {
   background: var(--red);
   color: var(--fail);
-}
-
-.cx-app .pill.warn {
-  background: var(--amber);
-  color: var(--warm);
-}
-
-.cx-app .pill.accent {
-  background: var(--accent);
-  color: var(--brand);
 }
 
 .cx-app .seg {
@@ -407,33 +326,6 @@
   background: var(--raised);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(21, 24, 48, 0.09), 0 0 0 1px var(--line);
-}
-
-.cx-app .tabs {
-  display: flex;
-  gap: 25px;
-  border-bottom: 1px solid var(--rule);
-  align-items: stretch;
-  flex-wrap: wrap;
-}
-
-.cx-app .tabs button {
-  color: var(--sub);
-  font-size: 13px;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  padding: 11px 0 13px;
-  border-radius: 0;
-}
-
-.cx-app .tabs button.active {
-  color: var(--ink);
-  font-weight: 600;
-  border-color: var(--iris);
-}
-
-.cx-app .tabs button:hover {
-  color: var(--brand);
 }
 
 /* Workspace Shell */
@@ -505,9 +397,91 @@
   display: flex;
 }
 
+/* 访客的项目名称：只显示，不能切换 */
+.cx-app .workspace--static,
+.cx-app .workspace--static:hover {
+  border-color: transparent;
+  background: none;
+  cursor: default;
+  user-select: text;
+}
+
+/* 项目菜单与账号菜单；弹层可能在 .cx-app 之外渲染，选择器不带前缀 */
+.shell-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shell-menu-label {
+  padding: 2px 8px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.shell-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell-menu-item:hover,
+.shell-menu-item[aria-current] {
+  background: var(--bg-hover);
+}
+
+.shell-menu-item--accent {
+  color: var(--accent-indigo-text);
+}
+
+.shell-menu-item--muted {
+  color: var(--text-secondary);
+}
+
+.shell-menu-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-menu-item > svg {
+  flex: none;
+}
+
+.shell-menu-rule {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--border-subtle);
+}
+
+/* 登录或创建项目之前的引导 */
+.shell-gate {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 96px 0;
+  text-align: center;
+}
+
+.shell-gate .ds-row {
+  justify-content: center;
+  margin-top: 10px;
+}
+
 .cx-app .navtitle {
   font-size: 11px;
-  color: var(--mut);
+  color: var(--sub);
   letter-spacing: 0.06em;
   padding: 0 12px;
   margin: 30px 0 9px;
@@ -651,11 +625,6 @@
   min-height: 33px;
 }
 
-/* 锚点跳转时避开吸顶的顶部栏 */
-.cx-app #ci-repair {
-  scroll-margin-top: calc(var(--bar) + 12px);
-}
-
 .cx-app .mobile,
 .cx-app .reopen {
   display: none;
@@ -725,78 +694,6 @@
   padding: 0 var(--pad) 28px;
 }
 
-.cx-app .intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 30px 0 26px;
-  flex-wrap: wrap;
-}
-
-.cx-app .intro .lead {
-  font-size: 13px;
-  color: var(--mut);
-  margin-top: 7px;
-  line-height: 1.5;
-}
-
-.cx-app .intro .group {
-  flex-wrap: wrap;
-}
-
-.cx-app .intro .mono {
-  font-size: 12px;
-}
-
-.cx-app .kicker {
-  font: 11px var(--mono);
-  letter-spacing: 0.08em;
-  color: var(--mut);
-}
-
-.cx-app .head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 13px;
-  border-bottom: 1px solid var(--strong);
-  min-height: 41px;
-  flex-wrap: wrap;
-}
-
-.cx-app .head h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cx-app .head h2 .ico {
-  color: var(--sub);
-}
-
-.cx-app .head .meta {
-  font-size: 12px;
-  color: var(--mut);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.cx-app .cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
-  gap: clamp(30px, 4vw, 78px);
-  align-items: start;
-}
-
-.cx-app .cols > *,
-.cx-app .cols section {
-  min-width: 0;
-}
-
 .cx-app section + section {
   margin-top: 34px;
 }
@@ -818,8 +715,7 @@
 }
 
 .cx-app button.listrow:hover,
-.cx-app tr.listrow:hover,
-.cx-app .clickrow:hover {
+.cx-app tr.listrow:hover {
   background: var(--hover);
   box-shadow: 8px 0 var(--hover), -8px 0 var(--hover);
 }
@@ -841,227 +737,6 @@
 }
 
 /* Report View */
-.cx-app .rintro .lead {
-  gap: 12px;
-  font-size: 12.5px;
-}
-
-.cx-app .rintro .lead .link {
-  font-size: inherit;
-  color: var(--mut);
-}
-
-.cx-app .rintro .lead .link:hover {
-  color: var(--ink);
-}
-
-.cx-app .lead i,
-.cx-app .cmeta i {
-  width: 3px;
-  height: 3px;
-  background: var(--strong);
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.cx-app .runid {
-  color: var(--mut);
-  font-size: 18px !important;
-  letter-spacing: -0.05em;
-}
-
-.cx-app .verdict {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--red);
-  border-block: 1px solid color-mix(in srgb, var(--fail) 16%, transparent);
-  margin: 0 calc(-1 * var(--pad));
-  padding: 14px var(--pad);
-  color: var(--fail);
-  position: relative;
-  isolation: isolate;
-}
-
-.cx-app .verdict.pass {
-  background: var(--green);
-  border-block: 1px solid color-mix(in srgb, var(--pass) 18%, transparent);
-  color: var(--pass);
-}
-
-.cx-app .verdict::after {
-  content: "";
-  position: absolute;
-  right: 11%;
-  top: 0;
-  bottom: 0;
-  width: 22%;
-  background: repeating-linear-gradient(118deg, transparent 0 5px, currentColor 5px 6px);
-  mask-image: linear-gradient(90deg, transparent, #000, transparent);
-  opacity: 0.16;
-  z-index: -1;
-}
-
-.cx-app .verdict strong {
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.cx-app .verdict .summary {
-  font-size: 13px;
-  border-left: 1px solid color-mix(in srgb, currentColor 26%, transparent);
-  padding-left: 15px;
-  line-height: 1.35;
-  margin-left: 5px;
-}
-
-.cx-app .verdict .link {
-  color: currentColor;
-  font-weight: 500;
-}
-
-.cx-app .verdict .link:hover {
-  text-decoration: underline;
-}
-
-.cx-app .metricrow {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0 calc(-1 * var(--pad));
-  padding: 29px var(--pad) 30px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.cx-app .metric:not(:first-child) {
-  border-left: 1px solid var(--rule);
-  padding-left: clamp(18px, 3vw, 60px);
-}
-
-.cx-app .metric .row {
-  font-weight: 500;
-  color: var(--sub);
-  gap: 7px;
-  font-size: 13px;
-}
-
-.cx-app .metric .ico {
-  color: var(--mut);
-}
-
-.cx-app .num {
-  font-size: clamp(40px, 3.55vw, 64px);
-  font-weight: 500;
-  line-height: 1.14;
-  letter-spacing: -0.055em;
-  margin: 8px 0 7px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.cx-app .num span {
-  font-size: 0.66em;
-  margin-left: 3px;
-  letter-spacing: -0.045em;
-}
-
-.cx-app .metric .foot {
-  font-size: 12px;
-  color: var(--mut);
-  line-height: 1.55;
-}
-
-.cx-app .reportcols {
-  margin-top: 32px;
-  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
-}
-
-.cx-app .cause {
-  display: flex;
-  gap: 14px;
-  padding: 21px 0 19px;
-  border-bottom: 1px solid var(--rule);
-  align-items: flex-start;
-}
-
-.cx-app .cid {
-  background: var(--red);
-  color: var(--fail);
-  border-radius: 5px;
-  display: grid;
-  place-items: center;
-  min-width: 31px;
-  height: 25px;
-  padding: 0 5px;
-  font-size: 12px;
-  font-weight: 500;
-  flex: none;
-}
-
-.cx-app .cause-title {
-  text-align: left;
-  justify-content: flex-start;
-  font-weight: 600;
-  line-height: 1.57;
-  font-size: clamp(15px, 1.17vw, 18px);
-  letter-spacing: -0.018em;
-  color: var(--ink);
-  width: 100%;
-  white-space: normal;
-}
-
-.cx-app .cause-title .ico {
-  color: var(--mut);
-  transition: transform 0.2s;
-  flex: none;
-}
-
-.cx-app .cause-title:hover .ico {
-  transform: translateX(4px);
-}
-
-.cx-app .cause-title:hover {
-  color: var(--brand);
-}
-
-.cx-app .cmeta {
-  font-size: 12px;
-  color: var(--mut);
-  gap: 10px;
-  margin: 9px 0 10px;
-}
-
-.cx-app .cmeta code,
-.cx-app .cmeta .mono {
-  font-size: 11.5px;
-}
-
-.cx-app .cause p {
-  font-size: 13.5px;
-}
-
-.cx-app .cause p code {
-  font-size: 0.95em;
-  color: var(--ink);
-}
-
-.cx-app .cfoot {
-  margin-top: 13px;
-}
-
-.cx-app .cfoot .link {
-  font-size: 12px;
-  color: var(--mut);
-}
-
-.cx-app .cfoot .link:last-child {
-  color: var(--sub);
-}
-
-.cx-app .cfoot .link:hover {
-  color: var(--brand);
-}
 
 .cx-app .fix {
   padding: 18px 0;
@@ -1088,24 +763,6 @@
 
 .cx-app .diff > div {
   padding: 7px 11px;
-}
-
-.cx-app .ticks {
-  display: flex;
-  gap: 3px;
-  width: 100%;
-  margin: 14px 0 21px;
-}
-
-.cx-app .ticks i {
-  height: 12px;
-  flex: 1;
-  background: var(--rule);
-  border-radius: 2px;
-}
-
-.cx-app .ticks .lit {
-  background: var(--iris);
 }
 
 .cx-app .change {
@@ -1138,34 +795,6 @@
   margin-right: 4px;
 }
 
-.cx-app .result .ep {
-  max-width: 32%;
-  font-size: 11.5px;
-}
-
-.cx-app .result .mono.status-col {
-  min-width: 72px;
-  text-align: right;
-  font-size: 11.5px;
-}
-
-.cx-app .reportcols .head .seg button {
-  font-size: 11.5px;
-  padding: 3px 8px;
-}
-
-.cx-app footer.cx-footer {
-  border-top: 1px solid var(--rule);
-  padding-top: 19px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--mut);
-  margin-top: 40px;
-}
-
 /* Search highlight */
 .cx-app mark {
   background: var(--amber);
@@ -1183,13 +812,6 @@
   .cx-app {
     --side: 222px;
   }
-  .cx-app .cause {
-    padding: 26px 0;
-  }
-  .cx-app .metricrow {
-    padding-block: 35px;
-  }
-  .cx-app .cause p,
   .cx-app .result,
   .cx-app .fix {
     font-size: 15px;
@@ -1200,27 +822,6 @@
   .cx-app {
     --side: 186px;
     --pad: 30px;
-  }
-  .cx-app .cols {
-    gap: 30px;
-  }
-  .cx-app .metric:not(:first-child) {
-    padding-left: 20px;
-  }
-  .cx-app .reportcols {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 1070px) {
-  .cx-app .metric .num {
-    font-size: 38px;
-  }
-  .cx-app .metric:not(:first-child) {
-    padding-left: 15px;
-  }
-  .cx-app .reportcols .result .ep {
-    display: none;
   }
 }
 
@@ -1261,51 +862,8 @@
     --pad: 19px;
     --bar: 54px;
   }
-  .cx-app .cols,
-  .cx-app .reportcols {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-  .cx-app .metricrow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 19px var(--pad);
-    row-gap: 20px;
-  }
-  .cx-app .metric:nth-child(3) {
-    border: 0;
-    padding-left: 0;
-  }
-  .cx-app .verdict .summary {
-    margin: 0;
-    border: 0;
-    padding: 0;
-    font-size: 12px;
-  }
   .cx-app .crumbname,
   .cx-app .crumb-sep-parent {
     display: none;
   }
-}
-
-.cx-app .devflow-run {
-  margin: 20px 0 12px;
-  padding: 18px;
-  background: var(--inset);
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-}
-.cx-app .devflow-run summary { cursor: pointer; color: var(--ink); }
-.cx-app .devflow-run h2 { margin-bottom: 4px; }
-.cx-app .devflow-result {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 32px 55px;
-  gap: 8px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--rule);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 600px) {
-  .cx-app .devflow-run .btn { width: 100%; min-height: 44px; }
-  .cx-app .devflow-run { padding: 14px; }
 }

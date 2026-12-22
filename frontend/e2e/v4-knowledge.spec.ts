@@ -415,8 +415,9 @@ test.describe('V4-2 Engineering Knowledge & Git Test Sync', () => {
 
     await test.step('3. Git 测试索引（只读）：验证移动待确认、参数化实例、历史版本追溯及无编辑入口', async () => {
       await page.goto('/cases');
-      await page.getByRole('button', { name: 'Git 测试索引（只读）' }).click();
-      await expect(page.getByText('Git 源码为唯一事实源（只读索引）')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole('heading', { name: '测试用例', exact: true })).toBeVisible({ timeout: 15_000 });
+      await page.locator('main').getByRole('button', { name: '查看说明' }).hover();
+      await expect(page.getByRole('tooltip')).toContainText('用例来自仓库代码');
       await expect(page.getByText('test_create_order')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByText('文件移动/重命名待确认')).toBeVisible();
       await expect(page.getByText('参数化 · 2 实例')).toBeVisible();

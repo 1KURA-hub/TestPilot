@@ -7,15 +7,13 @@ import { useSession } from '../contexts/SessionContext';
 import { SYMBOL_KIND_TERMS, translateTerm } from '../i18n/terms';
 import './knowledge/knowledge.css';
 import { uniqueBy } from './knowledge/knowledgeUtils';
-import { LoadError } from './knowledge/ResourceTable';
-import './scenarios/design.css';
 import { StudioIcon } from './StudioIcon';
 import { SymbolDependencies } from './symbolDetail/SymbolDependencies';
 import { SymbolBasics, SymbolCleanup, SymbolTechDetails, SymbolWarnings } from './symbolDetail/SymbolFacts';
 import { SymbolNotes } from './symbolDetail/SymbolNotes';
 import type { SymbolCache } from './symbolDetail/symbolLookup';
 import { SymbolPublications } from './symbolDetail/SymbolPublications';
-import { ActionButton } from './ui';
+import { ActionButton, LoadError } from './ui';
 import { useLast } from './useLast';
 
 type Annotation = ApiSchemas['Annotation'];

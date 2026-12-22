@@ -1,5 +1,6 @@
 import { Input, Select } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { repoSyncsPath } from '../../config/routes';
 import { CLEANUP_STRATEGY_TERMS, describeTerm, translateTerm } from '../../i18n/terms';
 import { analyzePlaywrightSymbols } from '../generations/generationUtils';
 import { MetaList, TechDetails } from '../ui';
@@ -124,7 +125,7 @@ export function AdvancedSettings({
           <p className="ds-hint">
             {translateTerm(CLEANUP_STRATEGY_TERMS, root.cleanup, '未指定清理方式')}
             {cleanupHint ? `：${cleanupHint}` : ''}{' '}
-            <button type="button" className="ds-text-button" onClick={() => navigate('/settings')}>
+            <button type="button" className="ds-text-button" onClick={() => navigate(repoSyncsPath(null))}>
               在项目设置中修改
             </button>
           </p>

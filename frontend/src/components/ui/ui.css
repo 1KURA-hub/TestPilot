@@ -3,15 +3,6 @@
  * Ant Design Drawers, Modals, and standalone pages. All colors use CSS tokens.
  */
 
-/* Shared keyboard focus style */
-.ui-focusable:focus-visible,
-.ui-tech-details-trigger:focus-visible,
-.ui-conclusion-detail-trigger:focus-visible,
-.ui-page-header-help:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 /* 1. PageHeader */
 .ui-page-header {
   display: flex;
@@ -25,6 +16,10 @@
 .ui-page-header-main {
   min-width: 0;
   flex: 1 1 320px;
+}
+
+.ui-page-header-back {
+  margin-bottom: 8px;
 }
 
 .ui-page-header-title-row {
@@ -43,7 +38,7 @@
   color: var(--text-primary);
 }
 
-.ui-page-header-help {
+.ui-help-tip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -53,7 +48,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: 50%;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
@@ -62,7 +57,7 @@
   transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
 
-.ui-page-header-help:hover {
+.ui-help-tip:hover {
   color: var(--text-primary);
   border-color: var(--border-strong);
   background: var(--bg-hover);
@@ -81,6 +76,8 @@
   gap: 8px;
   flex-wrap: wrap;
   flex-shrink: 0;
+  /* 窄屏时按钮在内部换行，不撑出页面 */
+  max-width: 100%;
 }
 
 /* 2. StatusBadge (dot + text, no heavy pill border) */
@@ -116,11 +113,13 @@
   color: var(--status-fail);
 }
 
+/* 圆点使用状态色，文字用更亮的主色，保证小字号的对比度 */
 .ui-status-badge--running {
-  color: var(--status-running);
+  color: var(--accent-indigo-text);
 }
 
 .ui-status-badge--running .ui-status-dot {
+  background: var(--status-running);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-running) 22%, transparent);
   animation: ui-status-pulse 1.6s ease-in-out infinite;
 }
@@ -130,7 +129,7 @@
 }
 
 .ui-status-badge--healed {
-  color: var(--status-healed);
+  color: color-mix(in srgb, var(--status-healed) 78%, var(--text-primary));
 }
 
 .ui-status-badge--healed .ui-status-dot {
@@ -285,7 +284,7 @@
 .ui-empty-state-readonly {
   margin: 6px 0 0;
   font-size: 12.5px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* 5. ConclusionBanner */
@@ -348,6 +347,7 @@
   gap: 8px;
   flex-wrap: wrap;
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .ui-conclusion-metrics {
@@ -458,6 +458,11 @@
   color: var(--text-muted);
 }
 
+/* 折叠区是灰底，弱化文字的对比度不够 */
+.ui-tech-details-panel .ui-meta-label {
+  color: var(--text-secondary);
+}
+
 .ui-meta-value {
   margin: 0;
   font-size: 14px;
@@ -477,6 +482,15 @@
   .ui-meta-list--cols-3 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* 7. FocusSlot：没有内容时不占用列表间距，但仍能接收焦点 */
+.ui-focus-slot:focus {
+  outline: none;
+}
+
+.ui-focus-slot:empty {
+  position: absolute;
 }
 
 /* Preview helper (dev-only) */

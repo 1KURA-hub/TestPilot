@@ -1,26 +1,34 @@
-import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { Input, Modal, Popover, Tooltip } from 'antd';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CreateProjectModal, LoginModal } from '../components/AuthProjectModals';
 import { PreferencesModal } from '../components/PreferencesModal';
 import { StudioIcon, StudioLogo, type StudioIconName } from '../components/StudioIcon';
 import { SystemStatsDrawer } from '../components/SystemStatsDrawer';
-import { StatusBadge } from '../components/ui';
+import { ActionButton, StatusBadge } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
-import { DESIGN_PATH, HOME_PATH, TASKS_PATH } from '../config/routes';
+import {
+  CASES_PATH,
+  DESIGN_PATH,
+  DEVFLOW_REPORT_URL,
+  HOME_PATH,
+  KNOWLEDGE_PATH,
+  LATEST_REPORT_PATH,
+  REGRESSION_PATH,
+  TASKS_PATH,
+} from '../config/routes';
 import { useThemeMode } from '../contexts/ThemeContext';
 
 const REPORT_PATH_REGEX = /^\/runs\/([^/]+)\/report$/;
 const TASK_PATH_REGEX = /^\/tasks\/([^/]+)$/;
 const DESIGN_PATH_REGEX = /^\/design\/([^/]+)$/;
 const GENERATION_PATH_REGEX = /^\/generations\/([^/]+)$/;
+const SETTINGS_PATH = '/settings';
 
 interface NavEntry {
   key: string;
   label: string;
   icon: StudioIconName;
-  showCount?: boolean;
 }
 
 const NAV_GROUPS: Array<{ title: string | null; items: NavEntry[] }> = [
@@ -31,30 +39,82 @@ const NAV_GROUPS: Array<{ title: string | null; items: NavEntry[] }> = [
   {
     title: '测试管理',
     items: [
-      { key: '/cases', label: '测试用例', icon: 'cases' },
+      { key: CASES_PATH, label: '测试用例', icon: 'cases' },
       { key: DESIGN_PATH, label: 'AI 用例设计', icon: 'spark' },
-      { key: '/knowledge', label: '知识库', icon: 'book' },
+      { key: KNOWLEDGE_PATH, label: '知识库', icon: 'book' },
     ],
   },
   {
     title: '测试执行',
     items: [
       { key: TASKS_PATH, label: '测试任务', icon: 'runs' },
-      { key: '/regression', label: '智能回归', icon: 'branch' },
+      { key: REGRESSION_PATH, label: '智能回归', icon: 'branch' },
     ],
   },
   {
     title: '质量分析',
-    items: [{ key: '/runs/latest/report', label: '测试报告', icon: 'report' }],
+    items: [{ key: LATEST_REPORT_PATH, label: '测试报告', icon: 'report' }],
   },
   {
     title: null,
-    items: [{ key: '/settings', label: '项目设置', icon: 'settings' }],
+    items: [{ key: SETTINGS_PATH, label: '项目设置', icon: 'settings' }],
   },
 ];
 const ALL_NAV_ITEMS: NavEntry[] = NAV_GROUPS.flatMap((g) => g.items);
 /** 面包屑与菜单共用同一份名称 */
 const PAGE_LABELS = new Map(ALL_NAV_ITEMS.map((item) => [item.key, item.label]));
+
+/** 项目菜单与账号菜单中的一项 */
+function MenuItem({
+  icon,
+  tone,
+  current = false,
+  onClick,
+  children,
+}: {
+  icon?: StudioIconName;
+  tone?: 'accent' | 'muted';
+  current?: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={tone ? `shell-menu-item shell-menu-item--${tone}` : 'shell-menu-item'}
+      aria-current={current || undefined}
+      onClick={onClick}
+    >
+      {icon ? <StudioIcon name={icon} size={14} /> : null}
+      <span>{children}</span>
+      {current ? <StudioIcon name="check" size={14} /> : null}
+    </button>
+  );
+}
+
+/** 侧栏的菜单渲染在页面末尾，按 Tab 到不了，打开后直接把焦点移到第一项 */
+function focusFirstItem(menu: HTMLElement | null) {
+  menu?.querySelector('button')?.focus();
+}
+
+/** 登录或创建项目之前，代替页面内容的引导 */
+function Gate({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="shell-gate">
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <div className="ds-row">{children}</div>
+    </div>
+  );
+}
 
 export function AppLayout() {
   const [compact, setCompact] = useState(false);
@@ -65,7 +125,12 @@ export function AppLayout() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState<'top' | 'side' | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const userMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const navTriggerRef = useRef<HTMLButtonElement>(null);
+  /** 最近一次打开项目菜单或账号菜单的按钮 */
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const switcherMenuRef = useRef<HTMLDivElement>(null);
+  const sideMenuRef = useRef<HTMLDivElement>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [createProjOpen, setCreateProjOpen] = useState(false);
 
@@ -75,11 +140,9 @@ export function AppLayout() {
     session,
     projects,
     currentProject,
-    isGuest,
     isReadOnly,
     needsProject,
     loading,
-    creating,
     selectProject,
     logout,
   } = useSession();
@@ -87,6 +150,14 @@ export function AppLayout() {
 
   const pid = session?.project_id ?? null;
 
+  // 菜单项随菜单一起隐藏，先把焦点还给菜单按钮，随后打开的弹层关闭时才能正确归还焦点。
+  const closeMenu = () => {
+    setSwitcherOpen(false);
+    setUserMenuOpen(null);
+    menuTriggerRef.current?.focus();
+  };
+
+  const menuOpen = switcherOpen || userMenuOpen !== null;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -94,15 +165,34 @@ export function AppLayout() {
         setQuickOpen(true);
         setQuickQuery('');
       }
-      if (event.key === 'Escape') {
-        setOpenMenu(false);
-        setSwitcherOpen(false);
-        setUserMenuOpen(null);
-      }
+      if (event.key !== 'Escape') return;
+      // 菜单可能从手机导航中打开，先关闭最上面的一层
+      if (menuOpen) closeMenu();
+      else setOpenMenu(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [menuOpen]);
+
+  // 手机导航盖住整个页面：打开后焦点进入导航，关闭后回到「打开导航」
+  useEffect(() => {
+    if (!openMenu) return undefined;
+    const aside = asideRef.current;
+    const trigger = navTriggerRef.current;
+    // 窗口变宽后导航固定显示在左侧，不再是浮层
+    const narrow = window.matchMedia('(max-width: 960px)');
+    const close = () => setOpenMenu(false);
+    narrow.addEventListener('change', close);
+    aside?.querySelector<HTMLElement>('nav button')?.focus();
+    return () => {
+      narrow.removeEventListener('change', close);
+      const active = document.activeElement;
+      if (active === document.body || aside?.contains(active)) trigger?.focus();
+    };
+  }, [openMenu]);
+
+  // 从弹层中的链接离开时，手机导航也要关闭
+  useEffect(() => setOpenMenu(false), [location.pathname]);
 
   // 路由匹配会忽略末尾斜杠，面包屑与菜单高亮需要保持一致
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
@@ -126,7 +216,7 @@ export function AppLayout() {
 
   const activeKey = useMemo(() => {
     if (pathname === '/' || pathname === '/aitp') return HOME_PATH;
-    if (reportMatch) return '/runs/latest/report';
+    if (reportMatch) return LATEST_REPORT_PATH;
     if (taskMatch) return TASKS_PATH;
     if (scenarioMatch || generationMatch) return DESIGN_PATH;
     return pathname;
@@ -146,7 +236,7 @@ export function AppLayout() {
 
   const projectDisplayName =
     currentProject?.name ??
-    (needsProject ? '尚未创建项目' : session ? '项目工作台' : loading ? '加载中…' : '未登录');
+    (needsProject ? '尚未创建项目' : session ? '当前项目' : loading ? '加载中…' : '未登录');
 
   const filteredQuickItems = useMemo(() => {
     const q = quickQuery.trim().toLowerCase();
@@ -159,249 +249,109 @@ export function AppLayout() {
     navigate(path);
   };
 
+  const signedIn = Boolean(session) && !isReadOnly;
+
   const switcherContent = (
-    <div style={{ width: 240 }}>
-      <div
-        style={{
-          fontSize: 11.5,
-          color: 'var(--text-muted)',
-          padding: '2px 8px 6px',
-        }}
-      >
-        {isReadOnly ? '当前项目（只读展示）' : isGuest ? '当前项目（免登录模式）' : '切换项目'}
-      </div>
-      {projects.length === 0 ? (
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '8px' }}>
-          暂无项目
-        </div>
-      ) : (
-        projects.map((p) => {
-          const active = p.id === pid;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                setSwitcherOpen(false);
-                if (!active && !isGuest && !isReadOnly) {
-                  void selectProject(p.id);
-                }
-              }}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                padding: '7px 8px',
-                borderRadius: 6,
-                border: 'none',
-                background: active ? 'var(--bg-elevated)' : 'transparent',
-                color: 'var(--text-primary)',
-                cursor: active || isGuest || isReadOnly ? 'default' : 'pointer',
-                fontSize: 13,
-                textAlign: 'left',
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {p.name}
-              </span>
-              {active ? <StudioIcon name="check" size={14} /> : null}
-            </button>
-          );
-        })
-      )}
-      <div
-        style={{
-          height: 1,
-          background: 'var(--border-subtle)',
-          margin: '6px 0',
-        }}
-      />
-      {!isGuest && !isReadOnly && session ? (
-        <button
-          type="button"
+    <div ref={switcherMenuRef} className="shell-menu" style={{ width: 240 }}>
+      <div className="shell-menu-label">切换项目</div>
+      {session && projects.length === 0 ? <div className="shell-menu-label">暂无项目</div> : null}
+      {projects.map((project) => (
+        <MenuItem
+          key={project.id}
+          current={project.id === pid}
           onClick={() => {
-            setSwitcherOpen(false);
-            setCreateProjOpen(true);
-          }}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '7px 8px',
-            borderRadius: 6,
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--text-primary)',
-            cursor: 'pointer',
-            fontSize: 13,
+            closeMenu();
+            if (project.id !== pid) void selectProject(project.id);
           }}
         >
-          <StudioIcon name="plus" size={14} />
-          <span>新建项目</span>
-        </button>
+          {project.name}
+        </MenuItem>
+      ))}
+      <div className="shell-menu-rule" />
+      {session ? (
+        <>
+          <MenuItem
+            icon="plus"
+            onClick={() => {
+              closeMenu();
+              setCreateProjOpen(true);
+            }}
+          >
+            新建项目
+          </MenuItem>
+          <MenuItem
+            icon="settings"
+            tone="muted"
+            onClick={() => {
+              closeMenu();
+              handleNavigate(SETTINGS_PATH);
+            }}
+          >
+            项目设置
+          </MenuItem>
+        </>
       ) : (
-        <button
-          type="button"
+        <MenuItem
+          icon="user"
+          tone="accent"
           onClick={() => {
-            setSwitcherOpen(false);
+            closeMenu();
             setLoginOpen(true);
           }}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '7px 8px',
-            borderRadius: 6,
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--accent)',
-            cursor: 'pointer',
-            fontSize: 12.5,
-          }}
         >
-          <StudioIcon name="user" size={14} />
-          <span>登录正式账号管理多项目</span>
-        </button>
+          登录正式账号管理多项目
+        </MenuItem>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          setSwitcherOpen(false);
-          handleNavigate('/settings');
-        }}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '7px 8px',
-          borderRadius: 6,
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--text-muted)',
-          cursor: 'pointer',
-          fontSize: 12.5,
-        }}
-      >
-        <StudioIcon name="settings" size={14} />
-        <span>项目设置</span>
-      </button>
     </div>
   );
 
-  // 菜单项随菜单一起隐藏，先把焦点还给菜单按钮，随后打开的弹层关闭时才能正确归还焦点。
-  const closeUserMenu = () => {
-    setUserMenuOpen(null);
-    userMenuTriggerRef.current?.focus();
-  };
-
   const userMenuContent = (
-    <div style={{ width: 200 }}>
-      <button
-        type="button"
+    <div className="shell-menu" style={{ width: 200 }}>
+      <MenuItem
+        icon="user"
         onClick={() => {
-          closeUserMenu();
+          closeMenu();
           setLoginOpen(true);
         }}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '7px 8px',
-          borderRadius: 6,
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--text-primary)',
-          cursor: 'pointer',
-          fontSize: 13,
-        }}
       >
-        <StudioIcon name="user" size={14} />
-        <span>{session && !isGuest && !isReadOnly ? '切换账号' : '登录正式账号'}</span>
-      </button>
-      <button
-        type="button"
+        {signedIn ? '切换账号' : '登录正式账号'}
+      </MenuItem>
+      <MenuItem
+        icon="pulse"
         onClick={() => {
-          closeUserMenu();
+          closeMenu();
           setStatsOpen(true);
         }}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '7px 8px',
-          borderRadius: 6,
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--text-primary)',
-          cursor: 'pointer',
-          fontSize: 13,
-        }}
       >
-        <StudioIcon name="pulse" size={14} />
-        <span>服务状态与配额</span>
-      </button>
-      <button
-        type="button"
+        服务状态与配额
+      </MenuItem>
+      <MenuItem
+        icon="settings"
         onClick={() => {
-          closeUserMenu();
+          closeMenu();
           setPrefsOpen(true);
         }}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '7px 8px',
-          borderRadius: 6,
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--text-primary)',
-          cursor: 'pointer',
-          fontSize: 13,
-        }}
       >
-        <StudioIcon name="settings" size={14} />
-        <span>偏好设置</span>
-      </button>
-      {session && !isReadOnly ? (
+        偏好设置
+      </MenuItem>
+      {signedIn ? (
         <>
-          <div style={{ height: 1, background: 'var(--border-subtle)', margin: '6px 0' }} />
-          <button
-            type="button"
+          <div className="shell-menu-rule" />
+          <MenuItem
+            icon="logout"
+            tone="muted"
             onClick={() => {
-              setUserMenuOpen(null);
+              closeMenu();
               void logout();
             }}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '7px 8px',
-              borderRadius: 6,
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              fontSize: 13,
-            }}
           >
-            <StudioIcon name="logout" size={14} />
-            <span>退出登录</span>
-          </button>
+            退出登录
+          </MenuItem>
         </>
       ) : null}
     </div>
   );
 
-  const signedIn = Boolean(session) && !isReadOnly;
   const identityName = isReadOnly
     ? '只读访客'
     : session
@@ -425,13 +375,22 @@ export function AppLayout() {
     .filter(Boolean)
     .join(' ');
 
-  const isSettingsRoute = location.pathname === '/settings';
-  const showLoggedOutGate = !loading && !creating && !session && !isSettingsRoute;
-  const showEmptyProjectGate = !loading && needsProject && !isSettingsRoute;
+  const showLoggedOutGate = !loading && !session;
+  // 没有项目时仍可以打开项目设置
+  const showEmptyProjectGate = !loading && needsProject && pathname !== SETTINGS_PATH;
+
+  const projectName = (
+    <>
+      <span className="cube">
+        <StudioIcon name="cube" size={18} />
+      </span>
+      <span className="truncate">{projectDisplayName}</span>
+    </>
+  );
 
   return (
     <div className={shellClass}>
-      <aside className="cx-aside" aria-label="主导航">
+      <aside ref={asideRef} className="cx-aside" aria-label="主导航">
         <div className="brand">
           <StudioLogo onClick={() => handleNavigate(HOME_PATH)} />
           <button
@@ -445,28 +404,36 @@ export function AppLayout() {
           </button>
         </div>
 
-        <Popover
-          open={switcherOpen}
-          onOpenChange={setSwitcherOpen}
-          trigger="click"
-          placement="bottomLeft"
-          content={switcherContent}
-        >
-          <button
-            type="button"
-            className="workspace"
-            title={projectDisplayName}
-            aria-label="切换项目"
+        {isReadOnly ? (
+          // 访客只能查看公开的项目，没有可切换的内容
+          <div className="workspace workspace--static" title={projectDisplayName}>
+            {projectName}
+          </div>
+        ) : (
+          <Popover
+            open={switcherOpen}
+            onOpenChange={setSwitcherOpen}
+            afterOpenChange={(open) => open && focusFirstItem(switcherMenuRef.current)}
+            trigger="click"
+            placement="bottomLeft"
+            content={switcherContent}
           >
-            <span className="cube">
-              <StudioIcon name="cube" size={18} />
-            </span>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {projectDisplayName}
-            </span>
-            <StudioIcon name="down" size={14} />
-          </button>
-        </Popover>
+            <button
+              type="button"
+              className="workspace"
+              title={projectDisplayName}
+              aria-label="切换项目"
+              aria-haspopup="true"
+              aria-expanded={switcherOpen}
+              onClick={(event) => {
+                menuTriggerRef.current = event.currentTarget;
+              }}
+            >
+              {projectName}
+              <StudioIcon name="down" size={14} />
+            </button>
+          </Popover>
+        )}
 
         <nav>
           {NAV_GROUPS.map((group, index) => (
@@ -503,6 +470,7 @@ export function AppLayout() {
             className="navitem wide"
             title="快速跳转"
             onClick={() => {
+              setOpenMenu(false);
               setQuickQuery('');
               setQuickOpen(true);
             }}
@@ -515,9 +483,10 @@ export function AppLayout() {
           <Popover
             open={userMenuOpen === 'side'}
             onOpenChange={(open) => setUserMenuOpen(open ? 'side' : null)}
+            afterOpenChange={(open) => open && focusFirstItem(sideMenuRef.current)}
             trigger="click"
             placement="topLeft"
-            content={userMenuContent}
+            content={<div ref={sideMenuRef}>{userMenuContent}</div>}
           >
             <button
               type="button"
@@ -526,13 +495,11 @@ export function AppLayout() {
               aria-haspopup="true"
               aria-expanded={userMenuOpen === 'side'}
               onClick={(event) => {
-                userMenuTriggerRef.current = event.currentTarget;
+                menuTriggerRef.current = event.currentTarget;
               }}
             >
               <span className={`avatar${signedIn ? ' online' : ''}`}>{identityInitial}</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {identityName}
-              </span>
+              <span className="truncate">{identityName}</span>
             </button>
           </Popover>
         </div>
@@ -540,11 +507,13 @@ export function AppLayout() {
 
       <div className="shade" onClick={() => setOpenMenu(false)} />
 
-      <div id="frame">
+      {/* 手机导航打开时，被盖住的页面不能获得焦点。React 18 还不支持布尔形式的 inert */}
+      <div id="frame" {...(openMenu ? { inert: '' } : {})}>
         <header className="top">
           <div className="row crumb">
             <div className="mobile">
               <button
+                ref={navTriggerRef}
                 type="button"
                 className="icon"
                 aria-label="打开导航"
@@ -612,62 +581,58 @@ export function AppLayout() {
                   aria-expanded={userMenuOpen === 'top'}
                   title={identityName}
                   onClick={(event) => {
-                    userMenuTriggerRef.current = event.currentTarget;
+                    menuTriggerRef.current = event.currentTarget;
                   }}
                 >
                   <StudioIcon name="user" size={17} />
                 </button>
               </Popover>
-            ) : loading || creating ? null : (
-              <button type="button" className="btn" onClick={() => setLoginOpen(true)}>
-                登录
-              </button>
+            ) : loading ? null : (
+              <ActionButton onClick={() => setLoginOpen(true)}>登录</ActionButton>
             )}
           </div>
         </header>
 
         {session?.llm_mode === 'cache_only' ? (
           <div className="aitp-cache-only-banner" role="status">
-            <ExclamationCircleOutlined />
+            <StudioIcon name="info" size={15} />
             <span>
-              今日全站 Token 预算已达上限，当前已自动切换为仅缓存回放模式（命中缓存的请求仍可正常使用）。
+              AI 服务目前只能返回已缓存的结果（今日额度已用完，或服务器还没有配置 AI 服务）。
             </span>
           </div>
         ) : null}
 
         <main className="cx-main">
           {showLoggedOutGate ? (
-            <div className="empty" style={{ paddingTop: 96, paddingBottom: 96 }}>
-              <h2 style={{ marginBottom: 8 }}>欢迎使用 TestPilot AI</h2>
-              <div className="mb">查看 DevFlow 真实云端评测报告，或登录账号管理 Git 仓库回归与自愈任务。</div>
-              <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => setLoginOpen(true)}
-                >
-                  <StudioIcon name="user" size={15} />
-                  登录账号
-                </button>
-                <a className="btn" href="/aitp?view=demo">
-                  <StudioIcon name="report" size={14} />
-                  查看 DevFlow 只读报告
-                </a>
-              </div>
-            </div>
+            <Gate
+              title="欢迎使用 TestPilot AI"
+              description="登录后可以管理测试用例、执行测试和查看报告，也可以先看示例项目的报告。"
+            >
+              <ActionButton
+                variant="primary"
+                icon={<StudioIcon name="user" size={15} />}
+                onClick={() => setLoginOpen(true)}
+              >
+                登录账号
+              </ActionButton>
+              <a className="btn" href={DEVFLOW_REPORT_URL}>
+                <StudioIcon name="report" size={14} />
+                查看 DevFlow 只读报告
+              </a>
+            </Gate>
           ) : showEmptyProjectGate ? (
-            <div className="empty" style={{ paddingTop: 96, paddingBottom: 96 }}>
-              <h2 style={{ marginBottom: 8 }}>还没有任何项目</h2>
-              <div className="mb">创建项目并接入 Git 仓库，开始接口与页面自动化测试。</div>
-              <button
-                type="button"
-                className="btn primary"
+            <Gate
+              title="还没有任何项目"
+              description="创建项目并接入 Git 仓库，开始接口与页面自动化测试。"
+            >
+              <ActionButton
+                variant="primary"
+                icon={<StudioIcon name="plus" size={15} />}
                 onClick={() => setCreateProjOpen(true)}
               >
-                <StudioIcon name="plus" size={15} />
                 创建第一个项目
-              </button>
-            </div>
+              </ActionButton>
+            </Gate>
           ) : (
             <Outlet />
           )}
@@ -695,24 +660,27 @@ export function AppLayout() {
           }}
           style={{ marginBottom: 10 }}
         />
-        <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
+        <div className="cx-app ds-portal">
           {filteredQuickItems.length === 0 ? (
-            <div className="empty">没有匹配的页面</div>
-          ) : null}
-          {filteredQuickItems.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className="listrow"
-              onClick={() => handleNavigate(item.key)}
-            >
-              <span className="row" style={{ gap: 10 }}>
-                <StudioIcon name={item.icon} size={16} />
-                <span>{item.label}</span>
-              </span>
-              <StudioIcon name="right" size={14} />
-            </button>
-          ))}
+            <p className="ds-hint">没有匹配的页面</p>
+          ) : (
+            <div>
+              {filteredQuickItems.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="listrow"
+                  onClick={() => handleNavigate(item.key)}
+                >
+                  <span className="row">
+                    <StudioIcon name={item.icon} size={16} />
+                    <span>{item.label}</span>
+                  </span>
+                  <StudioIcon name="right" size={14} />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </Modal>
 

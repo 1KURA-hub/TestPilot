@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import { notifyApiError, notifyRateLimit } from './notifier';
+import { translateApiError } from './requestErrors';
 import type { components, paths } from './schema';
 
 export type ApiPaths = paths;
@@ -10,6 +11,8 @@ export type ErrorDetail = ApiSchemas['ErrorDetail'];
 export interface ApiClientOptions {
   baseUrl?: string;
   silentStatuses?: number[];
+  /** 网络断开时不弹全局提示。用于自动刷新：页面内已有说明，不能每次刷新都弹 */
+  silentNetwork?: boolean;
   credentials?: RequestCredentials;
 }
 
@@ -50,12 +53,12 @@ function parseRemaining(raw: string | null): number | null {
 }
 
 export function createErrorHandlingMiddleware(
-  options: Pick<ApiClientOptions, 'silentStatuses'> = {},
+  options: Pick<ApiClientOptions, 'silentStatuses' | 'silentNetwork'> = {},
 ): Middleware {
   const silentStatuses = new Set(options.silentStatuses ?? []);
 
   return {
-    async onResponse({ response }) {
+    async onResponse({ request, response }) {
       if (response.ok || silentStatuses.has(response.status)) {
         return response;
       }
@@ -80,20 +83,20 @@ export function createErrorHandlingMiddleware(
           remaining: parseRemaining(response.headers.get('X-RateLimit-Remaining')),
           requestId: detail?.request_id,
         });
-        if (typeof window !== 'undefined') {
+        // 刷新剩余次数会重新请求 /me；它自己被限流时不能再触发
+        if (typeof window !== 'undefined' && !new URL(request.url).pathname.endsWith('/me')) {
           window.dispatchEvent(new CustomEvent('aitp:quota-refresh'));
         }
         return response;
       }
 
       if (detail) {
-        notifyApiError(
-          `${detail.message}（${detail.code}，请求ID: ${detail.request_id}）`,
-        );
+        const reason = translateApiError(detail.message, '请求没有成功，请稍后重试。');
+        notifyApiError(`${reason}（请求编号 ${detail.request_id}）`);
         return response;
       }
 
-      notifyApiError(`请求失败（HTTP ${response.status}）`);
+      notifyApiError(`请求没有成功，请稍后重试。（HTTP ${response.status}）`);
       return response;
     },
     onError({ error }) {
@@ -108,7 +111,7 @@ export function createErrorHandlingMiddleware(
       ) {
         return;
       }
-      notifyApiError('网络请求失败，请检查服务连接后重试');
+      if (!options.silentNetwork) notifyApiError('网络请求失败，请检查服务连接后重试');
     },
   };
 }
@@ -118,13 +121,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
     baseUrl: options.baseUrl ?? import.meta.env.VITE_API_BASE_URL ?? '',
     credentials: options.credentials ?? 'include',
   });
-  client.use(createErrorHandlingMiddleware({ silentStatuses: options.silentStatuses }));
+  client.use(createErrorHandlingMiddleware(options));
   return client;
 }
 
 export const apiClient = createApiClient();
 export const silentApiClient = createApiClient({ silentStatuses: [401, 503] });
-export const publicApiClient = createApiClient({
-  credentials: 'omit',
-  silentStatuses: [401, 403, 404, 422],
-});

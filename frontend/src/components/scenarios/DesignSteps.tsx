@@ -1,5 +1,3 @@
-import './design.css';
-
 export type DesignStep = 'describe' | 'review' | 'verify';
 
 const STEPS: Array<{ key: DesignStep; label: string }> = [

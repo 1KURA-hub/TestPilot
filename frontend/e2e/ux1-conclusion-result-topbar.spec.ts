@@ -1167,7 +1167,7 @@ test.describe('UX-1.2 结果详情页面', () => {
     await expect(drawer.getByText('css=#submit-order')).toBeVisible();
     await expect(drawer.getByText('css=#btn-confirm-v2')).toBeVisible();
     await expect(drawer.getByText('验证通过')).toBeVisible();
-    await expect(drawer.getByText('待确认，尚未写回用例')).toBeVisible();
+    await expect(drawer.getByText('没有写回用例')).toBeVisible();
     // /runs/{id}/heals 已退役（410），记录取自报告接口，不能触发错误提示
     expect(requests.filter((item) => item.endsWith('/heals'))).toEqual([]);
     await expect(page.locator('.ant-message-error, .ant-notification-notice')).toHaveCount(0);

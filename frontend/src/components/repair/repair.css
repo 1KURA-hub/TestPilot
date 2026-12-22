@@ -1,0 +1,194 @@
+/* CI 自动修复记录：文字、卡片和间距沿用 ds-* 通用样式，这里只有本区域特有的布局 */
+
+.rpr-panel,
+.rpr-group,
+.rpr-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rpr-panel {
+  gap: 18px;
+}
+
+.rpr-group {
+  gap: 14px;
+}
+
+/* 失败用例之间只用分割线，不再套一层卡片 */
+.rpr-group + .rpr-group {
+  padding-top: 22px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rpr-section {
+  gap: 10px;
+}
+
+/* 标题较长时在自己的宽度内换行，不把右侧按钮挤到下一行 */
+.rpr-group-main {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rpr-section--divided {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rpr-title,
+.rpr-section-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rpr-title {
+  font-size: 15px;
+}
+
+.rpr-section-title {
+  font-size: 14px;
+}
+
+.rpr-panel a {
+  color: var(--accent-indigo-text);
+  font-size: 13px;
+}
+
+.rpr-panel a:hover {
+  text-decoration: underline;
+}
+
+.rpr-panel a .ico {
+  margin-left: 4px;
+}
+
+.rpr-mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.rpr-error {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 完整报错在结果详情中查看 */
+.rpr-error--clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.rpr-refusal {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--bg-inset);
+}
+
+.rpr-refusal p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.rpr-refusal .rpr-refusal-title {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rpr-diff {
+  margin: 0;
+  padding: 10px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+/* 横向滚动时，底色要覆盖整行 */
+.rpr-diff-body {
+  width: max-content;
+  min-width: 100%;
+}
+
+.rpr-diff-line {
+  min-height: 1.6em;
+  padding: 0 14px;
+  white-space: pre;
+}
+
+.rpr-diff-line--add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+
+.rpr-diff-line--del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
+
+.rpr-diff-line--meta {
+  color: var(--text-muted);
+}
+
+.rpr-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+
+.rpr-shot {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rpr-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rpr-records {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rpr-records > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 9px 0;
+}
+
+.rpr-records > li + li {
+  border-top: 1px solid var(--border-subtle);
+}

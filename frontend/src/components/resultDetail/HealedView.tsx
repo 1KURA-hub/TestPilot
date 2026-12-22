@@ -17,7 +17,7 @@ import {
 } from './resultDetailUtils';
 
 const DECISION_LABEL: Record<Heal['decision'], string> = {
-  pending: '待确认，尚未写回用例',
+  pending: '没有写回用例',
   applied: '已写回用例',
   rejected: '已驳回，用例保持原样',
 };

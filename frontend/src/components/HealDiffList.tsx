@@ -1,142 +1,45 @@
-import { App as AntdApp, Popconfirm } from 'antd';
-import { useState } from 'react';
-import { apiClient, type ApiSchemas } from '../api/client';
+import type { ApiSchemas } from '../api/client';
+import { formatLocator } from './resultDetail/resultDetailUtils';
+import { StatusBadge } from './ui';
 
-type Heal = ApiSchemas['Heal'];
 type ReportHeal = ApiSchemas['ReportHeal'];
 
-export type HealItem = ReportHeal &
-  Partial<
-    Pick<Heal, 'run_result_id' | 'run_id' | 'candidates' | 'reasoning' | 'decided_at'>
-  >;
+const HEAL_TYPE_LABEL: Record<ReportHeal['heal_type'], string> = {
+  locator: '页面元素定位',
+  field_drift: '接口字段',
+};
 
-export interface HealDiffListProps {
-  heals: HealItem[];
-  readOnly?: boolean;
-  loading?: boolean;
-  onDecision?: (updatedHeal: Heal) => void;
-}
+const DECISION_LABEL: Record<ReportHeal['decision'], string> = {
+  pending: '没有写回用例',
+  applied: '已写回用例',
+  rejected: '已驳回，用例保持原样',
+};
 
-function formatLine(healType: HealItem['heal_type'], payload: Record<string, unknown>): string {
-  if (healType === 'locator') {
-    const strategy = typeof payload.strategy === 'string' ? payload.strategy : '';
-    const value = typeof payload.value === 'string' ? payload.value : '';
-    if (strategy && value) return `${strategy}=${value}`;
-    if (value) return value;
-  }
-  if (healType === 'field_drift') {
-    const expr = typeof payload.expr === 'string' ? payload.expr : '';
-    if (expr) return expr;
-  }
-  return JSON.stringify(payload);
-}
-
-export function HealDiffList({
-  heals,
-  readOnly = false,
-  loading = false,
-  onDecision,
-}: HealDiffListProps) {
-  const { message } = AntdApp.useApp();
-  const [busyMap, setBusyMap] = useState<Record<number, 'apply' | 'reject' | undefined>>({});
-
-  const handleDecision = async (healId: number, action: 'apply' | 'reject') => {
-    setBusyMap((prev) => ({ ...prev, [healId]: action }));
-    try {
-      const endpoint =
-        action === 'apply'
-          ? '/api/v1/heals/{id}/apply'
-          : '/api/v1/heals/{id}/reject';
-      const { data, response } = await apiClient.POST(endpoint, {
-        params: { path: { id: healId } },
-      });
-      if (response.ok && data) {
-        void message.success(action === 'apply' ? '已回写用例库' : '已驳回该自愈建议');
-        onDecision?.(data);
-      }
-    } finally {
-      setBusyMap((prev) => ({ ...prev, [healId]: undefined }));
-    }
-  };
-
-  if (loading && heals.length === 0) {
-    return <div className="empty">加载自愈记录...</div>;
-  }
-
-  if (heals.length === 0) {
-    return <div className="empty">本次运行未触发脚本自愈</div>;
-  }
-
+/** 平台执行过程中的自动修复记录。写回与驳回接口已停用，这里只展示历史结果。 */
+export function HealDiffList({ heals }: { heals: readonly ReportHeal[] }) {
   return (
-    <div>
+    <div data-testid="report-heals">
       {heals.map((heal) => {
-        const beforeText = formatLine(heal.heal_type, heal.before);
-        const afterText = formatLine(heal.heal_type, heal.after);
-        const busyAction = busyMap[heal.id];
-        const canApply = heal.verify_status === 'passed';
-        const kindLabel = heal.heal_type === 'locator' ? '定位器' : '接口字段';
-
+        const passed = heal.verify_status === 'passed';
         return (
           <article key={heal.id} className="fix">
-            <div className="between wrap" style={{ gap: 8 }}>
-              <div className="row gap6">
-                <b>{heal.case_title}</b>
-                <small>{kindLabel}</small>
-              </div>
-
-              {readOnly ? (
-                <span className={`pill ${canApply ? 'ok' : 'bad'}`}>
-                  {canApply ? '已验证' : '验证失败'}
-                </span>
-              ) : heal.decision === 'pending' ? (
-                <div className="row gap6">
-                  <Popconfirm
-                    title="驳回该自愈建议？"
-                    okText="确认驳回"
-                    cancelText="取消"
-                    onConfirm={() => void handleDecision(heal.id, 'reject')}
-                  >
-                    <button
-                      type="button"
-                      className="btn mini"
-                      disabled={busyAction === 'apply'}
-                    >
-                      驳回
-                    </button>
-                  </Popconfirm>
-                  <Popconfirm
-                    title="一键回写用例库？"
-                    okText="确认回写"
-                    cancelText="取消"
-                    onConfirm={() => void handleDecision(heal.id, 'apply')}
-                    disabled={!canApply}
-                  >
-                    <button
-                      type="button"
-                      className="btn mini primary"
-                      disabled={!canApply || busyAction === 'reject'}
-                    >
-                      一键回写用例库
-                    </button>
-                  </Popconfirm>
+            <div className="ds-between">
+              <div className="ds-list-main">
+                <div className="ds-list-title">{heal.case_title}</div>
+                <div className="ds-list-sub">
+                  第 {heal.step_index} 步 · {HEAL_TYPE_LABEL[heal.heal_type]} ·{' '}
+                  {DECISION_LABEL[heal.decision]}
                 </div>
-              ) : (
-                <span className={`pill ${heal.decision === 'applied' ? 'ok' : ''}`}>
-                  {heal.decision === 'applied' ? '已回写' : '已驳回'}
-                </span>
-              )}
+              </div>
+              <StatusBadge
+                status={passed ? 'passed' : 'failed'}
+                label={passed ? '验证通过' : '验证未通过'}
+              />
             </div>
-
             <div className="diff">
-              <div className="del">−　{beforeText}</div>
-              <div className="add">+　{afterText}</div>
+              <div className="del">−　{formatLocator(heal.before)}</div>
+              <div className="add">+　{formatLocator(heal.after)}</div>
             </div>
-
-            {heal.reasoning ? (
-              <p className="hint" style={{ marginTop: 8 }}>
-                {heal.reasoning}
-              </p>
-            ) : null}
           </article>
         );
       })}

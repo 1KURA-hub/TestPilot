@@ -1,7 +1,4 @@
-import { GitTestsPanel } from './components/GitTestsPanel';
-import { GitRegressionPanel } from './components/regression/GitRegressionPanel';
-
-import { App as AntdApp, ConfigProvider, Space } from 'antd';
+import { App as AntdApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useState } from 'react';
 import {
@@ -14,13 +11,23 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { registerApiNotifier, type RateLimitInfo } from './api/notifier';
+import { translateApiError, type ErrorMessages } from './api/requestErrors';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { GitTestsPanel } from './components/GitTestsPanel';
+import { KNOWLEDGE_ERRORS } from './components/knowledge/knowledgeUtils';
+import { GitRegressionPanel } from './components/regression/GitRegressionPanel';
 import { PreferencesProvider } from './contexts/PreferencesContext';
 import { SessionProvider, useSession } from './contexts/SessionContext';
 import { ThemeProvider, useThemeMode } from './contexts/ThemeContext';
 import { PageHeader } from './components/ui';
 import { UiKitPreview } from './components/ui/UiKitPreview';
-import { DESIGN_PATH, TASKS_PATH } from './config/routes';
+import {
+  CASES_PATH,
+  DESIGN_PATH,
+  KNOWLEDGE_PATH,
+  REGRESSION_PATH,
+  TASKS_PATH,
+} from './config/routes';
 import { AppLayout } from './layouts/AppLayout';
 import { BuildGroupDetailPage } from './pages/BuildGroupDetailPage';
 import { BuildGroupsPage } from './pages/BuildGroupsPage';
@@ -30,7 +37,21 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ReportPage } from './pages/ReportPage';
 import { ScenariosPage } from './pages/ScenariosPage';
+import { WorkbenchPage } from './pages/WorkbenchPage';
 import { getAitpTheme } from './theme/themes';
+
+const RATE_LIMIT_ERRORS: ErrorMessages = [
+  [/Request rate exceeded|Please retry later|限流/i, '短时间内的操作太多，请稍等片刻再试。'],
+  ...KNOWLEDGE_ERRORS,
+];
+
+/** AI 额度到第二天才恢复，等待时间较长时不按秒显示 */
+function describeWait(seconds: number): string {
+  if (seconds <= 0) return '现在可以重试。';
+  if (seconds < 60) return `${seconds} 秒后可以重试。`;
+  if (seconds < 3600) return `约 ${Math.ceil(seconds / 60)} 分钟后可以重试。`;
+  return `约 ${Math.ceil(seconds / 3600)} 小时后可以重试。`;
+}
 
 function RateLimitCountdown({ seconds }: { seconds: number }) {
   const [left, setLeft] = useState(seconds);
@@ -52,10 +73,11 @@ function RateLimitCountdown({ seconds }: { seconds: number }) {
     };
   }, [seconds]);
 
-  return left > 0 ? (
-    <span className="pill-heal font-mono tabular-nums">{left}s 后可重试</span>
-  ) : (
-    <span className="pill-pass">现在可以重试</span>
+  // 通知本身会被读屏播报，倒计时每秒变化，不再重复播报
+  return (
+    <p className="ds-hint tabular-nums" aria-live="off">
+      {describeWait(left)}
+    </p>
   );
 }
 
@@ -65,7 +87,8 @@ function ApiNotifierBridge() {
   useEffect(() => {
     registerApiNotifier({
       error: (content) => {
-        void message.error(content);
+        // 断网时多个请求会同时失败，相同的原因只显示一条
+        void message.error({ key: content, content });
       },
       warning: (content) => {
         void message.warning(content);
@@ -79,31 +102,30 @@ function ApiNotifierBridge() {
           key: 'aitp-rate-limit',
           placement: 'topRight',
           duration: Math.max(6, Math.min(displaySecs + 2, 20)),
-          message: '触发限流保护（HTTP 429）',
+          // AI 额度用完时同样返回 429
+          message: /cache_only|AI quota/i.test(info.message ?? '') ? 'AI 额度已用完' : '请求过于频繁',
           description: (
-            <Space direction="vertical" size={6} style={{ width: '100%' }}>
-              <div style={{ fontSize: 12.5, color: 'var(--text-primary)' }}>
-                {info.message}
-              </div>
-              <Space size={[6, 6]} wrap>
-                {info.retryAfterSeconds !== null ? (
-                  <RateLimitCountdown seconds={info.retryAfterSeconds} />
-                ) : null}
-                {info.remaining !== null ? (
-                  <span className="pill-info font-mono tabular-nums">
-                    剩余配额：{info.remaining}
-                  </span>
-                ) : null}
-                {info.requestId ? (
-                  <span className="pill-info font-mono" style={{ fontSize: 11 }}>
-                    ID: {info.requestId.slice(0, 12)}
-                  </span>
-                ) : null}
-              </Space>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                提示：命中缓存的演示请求不消耗每日 AI 调用配额。
-              </div>
-            </Space>
+            <div className="ds-field">
+              <p className="ds-hint">
+                {translateApiError(
+                  info.message,
+                  '暂时不能继续操作，请稍后再试。',
+                  RATE_LIMIT_ERRORS,
+                  429,
+                )}
+              </p>
+              {info.retryAfterSeconds !== null ? (
+                <RateLimitCountdown seconds={info.retryAfterSeconds} />
+              ) : null}
+              {info.requestId ? (
+                <span
+                  className="font-mono"
+                  style={{ color: 'var(--text-muted)', fontSize: 12, overflowWrap: 'anywhere' }}
+                >
+                  请求编号 {info.requestId}
+                </span>
+              ) : null}
+            </div>
           ),
         });
       },
@@ -125,16 +147,24 @@ function LegacyRedirect({ to }: { to: string }) {
 }
 
 function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' }) {
-  const { loading, projectEpoch } = useSession();
+  const { loading, isReadOnly, projectEpoch } = useSession();
   const [params] = useSearchParams();
   if (loading) return null;
   if (page === 'home') {
-    return <BuildGroupsPage title="工作台" description="最近的测试任务与执行结果。" />;
+    return <WorkbenchPage key={projectEpoch} />;
   }
   if (page === 'cases') {
     return (
       <>
-        <PageHeader title="测试用例" description="查看仓库中的测试用例，勾选后提交 CI 执行。" />
+        <PageHeader
+          title="测试用例"
+          description={
+            isReadOnly
+              ? '查看仓库中的测试用例、源码位置和依赖关系。'
+              : '查看仓库中的测试用例，勾选后提交 CI 执行。'
+          }
+          helpTip="用例来自仓库代码，由仓库 CI 同步，平台不直接执行。CI 上传过收集清单的用例才能执行。提交时每个测试目录生成一个任务；参数化用例会执行全部实例；历史版本只能查看，不能执行。"
+        />
         <GitTestsPanel key={projectEpoch} />
       </>
     );
@@ -169,12 +199,12 @@ function ThemedApp() {
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<ProjectPage page="home" />} />
                   <Route path="/aitp" element={<ProjectPage page="home" />} />
-                  <Route path="/knowledge" element={<KnowledgePage />} />
-                  <Route path="/cases" element={<ProjectPage page="cases" />} />
+                  <Route path={KNOWLEDGE_PATH} element={<KnowledgePage />} />
+                  <Route path={CASES_PATH} element={<ProjectPage page="cases" />} />
                   <Route path={DESIGN_PATH} element={<ScenariosPage />} />
                   <Route path={`${DESIGN_PATH}/:id`} element={<ScenariosPage />} />
                   <Route path="/generations/:id" element={<GenerationDetailPage />} />
-                  <Route path="/regression" element={<ProjectPage page="regression" />} />
+                  <Route path={REGRESSION_PATH} element={<ProjectPage page="regression" />} />
                   <Route path="/settings" element={<ProjectSettingsPage />} />
                   <Route path={TASKS_PATH} element={<BuildGroupsPage />} />
                   <Route path={`${TASKS_PATH}/:id`} element={<BuildGroupDetailPage />} />
