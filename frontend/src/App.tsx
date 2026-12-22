@@ -106,13 +106,12 @@ function ApiNotifierBridge() {
   return null;
 }
 
-function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' | 'runs' | 'target' }) {
+function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' | 'runs' }) {
   const { loading, projectEpoch } = useSession();
   const [params] = useSearchParams();
   if (loading) return null;
   if (page === 'home') return <BuildGroupsPage />;
   if (page === 'runs') return <Navigate to="/build-groups" replace />;
-  if (page === 'target') return <Navigate to="/cases" replace />;
   if (page === 'cases') return <GitTestsPanel key={projectEpoch} />;
   const repo = Number(params.get('repoId'));
   return <GitRegressionPanel key={projectEpoch} initialRepoId={Number.isSafeInteger(repo) && repo > 0 ? repo : null} />;
@@ -132,7 +131,6 @@ function ThemedApp() {
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<ProjectPage page="home" />} />
                   <Route path="/aitp" element={<ProjectPage page="home" />} />
-                  <Route path="/target" element={<ProjectPage page="target" />} />
                   <Route path="/knowledge" element={<KnowledgePage />} />
                   <Route path="/cases" element={<ProjectPage page="cases" />} />
                   <Route path="/scenarios" element={<ScenariosPage />} />

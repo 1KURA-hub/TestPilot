@@ -690,7 +690,7 @@ export function RepositoriesPanel({
   if (isGuest) {
     return (
       <div className="empty">
-        <div className="mb">免登录演示模式不支持绑定外部 GitHub 仓库（保留内置靶场演示）</div>
+        <div className="mb">免登录演示模式不支持绑定外部 GitHub 仓库</div>
         <div className="sm muted">登录正式账号后可绑定纯 API 或 API + UI 多测试根仓库并查看工程识别结果。</div>
       </div>
     );

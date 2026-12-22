@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('TestPilot AI 9-step demo playbook', () => {
-  test('walks through auto-loaded project, RAG, cases, datasets, baseline, faults, regression, report, and read-only share', async ({
+test.describe('TestPilot AI 8-step demo playbook', () => {
+  test('walks through auto-loaded project, RAG, cases, datasets, baseline, regression, report, and read-only share', async ({
     page,
     browser,
   }) => {
@@ -61,17 +61,7 @@ test.describe('TestPilot AI 9-step demo playbook', () => {
       await expect(page.locator('.ant-table-tbody tr').first()).toBeVisible({ timeout: 20_000 });
     });
 
-    await test.step('6. 故障模拟打开演示 4 故障并确认被测页面 iframe 刷新', async () => {
-      await page.goto('/target?preset=demo4');
-      const enableBtn = page.getByRole('button', { name: '一键开启演示 4 故障' });
-      await expect(enableBtn).toBeVisible({ timeout: 20_000 });
-      await enableBtn.click();
-      await expect(page.getByText('故障开关已更新')).toBeVisible({ timeout: 15_000 });
-      const checkoutFrame = page.frameLocator('iframe.aitp-browser-iframe');
-      await expect(checkoutFrame.locator('#btn-confirm-v2')).toBeVisible({ timeout: 15_000 });
-    });
-
-    await test.step('7. 精准回归选集计算并展示压缩比', async () => {
+    await test.step('6. 精准回归选集计算并展示压缩比', async () => {
       await page.goto('/regression');
       const calcBtn = page.getByRole('button', { name: '计算精准选集' });
       await expect(calcBtn).toBeEnabled({ timeout: 20_000 });
@@ -87,7 +77,7 @@ test.describe('TestPilot AI 9-step demo playbook', () => {
       ).toBeEnabled();
     });
 
-    await test.step('8. 运行回归选集并等待结束', async () => {
+    await test.step('7. 运行回归选集并等待结束', async () => {
       await page.getByRole('button', { name: /运行选中回归集/ }).click();
       await expect(page).toHaveURL(/\/runs\?runId=\d+/, { timeout: 20_000 });
       await expect(
@@ -95,7 +85,7 @@ test.describe('TestPilot AI 9-step demo playbook', () => {
       ).toBeVisible({ timeout: 90_000 });
     });
 
-    await test.step('9. 打开在线测试报告、验证 Markdown 导出与无痕只读分享页', async () => {
+    await test.step('8. 打开在线测试报告、验证 Markdown 导出与无痕只读分享页', async () => {
       await page.getByRole('button', { name: '查看在线报告' }).click();
       await expect(page).toHaveURL(/\/runs\/(\d+)\/report/, { timeout: 20_000 });
 
