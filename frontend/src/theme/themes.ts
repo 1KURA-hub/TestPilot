@@ -1,7 +1,7 @@
 import { theme, type ThemeConfig } from 'antd';
 
 export type ThemeMode = 'dark' | 'light';
-export type AccentTone = 'sea' | 'petrol' | 'graphite';
+export type AccentTone = 'indigo' | 'sea' | 'petrol' | 'graphite';
 
 const SHARED_FONT = {
   fontFamily:
@@ -12,18 +12,20 @@ const SHARED_FONT = {
 };
 
 const DARK_PRIMARY_BY_TONE: Record<AccentTone, { action: string; hover: string; active: string }> = {
+  indigo: { action: '#6366f1', hover: '#818cf8', active: '#4f46e5' },
   sea: { action: '#096cb6', hover: '#4faef1', active: '#075896' },
   petrol: { action: '#00747b', hover: '#3cc4cc', active: '#005d63' },
   graphite: { action: '#52637b', hover: '#acb9c9', active: '#425165' },
 };
 
 const LIGHT_PRIMARY_BY_TONE: Record<AccentTone, { action: string; hover: string; active: string }> = {
+  indigo: { action: '#4f46e5', hover: '#4338ca', active: '#3730a3' },
   sea: { action: '#0868ae', hover: '#075e9f', active: '#064f85' },
   petrol: { action: '#00747b', hover: '#00676f', active: '#00565c' },
   graphite: { action: '#354354', hover: '#263444', active: '#1b2633' },
 };
 
-export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'sea'): ThemeConfig {
+export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'indigo'): ThemeConfig {
   const isLight = mode === 'light';
   const primary = isLight ? LIGHT_PRIMARY_BY_TONE[tone] : DARK_PRIMARY_BY_TONE[tone];
 
@@ -177,5 +179,5 @@ export function getAitpTheme(mode: ThemeMode, tone: AccentTone = 'sea'): ThemeCo
   };
 }
 
-export const aitpDarkTheme: ThemeConfig = getAitpTheme('dark', 'sea');
-export const aitpLightTheme: ThemeConfig = getAitpTheme('light', 'sea');
+export const aitpDarkTheme: ThemeConfig = getAitpTheme('dark', 'indigo');
+export const aitpLightTheme: ThemeConfig = getAitpTheme('light', 'indigo');

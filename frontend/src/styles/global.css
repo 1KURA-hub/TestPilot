@@ -16,10 +16,10 @@
   --line: #373c4b;
   --strong: #585d6b;
 
-  --brand: #82caff;
-  --iris: #4faef1;
-  --action: #096cb6;
-  --accent: rgba(83, 185, 255, 0.125);
+  --brand: #a5b4fc;
+  --iris: #6366f1;
+  --action: #6366f1;
+  --accent: rgba(99, 102, 241, 0.14);
 
   --pass: #51d9b4;
   --green: rgba(54, 199, 152, 0.102);
@@ -33,9 +33,20 @@
   --shadow: 0 10px 48px rgba(0, 0, 0, 0.24);
   --solid: #f3f4fa;
 
+  --indigo: #6366f1;
   --sea: #4faef1;
   --petrol: #3cc4cc;
   --graphite: #acb9c9;
+
+  /* Status dot & focus tokens (shared by src/components/ui) */
+  --status-pass: #51d9b4;
+  --status-fail: #ff8d88;
+  --status-running: var(--iris);
+  --status-pending: #f4b663;
+  --status-healed: #2dd4bf;
+  --status-skipped: #8991a6;
+  --status-flaky: #f4b663;
+  --focus-ring: color-mix(in srgb, var(--brand) 75%, transparent);
 
   --pad: clamp(26px, 3.2vw, 62px);
   --side: 208px;
@@ -122,10 +133,10 @@
   --line: #d8dbe3;
   --strong: #a7abba;
 
-  --brand: #075e9f;
-  --iris: #0868ae;
-  --action: #0868ae;
-  --accent: #e4f2ff;
+  --brand: #4338ca;
+  --iris: #4f46e5;
+  --action: #4f46e5;
+  --accent: rgba(79, 70, 229, 0.1);
 
   --pass: #087960;
   --green: #e8f8f2;
@@ -139,12 +150,34 @@
   --shadow: 0 12px 44px rgba(19, 24, 40, 0.12);
   --solid: #1c1e28;
 
+  --indigo: #4f46e5;
   --sea: #0868ae;
   --petrol: #00747b;
   --graphite: #354354;
+
+  /* Status dot & focus tokens (shared by src/components/ui) */
+  --status-pass: #087960;
+  --status-fail: #ae3925;
+  --status-running: var(--iris);
+  --status-pending: #9c5c08;
+  --status-healed: #0d9488;
+  --status-skipped: #64748b;
+  --status-flaky: #b45309;
+  --focus-ring: color-mix(in srgb, var(--brand) 65%, transparent);
 }
 
 /* Focus accent tones (independent of diagnostic pass/fail/warn colors) */
+:root[data-tone="sea"] {
+  --brand: #82caff;
+  --iris: var(--sea);
+  --action: #096cb6;
+  --accent: rgba(83, 185, 255, 0.125);
+}
+:root[data-theme="light"][data-tone="sea"] {
+  --brand: #075e9f;
+  --action: #0868ae;
+  --accent: #e4f2ff;
+}
 :root[data-tone="petrol"] {
   --brand: #72dce0;
   --iris: var(--petrol);

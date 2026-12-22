@@ -7,8 +7,10 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, Navigate, useSearchParams } from 'react-router-dom';
 import { registerApiNotifier, type RateLimitInfo } from './api/notifier';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PreferencesProvider } from './contexts/PreferencesContext';
 import { SessionProvider, useSession } from './contexts/SessionContext';
 import { ThemeProvider, useThemeMode } from './contexts/ThemeContext';
+import { UiKitPreview } from './components/ui/UiKitPreview';
 import { AppLayout } from './layouts/AppLayout';
 import { BuildGroupDetailPage } from './pages/BuildGroupDetailPage';
 import { BuildGroupsPage } from './pages/BuildGroupsPage';
@@ -145,6 +147,9 @@ function ThemedApp() {
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>
                 <Route path="/r/:token" element={<ReportPage readonly />} />
+                {import.meta.env.DEV ? (
+                  <Route path="/__ui-kit" element={<UiKitPreview />} />
+                ) : null}
               </Routes>
             </BrowserRouter>
           </SessionProvider>
@@ -157,7 +162,9 @@ function ThemedApp() {
 export function App() {
   return (
     <ThemeProvider>
-      <ThemedApp />
+      <PreferencesProvider>
+        <ThemedApp />
+      </PreferencesProvider>
     </ThemeProvider>
   );
 }

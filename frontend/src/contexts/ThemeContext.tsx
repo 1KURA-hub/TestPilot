@@ -13,7 +13,7 @@ import type { AccentTone, ThemeMode } from '../theme/themes';
 const THEME_STORAGE_KEY = 'aitp-theme';
 const TONE_STORAGE_KEY = 'aitp-tone';
 
-const VALID_TONES: readonly AccentTone[] = ['sea', 'petrol', 'graphite'];
+const VALID_TONES: readonly AccentTone[] = ['indigo', 'sea', 'petrol', 'graphite'];
 
 export type { AccentTone, ThemeMode };
 
@@ -65,7 +65,7 @@ function readInitialTone(): AccentTone {
       return attr;
     }
   }
-  return 'sea';
+  return 'indigo';
 }
 
 function applyThemeToDocument(mode: ThemeMode, tone: AccentTone): void {

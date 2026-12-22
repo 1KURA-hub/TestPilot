@@ -4,6 +4,18 @@
 >
 > 事实源：`docs/PLAN.md`、`docs/PLAN_V4.md`、`docs/contract/openapi.json`、`docs/UI_DESIGN_SYSTEM.md`（UX-0 修订后版本）。
 > 本轮**不新增后端能力**，只重组信息架构、交互和视觉。凡现有契约拿不到的数据，一律展示真实空状态并写入文末「契约缺口清单」，交给 Codex 另排任务，**禁止 mock 数据或硬编码数字冒充完成**。
+>
+> **已确认决策（2026-12-22）**
+> - **设计规范**：`docs/UI_DESIGN_SYSTEM.md` 已获用户批准，于 UX-0 落地修订。
+> - **后端契约**：本轮先只做前端，文末「契约缺口清单」暂缓排给 Codex；现有接口拿不到的数据不 mock、不做空壳页。
+> - **靶场**：不保留靶场（UX-0 从设计规范移除 `ChaosLabBar`，UX-2 彻底清理 `ChaosLabBar.tsx`、`TargetPage.tsx`、`/target` 路由及 `QuickStartDrawer` 中靶场预设）。
+>
+> **当前进度（2026-12-22）**
+>
+> | 卡片 | 状态 | 说明 |
+> |---|---|---|
+> | UX-0 | ✅ 已完成 | 修订 `docs/UI_DESIGN_SYSTEM.md`（状态点 + 文字、三层信息架构 L1/L2/L3、Indigo 默认主色、移除 `ChaosLabBar` 与冗余顶栏项）；对齐 Indigo 默认重点色（`theme/themes.ts`、`contexts/ThemeContext.tsx`、`styles/global.css`、`index.html`）；新增 `contexts/PreferencesContext.tsx` 并挂载于 `App.tsx`；新增 `i18n/terms.ts`；新增 `components/ui/`（`PageHeader`、`StatusBadge`、`TechDetails`、`EmptyState`、`ConclusionBanner`、`MetaList`、`ui.css`、`index.ts` 及仅 `DEV` 挂载 `/__ui-kit` 的 `UiKitPreview.tsx`）。已通过 `pnpm gen:api && git diff --exit-code src/api/schema.d.ts`、`pnpm tsc --noEmit`、`pnpm build`（退出码 0）及 `/__ui-kit` Dark/Light 双主题截图与零 console error 验证。**注意**：`frontend/e2e/v4-*.spec.ts` 通过 `page.route()` 拦截 `/api/v1/*`，运行 `pnpm e2e` 时请启动普通 `pnpm dev`（不要开 `VITE_USE_MSW=true`，否则 MSW Service Worker 会干扰 `page.route`）。 |
+> | UX-1 ~ UX-6 | ⏳ 待执行 | 下一张卡从 **UX-1** 开始（结论准确性 + 报告详情按结果组织 + 全局顶部栏精简）。 |
 
 ---
 
@@ -62,7 +74,7 @@
 - **卡片**：最多一层嵌套，优先留白和分割线。
 - **按钮**：一个操作区只有一个 Primary。
 - **顶部栏**：`项目 / 页面` 面包屑 + 「只读模式」状态 + 明暗切换 + 登录/账号。重点色选择移到「偏好设置」。
-- 删除 §5 中「`Guest Demo Mode` 胶囊」「Run Suite 常驻主按钮」等与新顶部栏冲突的条目；`ChaosLabBar` 改为只在靶场相关页面出现（或按用户决定移除）。
+- 删除 §5 中「`Guest Demo Mode` 胶囊」「Run Suite 常驻主按钮」「`ChaosLabBar`」等与新顶部栏及无靶场决策冲突的条目。
 
 ### 0.2 基础组件（`frontend/src/components/ui/`）
 | 组件 | 作用 |
@@ -133,7 +145,7 @@
 ```
 - 「修复记录」：只在能用现有接口聚合真实数据时上线（例如从构建组详情的 CI 修复证据 + `runs/{id}/heals` 聚合）。若需要逐个构建组拉取导致 N+1，先不加菜单，登记到契约缺口清单。**不得做空壳页**。
 - 页面标题、面包屑、命令面板搜索同步改名；全局搜索 `RAG`、`增量测试设计`、`变更回归`、`Git 用例`、`构建报告` 确认主界面无残留（技术文档链接除外）。
-- 清理未挂路由的旧页面（`HomePage`、`RunsPage`、`CasesPage`、`TargetPage` 等）前先 grep 确认无引用；确认为死代码再删除，单独一个提交。
+- 清理未挂路由或已废止的旧页面与组件（含 `ChaosLabBar.tsx`、`TargetPage.tsx`、`App.tsx` 中 `/target` 路由、`QuickStartDrawer` 中靶场预设，以及 `HomePage`、`RunsPage`、`CasesPage` 等），删除前先 grep 确认无引用；同步检查并更新 `e2e/story.spec.ts` 等测试中对 `/target` 的引用，确认为死代码再删除，单独一个提交。
 
 **验收**：通用命令；所有旧路由手动访问一次确认重定向。
 
