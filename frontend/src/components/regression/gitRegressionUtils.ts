@@ -1,33 +1,27 @@
 import type { ApiSchemas } from '../../api/client';
-import { EXPANSION_REASON_TERMS, describeTerm, translateTerm } from '../../i18n/terms';
+import { readApiErrorMessage, translateApiError, type ErrorMessages } from '../../api/requestErrors';
+import {
+  EXPANSION_REASON_TERMS,
+  REGRESSION_TASK_STATUS_TERMS,
+  describeTerm,
+  translateTerm,
+} from '../../i18n/terms';
+import type { StatusKind } from '../ui/StatusBadge';
 
 export type GitImpact = ApiSchemas['Impact'];
-export type GitSelectedTest = ApiSchemas['Selected'];
-export type GitRegressionSelection = ApiSchemas['Selection-Input'];
 export type GitRegressionTask = ApiSchemas['Task'];
 export type RepositoryView = ApiSchemas['RepositoryView'];
 export type SyncProgress = ApiSchemas['Progress'];
 export type GitEntry = ApiSchemas['Entry'];
 
-export interface ExpansionReasonMeta {
-  code: string;
-  label: string;
-  detail: string;
-  severity: 'warn' | 'bad';
-  cls: string;
-}
-
-/** 文案统一来自 i18n/terms.ts，这里只补充严重程度。 */
-export function describeExpansionReason(code: string): ExpansionReasonMeta {
-  const severity = code === 'stale_graph' ? 'bad' : 'warn';
+/** 无法缩小执行范围的原因；文案统一来自 i18n/terms.ts。 */
+export function describeExpansionReason(code: string): { code: string; label: string; detail: string } {
   return {
     code,
     label: translateTerm(EXPANSION_REASON_TERMS, code, '其他原因'),
     detail:
       describeTerm(EXPANSION_REASON_TERMS, code) ??
       '暂时无法安全缩小执行范围，为避免漏测建议执行全量。',
-    severity,
-    cls: `pill ${severity}`,
   };
 }
 
@@ -148,186 +142,108 @@ export function deriveImpactConclusion(
   };
 }
 
-/** 用例总数 = 当前版本收录的用例与本次选中用例的并集（按 sid 去重）。 */
+/**
+ * sid 的格式是「快照编号-符号键」。同一提交重新同步后快照编号会变，符号键不变，
+ * 历史任务与当前目录之间只能按符号键对应。
+ */
+export function symbolKey(sid: string): string {
+  return sid.slice(sid.indexOf('-') + 1);
+}
+
+/** 用例总数 = 当前版本收录的用例与本次选中用例的并集。 */
 export function countCatalogTests(impact: GitImpact, catalog: readonly GitEntry[]): number {
-  const sids = new Set<string>();
-  for (const entry of catalog) if (entry.kind === 'test') sids.add(entry.sid);
-  for (const test of impact.tests) sids.add(test.sid);
-  return sids.size;
+  const keys = new Set<string>();
+  for (const entry of catalog) if (entry.kind === 'test') keys.add(symbolKey(entry.sid));
+  for (const test of impact.tests) keys.add(symbolKey(test.sid));
+  return keys.size;
 }
 
-export interface ParsedTestReason {
-  kind: 'dependency' | 'git' | 'note' | 'manual' | 'expansion';
-  label: string;
-  detail: string;
-  cls: string;
+/** 只因手动补选而入选的用例，与代码变更没有关系。历史任务会把它们和推荐的用例存在一起。 */
+export function isManualOnly(test: GitImpact['tests'][number]): boolean {
+  return test.reasons.length > 0 && test.reasons.every((reason) => reason === 'manual');
 }
 
-export function parseSelectedReason(raw: string): ParsedTestReason {
-  if (raw === 'manual') {
-    return {
-      kind: 'manual',
-      label: '人工保守补选',
-      detail: '已由用户手动追加至本次回归范围',
-      cls: 'pill warn',
-    };
-  }
-  if (raw.startsWith('dependency:')) {
-    return {
-      kind: 'dependency',
-      label: '依赖链命中',
-      detail: raw.slice('dependency:'.length).trim(),
-      cls: 'pill',
-    };
-  }
-  if (raw.startsWith('git:')) {
-    return {
-      kind: 'git',
-      label: '直接变更',
-      detail: raw.slice('git:'.length).trim(),
-      cls: 'pill',
-    };
-  }
-  if (raw.startsWith('note:')) {
-    return {
-      kind: 'note',
-      label: '业务备注关联',
-      detail: raw,
-      cls: 'pill',
-    };
-  }
-  const expansion = describeExpansionReason(raw);
-  return {
-    kind: 'expansion',
-    label: `扩大原因：${expansion.label}`,
-    detail: expansion.detail,
-    cls: expansion.cls,
-  };
+/**
+ * 用例入选原因。依赖原因是逐层嵌套的，例如
+ * `dependency:OrderPage.buy → dependency:fillForm → git:tests/e2e/pages/OrderPage.ts`，
+ * 展示时去掉内部前缀，只留下依赖路径。
+ */
+export function parseSelectedReason(raw: string): { label: string; detail: string } {
+  if (raw === 'manual') return { label: '手动补选', detail: '由用户加入本次回归' };
+  const path = raw.replace(/\b(?:dependency:|git:|note:\d+\s*)/g, '').trim();
+  // 约定可能出现在依赖路径的末端，此时代码本身没有直接依赖有改动的文件
+  const note = /(?:^|→ )note:(\d+)/.exec(raw)?.[1];
+  if (note) return { label: '团队约定关联了有改动的文件', detail: `${path}（团队约定 #${note}）` };
+  if (raw.startsWith('dependency:')) return { label: '依赖了有改动的代码', detail: path };
+  if (raw.startsWith('git:')) return { label: '所在文件有改动', detail: path };
+  const { label, detail } = describeExpansionReason(raw);
+  return { label, detail };
 }
 
-export interface TaskStatusMeta {
-  label: string;
-  cls: string;
-  dot: 'ok' | 'warn' | 'bad' | '';
-  detail: string;
-  isPartialPassed?: boolean;
+/** 手动勾选用例产生的任务没有经过变更分析，不能推导出回归结论。 */
+export function isManualTask(task: GitRegressionTask): boolean {
+  return task.selection.reasons.includes('exact');
 }
 
-export function getTaskStatusMeta(task: GitRegressionTask): TaskStatusMeta {
-  switch (task.status) {
-    case 'waiting':
-      return {
-        label: '等待 Runner',
-        cls: 'pill warn',
-        dot: 'warn',
-        detail: '任务已登记，等待项目侧受信 CI 工作流使用 ci:sync 凭证领取执行。平台不会直接运行仓库脚本。',
-      };
-    case 'running':
-      return {
-        label: 'CI 执行中',
-        cls: 'pill',
-        dot: 'warn',
-        detail: '受信 CI 工作流已领取任务并持有短期租约，正在运行并等待测试任务回传原始结果。',
-      };
-    case 'expired':
-      return {
-        label: '租约已过期',
-        cls: 'pill warn',
-        dot: 'warn',
-        detail: '领取租约已超过有效期仍未收到最终结果上报，可由受信 CI 重新领取或重新发起选集任务。',
-      };
-    case 'failed':
-      return {
-        label: '回归失败',
-        cls: 'pill bad',
-        dot: 'bad',
-        detail: '关联的测试任务存在失败或门禁阻断项，请前往测试任务查看原始报告与失败明细。',
-      };
-    case 'incomplete':
-      return {
-        label: '覆盖不完整（阻断）',
-        cls: 'pill bad',
-        dot: 'bad',
-        detail: '回传的测试任务未完整覆盖所有应测用例或参数化实例，不能视作回归通过，亦不得用于证明无回归。',
-      };
-    case 'passed':
-      if (task.selection.full) {
-        return {
-          label: '全量回归通过',
-          cls: 'pill ok',
-          dot: 'ok',
-          detail: '本次任务按全量范围覆盖并由受信 CI 回报通过。',
-          isPartialPassed: false,
-        };
-      }
-      return {
-        label: '部分回归通过（非全量）',
-        cls: 'pill warn',
-        dot: 'warn',
-        detail: '本次仅验证受影响测试子集，不能等同于默认分支全量回归成功。',
-        isPartialPassed: true,
-      };
-    default:
-      return {
-        label: String(task.status),
-        cls: 'pill',
-        dot: '',
-        detail: '',
-      };
-  }
-}
-
-export function formatShortSha(sha: string | null | undefined): string {
-  if (!sha) return '--';
-  return sha.slice(0, 7);
-}
-
-export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '--';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString('zh-CN', { hour12: false });
-}
-
-export function isSha40(value: string): boolean {
-  return /^[a-f0-9]{40}$/.test(value.trim());
-}
-
-export function isAbortError(err: unknown): boolean {
+/** 有有效基线的历史分析：找到了对比版本，并且拿到了变更清单。 */
+export function hasUsableBaseline(task: GitRegressionTask): boolean {
+  const { baseline, reasons } = task.selection;
   return (
-    (err instanceof DOMException && err.name === 'AbortError') ||
-    (typeof err === 'object' &&
-      err !== null &&
-      'name' in err &&
-      (err as { name?: unknown }).name === 'AbortError')
+    Boolean(baseline) &&
+    !reasons.some((code) => ['exact', 'missing_baseline', 'missing_diff'].includes(code))
   );
 }
 
-export async function extractApiError(
-  response: Response,
-  fallback: string,
-): Promise<string> {
-  try {
-    const contentType = response.headers.get('content-type') ?? '';
-    if (!contentType.includes('application/json')) return fallback;
-    const payload = (await response.clone().json()) as {
-      error?: { message?: unknown };
-      detail?: unknown;
-    };
-    if (typeof payload?.error?.message === 'string' && payload.error.message.trim()) {
-      return payload.error.message;
-    }
-    if (typeof payload?.detail === 'string' && payload.detail.trim()) {
-      return payload.detail;
-    }
-    if (Array.isArray(payload?.detail) && payload.detail.length > 0) {
-      const first = payload.detail[0] as { msg?: unknown };
-      if (typeof first?.msg === 'string' && first.msg.trim()) {
-        return first.msg;
-      }
-    }
-  } catch {
-    // Keep fallback message
-  }
-  return fallback;
+const TASK_STATUS_KIND: Record<GitRegressionTask['status'], StatusKind> = {
+  waiting: 'neutral',
+  running: 'running',
+  expired: 'flaky_passed',
+  failed: 'failed',
+  incomplete: 'failed',
+  passed: 'passed',
+};
+
+/** 需要用户知道或处理的状态说明；通过时不再重复 */
+const TASK_STATUS_HINT: Partial<Record<GitRegressionTask['status'], string>> = {
+  waiting: '等待仓库 CI 领取执行，平台不直接运行仓库代码。',
+  running: '仓库 CI 正在执行，完成后会回传结果。',
+  expired: 'CI 没有在规定时间内返回结果，可以在仓库中重新运行工作流。',
+  failed: '可能有用例失败，也可能是执行环境或同一次构建中的其他任务出错。请打开执行结果查看原因。',
+  incomplete: '部分用例没有得到有效结果（没有执行、执行出错或已被隔离），不能当作通过。',
+};
+
+export function describeTaskStatus(task: GitRegressionTask): {
+  kind: StatusKind;
+  label: string;
+  hint?: string;
+} {
+  const partial = task.status === 'passed' && !task.selection.full;
+  return {
+    kind: TASK_STATUS_KIND[task.status],
+    label:
+      task.status === 'passed'
+        ? partial
+          ? '部分回归通过'
+          : '全量回归通过'
+        : translateTerm(REGRESSION_TASK_STATUS_TERMS, task.status),
+    hint: partial
+      ? '只验证了选中的用例，不能代替默认分支的完整回归。'
+      : TASK_STATUS_HINT[task.status],
+  };
+}
+
+export function isSha40(value: string): boolean {
+  return /^[a-f0-9]{40}$/.test(value);
+}
+
+/** 回归接口返回的英文原因 → 用户可以处理的说明 */
+const REGRESSION_ERROR_MESSAGES: ErrorMessages = [
+  [/Sync target first/i, '目标版本还没有完成同步，请先在仓库 CI 中同步，或选择其他版本。'],
+  [/Unknown root/i, '这个测试目录已不在仓库配置中，请刷新后重新选择。'],
+  [/Unknown Git identity/i, '手动补选的用例已不在这个版本中，请重新分析后再选。'],
+  [/Empty selection/i, '没有需要执行的用例，请先手动补选。'],
+];
+
+export function describeRegressionError(payload: unknown, fallback: string): string {
+  return translateApiError(readApiErrorMessage(payload), fallback, REGRESSION_ERROR_MESSAGES);
 }

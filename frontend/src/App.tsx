@@ -142,7 +142,11 @@ function ProjectPage({ page }: { page: 'home' | 'cases' | 'regression' }) {
   const repo = Number(params.get('repoId'));
   return (
     <>
-      <PageHeader title="智能回归" description="分析代码变更，推荐本次需要执行的测试用例。" />
+      <PageHeader
+        title="智能回归"
+        description="分析代码变更，推荐本次需要执行的测试用例。"
+        helpTip="平台根据代码变更和依赖关系推荐用例，不直接执行仓库代码。提交后由仓库的 CI 领取执行，并把结果传回这里。"
+      />
       <GitRegressionPanel
         key={projectEpoch}
         initialRepoId={Number.isSafeInteger(repo) && repo > 0 ? repo : null}

@@ -1073,9 +1073,12 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
 
     // Switch back on /regression?tab=git and verify clean repo switch
     await page.goto('/regression?tab=git');
+    await page.getByRole('button', { name: '查看变更文件' }).click({ timeout: 15_000 });
     await expect(page.getByText('browser/support/OrderPage.ts').first()).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: '切换项目' }).click();
     await page.getByRole('button', { name: 'DevFlow', exact: true }).click();
+    await expect(page.getByText('minimal purchase')).toHaveCount(0);
+    await page.getByRole('button', { name: '查看变更文件' }).click({ timeout: 15_000 });
     await expect(page.getByText('tests/e2e/pages/OrderPage.ts').first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('browser/support/OrderPage.ts')).toHaveCount(0);
   });
@@ -1132,24 +1135,29 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
     await setupCommonMocks(page, 1);
 
     await page.goto('/regression?tab=git');
-    await expect(page.getByText('当前为部分精准回归（不可当作全量回归成功）')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/通过后不能代替默认分支的完整回归/)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: '查看原因' }).first().click();
+    await expect(page.getByText('依赖了有改动的代码').first()).toBeVisible();
+    await expect(page.getByText('OrderPage.buy → tests/e2e/pages/OrderPage.ts').first()).toBeVisible();
+    await page.getByRole('tab', { name: '建议补测 1' }).click();
     await expect(page.getByText('tests/e2e/pages/PromoBanner.ts').first()).toBeVisible();
     await expect(page.getByRole('button', { name: '去设计补测' })).toBeVisible();
-    await expect(page.getByText(/依赖链命中：OrderPage\.buy/).first()).toBeVisible();
 
     // Existing tasks distinguish partial passed vs incomplete
-    await expect(page.getByTestId('git-regression-task-501').getByText('部分回归通过（非全量）')).toBeVisible();
-    await expect(page.getByTestId('git-regression-task-502').getByText('覆盖不完整（阻断）')).toBeVisible();
+    await expect(page.getByTestId('git-regression-task-501').getByText('部分回归通过')).toBeVisible();
+    await expect(page.getByTestId('git-regression-task-502').getByText('结果不完整', { exact: true })).toBeVisible();
 
     // Conservative extra selection
+    await page.getByRole('tab', { name: /全部用例/ }).click();
     await page.getByText('个人资料查看').first().click();
-    await page.getByRole('button', { name: /下发受信 CI 回归任务（3）/ }).click();
-    await expect(page.getByText(/已登记受信 CI 回归任务 #503（等待 Runner 领取）/)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: '提交回归任务（3）' }).click();
+    await expect(page.getByText('已提交回归任务 #503，等待仓库 CI 执行')).toBeVisible({ timeout: 15_000 });
 
     // Trigger fallback expansion via custom unknown baseline SHA
-    await page.getByLabel('对比基线 SHA').selectOption('custom');
-    await page.getByLabel('自定义基线 SHA').fill('0'.repeat(40));
-    await page.getByRole('button', { name: '分析变更影响' }).click();
+    await page.getByLabel('基线', { exact: true }).selectOption('custom');
+    await page.getByLabel('基线提交号').fill('0'.repeat(40));
+    await page.getByRole('button', { name: '重新分析' }).click();
+    await page.getByRole('button', { name: '查看详细原因' }).click();
     await expect(page.getByTestId('git-impact-expansion-alert')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('缺少可用的对比版本').first()).toBeVisible();
     await expect(page.getByText('部分依赖关系无法确认').first()).toBeVisible();
@@ -1164,6 +1172,7 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     // Jump to scenario prefill from unmapped candidate
+    await page.getByRole('tab', { name: '建议补测 1' }).click();
     await page.getByRole('button', { name: '去设计补测' }).click();
     await expect(page).toHaveURL(/\/design\?repoId=101/, { timeout: 15_000 });
   });
@@ -1518,7 +1527,7 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
 
     await page.goto(`/regression?tab=git&repoId=${repo.id}`);
     await expect(page.getByText('buy flow').first()).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: /下发受信 CI 回归任务/ }).click();
-    await expect(page.getByText(/等待 Runner/).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: /提交回归任务/ }).click();
+    await expect(page.getByText(/等待仓库 CI 执行/).first()).toBeVisible({ timeout: 15_000 });
   });
 });

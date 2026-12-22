@@ -1,4 +1,5 @@
 import type { ApiSchemas } from '../../api/client';
+import { readApiErrorMessage, translateApiError, type ErrorMessages } from '../../api/requestErrors';
 import { DOC_TYPE_TERMS, SCENARIO_BLOCKER_TERMS, describeTerm, translateTerm } from '../../i18n/terms';
 
 export type ScenarioDetail = ApiSchemas['ScenarioDetail'];
@@ -224,8 +225,8 @@ export function formatSnapshotLabel(sync: Progress, isLatest: boolean): string {
   return isLatest ? `最新 · ${day}` : `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** 后端返回的英文原因 → 用户可以处理的说明。未收录的英文原因不直接显示，使用调用处的兜底文案。 */
-const API_ERROR_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
+/** 场景与生成接口返回的英文原因 → 用户可以处理的说明 */
+const API_ERROR_MESSAGES: ErrorMessages = [
   [
     /Unknown or out of scope summary/i,
     '所选参考资料与需求描述的关联不够，未被接受。请在描述中写明资料里的关键词，或移除不相关的资料。',
@@ -254,30 +255,14 @@ const API_ERROR_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
   [/Native intent does not match reviewed design/i, '所选内容与场景不一致，或目标文件名不可用。请核对后重新选择。'],
   [/Unknown test\b/i, '所选的关联测试不在当前知识版本中，请重新选择。'],
   [/Attempt cannot be retried/i, '这次验证不能重试，请刷新查看最新状态。'],
-  [/Login required/i, '登录已过期，请重新登录。'],
-  [/guest_forbidden|Project access denied/i, '当前账号没有权限执行此操作。'],
-  [/Request rate exceeded/i, '请求过于频繁，请稍后再试。'],
 ];
 
 export function describeApiError(message: string, fallback: string): string {
-  const known = API_ERROR_MESSAGES.find(([pattern]) => pattern.test(message));
-  if (known) return known[1];
-  return /[\u4e00-\u9fff]/.test(message) ? message : fallback;
-}
-
-/** 读取接口错误内容。响应体已被 openapi-fetch 读取，只能使用它解析好的 error。 */
-export function readApiErrorMessage(payload: unknown): string | null {
-  if (typeof payload !== 'object' || payload === null) return null;
-  const { error, detail } = payload as { error?: { message?: unknown }; detail?: unknown };
-  for (const value of [error?.message, detail]) {
-    if (typeof value === 'string' && value.trim()) return value;
-  }
-  return null;
+  return translateApiError(message, fallback, API_ERROR_MESSAGES);
 }
 
 export function extractScenarioApiError(payload: unknown, fallback: string): string {
-  const message = readApiErrorMessage(payload);
-  return message ? describeApiError(message, fallback) : fallback;
+  return translateApiError(readApiErrorMessage(payload), fallback, API_ERROR_MESSAGES);
 }
 
 export interface RecentScenarioEntry {
@@ -366,16 +351,6 @@ export function removeRecentScenario(
     // ignore storage errors
   }
   return next;
-}
-
-export function isAbortError(err: unknown): boolean {
-  return (
-    (err instanceof DOMException && err.name === 'AbortError') ||
-    (typeof err === 'object' &&
-      err !== null &&
-      'name' in err &&
-      (err as { name?: unknown }).name === 'AbortError')
-  );
 }
 
 /** 同一仓库、同一条需求下的其他场景（来自本机打开过的真实记录）。 */
@@ -477,3 +452,4 @@ export function getAllRevisions(detail: ScenarioDetail): ScenarioRevision[] {
 }
 
 export { formatDateTime, formatShortSha, safeGithubUrl } from '../symbolUtils';
+export { isAbortError, readApiErrorMessage } from '../../api/requestErrors';
