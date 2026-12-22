@@ -749,8 +749,11 @@ test.describe('UX-3 ① 描述需求', () => {
     await setupMocks(page, { syncs: [sync({ pr_number: 8 }), sync({ status: 'archived', commit_sha: SHA_OLD })] });
     await page.goto('/design');
     await expect(page.getByText('还没有可用的知识版本')).toBeVisible();
-    await expect(page.getByRole('button', { name: '查看同步状态' })).toBeVisible();
     await expect(submitButton(page)).toBeDisabled();
+    // 同步记录在 UX-5 中移到了项目设置
+    await page.getByRole('button', { name: '查看同步状态' }).click();
+    await expect(page).toHaveURL(/\/settings\?tab=repositories&syncs=\d+$/);
+    await expect(page.locator('.ant-drawer-open').getByText(/^同步记录 · /)).toBeVisible();
   });
 
   test('多行描述可以提交，转为手工填写后也能保存', async ({ page }) => {

@@ -102,6 +102,15 @@ const TEST_ENTRY = {
   test_id: '1'.repeat(64),
   source_url: 'https://github.com/devflow/app',
 } as Schemas['Entry'];
+const DOCUMENT: Schemas['Document'] = {
+  id: 11,
+  doc_type: 'requirement',
+  title: '下单流程需求',
+  source_name: '下单流程需求.md',
+  status: 'ready',
+  created_at: '2026-12-20T08:00:00Z',
+  meta: {},
+};
 const IMPACT: Schemas['Impact'] = {
   root: 'tests/e2e',
   framework: 'playwright',
@@ -227,6 +236,7 @@ async function setupMocks(page: Page, options: { session?: 'user' | 'readonly' |
     if (path === '/api/v1/repositories/101/knowledge') {
       return json(route, { symbols: [TEST_ENTRY], notes: [], documents: [] });
     }
+    if (path === '/api/v1/projects/1/kb/documents') return json(route, [DOCUMENT]);
     if (path === '/api/v1/repositories/101/impact') return json(route, IMPACT);
     if (path === '/api/v1/projects/1/build-groups') return json(route, [GROUP]);
     if (path === '/api/v1/build-groups/77') return json(route, GROUP);
@@ -247,7 +257,7 @@ const CONTENT_READY: Record<string, (page: Page) => Locator> = {
   '/': (page) => page.getByText('devflow/app').last(),
   '/cases': (page) => page.getByText('下单成功流程'),
   '/design': (page) => page.locator('main section').last(),
-  '/knowledge': (page) => page.getByRole('heading', { name: '代码符号与依赖' }),
+  '/knowledge': (page) => page.getByRole('row', { name: /下单流程需求/ }),
   '/tasks': (page) => page.getByText('devflow/app').last(),
   '/regression': (page) => page.getByTestId('git-impact-conclusion'),
   '/runs/latest/report': (page) => page.getByText('Run #901').last(),
@@ -302,15 +312,30 @@ test.describe('UX-2 菜单与术语', () => {
     });
   }
 
-  test('知识库「业务资料」与「同步快照」标签页没有旧术语', async ({ page }) => {
+  // 「同步快照」标签页在 UX-5 中移到「项目设置 → 仓库接入 → 同步记录」
+  test('知识库各标签页与仓库同步记录没有旧术语', async ({ page }) => {
     await setupMocks(page);
     await page.goto('/knowledge');
     await page.getByRole('tab', { name: '业务资料', exact: true }).click();
-    await expect(page.getByLabel('检索知识库')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '资料索引' })).toBeVisible();
+    await expect(page.getByLabel('搜索知识库')).toBeVisible();
+    await expect(page.getByRole('row', { name: /下单流程需求/ })).toBeVisible();
     await expectNoRetiredTerms(page);
-    await page.getByRole('tab', { name: '同步快照' }).click();
-    await expect(page.getByLabel('检索知识库')).toHaveCount(0);
+    for (const [tab, content] of [
+      ['接口文档', '还没有接口文档'],
+      ['历史缺陷', '还没有历史缺陷'],
+      ['自动化资源', '下单成功流程'],
+    ]) {
+      await page.getByRole('tab', { name: tab, exact: true }).click();
+      await expect(page.getByText(content)).toBeVisible();
+      await expectNoRetiredTerms(page);
+    }
+    await expect(page.getByRole('tab', { name: '同步快照' })).toHaveCount(0);
+
+    await page.goto('/settings?tab=repositories');
+    await page.getByRole('button', { name: '同步记录' }).click();
+    const drawer = page.locator('.ant-drawer-open');
+    await expect(drawer.getByText('已发布', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('搜索知识库')).toHaveCount(0);
     await expectNoRetiredTerms(page);
   });
 

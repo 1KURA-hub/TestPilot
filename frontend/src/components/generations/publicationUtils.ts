@@ -1,4 +1,5 @@
 import type { ApiSchemas } from '../../api/client';
+import type { StatusKind } from '../ui/StatusBadge';
 import { safeGithubUrl, type GenerationDetail } from './generationUtils';
 
 export type Publication = ApiSchemas['Publication'];
@@ -185,6 +186,26 @@ export const REGRESSION_OUTCOME_META: Record<RegressionOutcome, RegressionOutcom
     admits: false,
     detail: '默认分支中没有找到同名同路径的测试，还没有入库或已被移除。',
   },
+};
+
+export const PUBLICATION_STATUS_KIND: Record<PublicationStatus, StatusKind> = {
+  requested: 'running',
+  draft: 'pending_review',
+  review: 'pending_review',
+  rejected: 'failed',
+  closed: 'failed',
+  changed: 'flaky_passed',
+  merged: 'running',
+  admitted: 'passed',
+  removed: 'skipped',
+};
+
+export const REGRESSION_OUTCOME_KIND: Record<RegressionOutcome, StatusKind> = {
+  passed: 'passed',
+  failed: 'failed',
+  skipped: 'skipped',
+  uncollected: 'flaky_passed',
+  missing: 'flaky_passed',
 };
 
 export const PULL_EVENT_STATE_LABEL: Record<PullEvent['state'], { label: string; cls: string }> = {

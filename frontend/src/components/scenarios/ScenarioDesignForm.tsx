@@ -2,6 +2,7 @@ import { Alert, Input } from 'antd';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createApiClient } from '../../api/client';
+import { repoSyncsPath } from '../../config/routes';
 import { SCENARIO_KIND_TERMS, translateTerm } from '../../i18n/terms';
 import { StudioIcon } from '../StudioIcon';
 import { ActionButton, MetaList, TechDetails } from '../ui';
@@ -364,7 +365,7 @@ export function ScenarioDesignForm({
           showIcon
           message="还没有可用的知识版本"
           description="需要先在仓库 CI 中完成一次同步，才能设计用例。"
-          action={<ActionButton onClick={() => navigate('/knowledge')}>查看同步状态</ActionButton>}
+          action={<ActionButton onClick={() => navigate(repoSyncsPath(repo?.id))}>查看同步状态</ActionButton>}
         />
       ) : target.sync && target.sync.issues.length > 0 ? (
         <Alert

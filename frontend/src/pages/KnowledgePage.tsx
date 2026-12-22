@@ -1,485 +1,297 @@
-import { App as AntdApp, Button, Drawer, Popconfirm, Select, Space, Typography, Upload } from 'antd';
-import type { UploadFile } from 'antd/es/upload/interface';
-import { InboxOutlined, UploadOutlined } from '@ant-design/icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { DESIGN_PATH } from '../config/routes';
-import { apiClient, type ApiSchemas } from '../api/client';
-import { DOC_TYPE_META, extractBugId } from '../components/cases/caseConstants';
+import { App as AntdApp, Tabs } from 'antd';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { createApiClient } from '../api/client';
+import { readApiErrorMessage, translateApiError, unwrap } from '../api/requestErrors';
+import { useRequest } from '../api/useRequest';
 import { EngineeringKnowledgePanel } from '../components/EngineeringKnowledgePanel';
-import { StudioIcon, type StudioIconName } from '../components/StudioIcon';
+import { restoreFocus } from '../components/focus';
+import '../components/knowledge/knowledge.css';
+import { KnowledgeDetailDrawer, type DetailTarget } from '../components/knowledge/KnowledgeDetailDrawer';
+import { KnowledgeDocuments } from '../components/knowledge/KnowledgeDocuments';
+import {
+  buildLibrary,
+  DEFAULT_DOC_TYPE,
+  DOC_TYPE_TAB,
+  KNOWLEDGE_ERRORS,
+  KNOWLEDGE_TABS,
+  MAX_QUERY_LENGTH,
+  parseKnowledgeTab,
+  type KnowledgeTab,
+} from '../components/knowledge/knowledgeUtils';
+import { UploadDrawer } from '../components/knowledge/UploadDrawer';
+import { useDocumentSearch } from '../components/knowledge/useDocumentSearch';
+import '../components/scenarios/design.css';
+import { StudioIcon } from '../components/StudioIcon';
+import { ActionButton, PageHeader } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
 
-type Document = ApiSchemas['Document'];
-type DocType = Document['doc_type'];
-type SearchHit = ApiSchemas['SearchHit'];
+const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422, 502, 503] });
 
-const MAX_BYTES = 1024 * 1024;
-const MAX_DOCS = 10;
-const ALLOWED_EXTS = ['.md', '.txt', '.json', '.yaml', '.yml'];
-
-const DOC_TYPE_OPTIONS: Array<{ value: DocType; label: string }> = [
-  { value: 'requirement', label: '需求文档' },
-  { value: 'openapi', label: '接口文档' },
-  { value: 'rule', label: '业务规则' },
-  { value: 'defect', label: '历史缺陷' },
-  { value: 'insight', label: '运行洞察' },
-];
-
-const DOC_ICON: Record<DocType, StudioIconName> = {
-  requirement: 'doc',
-  openapi: 'code',
-  rule: 'book',
-  defect: 'bug',
-  insight: 'pulse',
+const HEADER = {
+  title: '知识库',
+  description: '团队资料和仓库中的自动化资源。AI 设计用例时，可以从这里选择参考资料。',
+  helpTip: '业务资料、接口文档和历史缺陷由团队上传；自动化资源由仓库 CI 自动同步，不需要手动维护。',
 };
 
-const QUICK_QUERIES = ['订单数量上限', '优惠券 SAVE10', '重复支付', 'BUG-0312'];
-
-function Highlighted({ text, query }: { text: string; query: string }) {
-  const q = query.trim();
-  if (!q) return <>{text}</>;
-  const parts = text.split(q);
-  if (parts.length === 1) return <>{text}</>;
-  return (
-    <>
-      {parts.map((part, i) => (
-        <span key={i}>
-          {part}
-          {i < parts.length - 1 ? <mark>{q}</mark> : null}
-        </span>
-      ))}
-    </>
-  );
-}
-
 export function KnowledgePage() {
-  const navigate = useNavigate();
-  const { message } = AntdApp.useApp();
-  const [searchParams] = useSearchParams();
-  const { session, isReadOnly, projectEpoch, loading: sessionLoading, refreshSession } =
-    useSession();
-
-  const [docs, setDocs] = useState<Document[]>([]);
-  const [loadingDocs, setLoadingDocs] = useState(false);
-
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploadDocType, setUploadDocType] = useState<DocType>('rule');
-  const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-
-  const [kbTab, setKbTab] = useState<'rag' | 'symbols' | 'syncs'>('symbols');
-  const [query, setQuery] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [hits, setHits] = useState<SearchHit[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
-  const autoSearchDoneRef = useRef<string | null>(null);
-  const docsSeqRef = useRef(0);
-
+  const { session, isReadOnly, projectEpoch, loading } = useSession();
+  const [, setParams] = useSearchParams();
   const pid = session?.project_id ?? null;
 
-  const loadDocs = useCallback(async (projectId: number) => {
-    const seq = ++docsSeqRef.current;
-    setLoadingDocs(true);
-    try {
-      const { data, response } = await apiClient.GET(
-        '/api/v1/projects/{pid}/kb/documents',
-        { params: { path: { pid: projectId } } },
-      );
-      if (seq === docsSeqRef.current && response.ok && data) setDocs(data);
-    } finally {
-      if (seq === docsSeqRef.current) setLoadingDocs(false);
-    }
-  }, []);
-
+  // 仓库与版本只属于原来的项目，切换项目后不再适用；从只读模式登录时保留正在搜索的内容
+  const scopeRef = useRef({ epoch: projectEpoch, visitor: isReadOnly });
   useEffect(() => {
-    docsSeqRef.current += 1;
-    autoSearchDoneRef.current = null;
-    setDocs([]);
-    setHits([]);
-    setHasSearched(false);
-    setUploadOpen(false);
-    setFileList([]);
-    if (pid === null) return;
-    void loadDocs(pid);
-  }, [pid, projectEpoch, loadDocs]);
+    const previous = scopeRef.current;
+    scopeRef.current = { epoch: projectEpoch, visitor: isReadOnly };
+    if (previous.epoch === projectEpoch) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams();
+        for (const key of previous.visitor ? ['tab', 'q'] : ['tab']) {
+          const value = current.get(key);
+          if (value) next.set(key, value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }, [projectEpoch, isReadOnly, setParams]);
 
-  const handleBeforeUpload = (file: File) => {
-    const dotIndex = file.name.lastIndexOf('.');
-    const ext = dotIndex >= 0 ? file.name.slice(dotIndex).toLowerCase() : '';
-    if (!ALLOWED_EXTS.includes(ext)) {
-      void message.error(`不支持的文件格式，请上传 ${ALLOWED_EXTS.join(' / ')}`);
-      return Upload.LIST_IGNORE;
-    }
-    if (file.size > MAX_BYTES) {
-      void message.error('文件大小超出限制（单个文档需 ≤ 1MB）');
-      return Upload.LIST_IGNORE;
-    }
-    if (docs.length >= MAX_DOCS) {
-      void message.warning(`当前项目文档已达上限（最多 ${MAX_DOCS} 份）`);
-      return Upload.LIST_IGNORE;
-    }
-    return false;
-  };
+  if (loading || pid === null || scopeRef.current.epoch !== projectEpoch) {
+    return (
+      <>
+        <PageHeader {...HEADER} />
+        <p className="ds-hint" role="status">
+          正在加载知识库…
+        </p>
+      </>
+    );
+  }
+  return <KnowledgeContent key={projectEpoch} pid={pid} />;
+}
 
-  const handleUpload = async () => {
-    if (pid === null) return;
-    const targetFile = fileList[0]?.originFileObj;
-    if (!targetFile) {
-      void message.warning('请先选择文件');
-      return;
-    }
-    const formData = new FormData();
-    formData.append('doc_type', uploadDocType);
-    formData.append('file', targetFile);
-    setUploading(true);
+function KnowledgeContent({ pid }: { pid: number }) {
+  const { message } = AntdApp.useApp();
+  const { isReadOnly, refreshSession } = useSession();
+  const [params, setParams] = useSearchParams();
+  const tab = parseKnowledgeTab(params.get('tab'));
+  const query = (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH);
+  const repoId = Number(params.get('repoId')) || null;
+  const requestedSha = /^[a-f0-9]{40}$/.test(params.get('sha') ?? '') ? params.get('sha')! : '';
+
+  const [draft, setDraft] = useState(query);
+  const [detail, setDetail] = useState<DetailTarget | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setDraft(query), [query]);
+
+  /** 修改地址栏参数；值为空时移除 */
+  const update = (changes: Record<string, string | null>) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+
+  const documents = useRequest(`documents-${pid}`, (signal) =>
+    unwrap(
+      scopedClient.GET('/api/v1/projects/{pid}/kb/documents', { params: { path: { pid } }, signal }),
+      '资料加载失败，请稍后重试。',
+    ),
+  );
+  const specs = useRequest(`specs-${pid}`, (signal) =>
+    unwrap(
+      scopedClient.GET('/api/v1/projects/{pid}/specs', { params: { path: { pid } }, signal }),
+      '接口定义加载失败，请稍后重试。',
+    ),
+  );
+  const repos = useRequest(`repositories-${pid}`, (signal) =>
+    unwrap(
+      scopedClient.GET('/api/v1/projects/{pid}/repositories', { params: { path: { pid } }, signal }),
+      '仓库加载失败，请稍后重试。',
+    ),
+  );
+
+  // 搜索资料内容会消耗 AI 额度，只在看过文档分类后才搜索，切换分类时不重复请求
+  const documentQueryRef = useRef('');
+  if (tab !== 'automation') documentQueryRef.current = query;
+  const search = useDocumentSearch({
+    pid,
+    query,
+    active: documentQueryRef.current === query,
+    isReadOnly,
+    repos,
+  });
+
+  // 额度用完时，同步顶部的剩余次数
+  useEffect(() => {
+    if (search.error) void refreshSession();
+  }, [search.error, refreshSession]);
+
+  // 地址中的仓库可能已经解绑，或属于其他项目；版本必须和仓库一起使用
+  const repoMissing = repoId !== null && repos.data?.some((item) => item.id === repoId) === false;
+  const commitSha = repoId === null || repoMissing ? '' : requestedSha;
+
+  const [deletedIds, setDeletedIds] = useState<number[]>([]);
+  const remaining = documents.data?.filter((item) => !deletedIds.includes(item.id)) ?? null;
+  const settled = (documents.data || documents.error) && (specs.data || specs.error);
+  const items = settled ? buildLibrary(remaining ?? [], specs.data ?? []) : null;
+
+  // 删除后原来的按钮已经消失，把焦点留在列表
+  useEffect(() => {
+    if (deletedIds.length > 0) restoreFocus(listRef.current);
+  }, [deletedIds]);
+
+  const deleteDocument = async (id: number) => {
+    setDeletingId(id);
     try {
-      const { data, response } = await apiClient.POST(
-        '/api/v1/projects/{pid}/kb/documents',
-        {
-          params: { path: { pid } },
-          body: { doc_type: uploadDocType, file: targetFile.name },
-          bodySerializer: () => formData,
-        },
-      );
-      if (response.ok && data) {
-        setFileList([]);
-        setUploadOpen(false);
-        void message.success(`上传成功（切分为 ${data.chunks} 个向量分块）`);
-        void loadDocs(pid);
-        void refreshSession();
-      }
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleDelete = async (docId: number) => {
-    setDeletingId(docId);
-    try {
-      const { response } = await apiClient.DELETE('/api/v1/kb/documents/{id}', {
-        params: { path: { id: docId } },
+      const { error, response } = await scopedClient.DELETE('/api/v1/kb/documents/{id}', {
+        params: { path: { id } },
       });
       if (response.ok) {
-        setDocs((prev) => prev.filter((item) => item.id !== docId));
-        void message.success('文档已删除');
+        setDeletedIds((prev) => [...prev, id]);
+        void message.success('资料已删除');
+        // 搜索结果中没有资料编号，无法单独去掉已删除的内容，需要重新搜索
+        search.refresh();
+      } else {
+        void message.error(
+          translateApiError(
+            readApiErrorMessage(error),
+            '删除失败，请稍后重试。',
+            KNOWLEDGE_ERRORS,
+            response.status,
+          ),
+        );
       }
+    } catch {
+      // 网络错误已由接口层统一提示
     } finally {
       setDeletingId(null);
     }
   };
 
-  const runSearch = useCallback(
-    async (customQuery?: string) => {
-      if (pid === null) return;
-      const q = (customQuery ?? query).trim();
-      if (!q) return;
-      if (customQuery !== undefined) setQuery(customQuery);
-      setSearching(true);
-      setHasSearched(true);
-      try {
-        const { data, response } = await apiClient.POST(
-          '/api/v1/projects/{pid}/kb/search',
-          {
-            params: { path: { pid } },
-            body: { query: q, doc_types: null, top_k: 5 },
-          },
-        );
-        if (response.ok && data) setHits(data);
-      } finally {
-        setSearching(false);
-      }
-    },
-    [pid, query],
-  );
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    const next = draft.trim();
+    setDraft(next);
+    if (next !== query) update({ q: next });
+    else if (search.error) search.retry();
+    else if (search.narrowed?.error) search.narrowed.retry();
+  };
+  const clearQuery = () => {
+    setDraft('');
+    update({ q: null });
+    searchInputRef.current?.focus();
+  };
 
-  useEffect(() => {
-    if (pid === null || isReadOnly) return;
-    const presetQuery = searchParams.get('q')?.trim();
-    if (!presetQuery || autoSearchDoneRef.current === presetQuery) return;
-    autoSearchDoneRef.current = presetQuery;
-    void runSearch(presetQuery);
-  }, [pid, searchParams, runSearch]);
-
-  if (sessionLoading) {
-    return (
-      <>
-        <div className="intro"><div><h1>知识库</h1></div></div>
-        <div className="empty">正在加载知识库...</div>
-      </>
+  const renderTab = (key: KnowledgeTab) =>
+    key === 'automation' ? (
+      <EngineeringKnowledgePanel
+        repos={repos}
+        repoId={repoId}
+        commitSha={commitSha}
+        query={query}
+        isReadOnly={isReadOnly}
+        repoMissing={repoMissing}
+        onSelectRepo={(id) => update({ repoId: String(id), sha: null })}
+        onSelectVersion={(id, sha) => update({ repoId: String(id), sha })}
+        onClearQuery={clearQuery}
+        onOpenTab={(next) => update({ tab: next })}
+      />
+    ) : (
+      <KnowledgeDocuments
+        listRef={listRef}
+        tab={key}
+        items={items}
+        errors={[documents.error, key === 'api' || query ? specs.error : null]}
+        onReload={() => {
+          if (documents.error) documents.reload();
+          if (specs.error) specs.reload();
+        }}
+        query={query}
+        search={search}
+        isReadOnly={isReadOnly}
+        deletingId={deletingId}
+        onOpen={setDetail}
+        onDelete={(id) => void deleteDocument(id)}
+        onClearQuery={clearQuery}
+      />
     );
-  }
-
-  if (!session) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>知识库</h1>
-            <div className="lead">业务规则、历史缺陷与接口文档</div>
-          </div>
-        </div>
-        <div className="empty">
-          <div className="mb">请先登录正式账号以管理项目知识库</div>
-          <a className="btn primary" href="/aitp?view=demo">
-            <StudioIcon name="report" size={15} />
-            查看 DevFlow 只读报告
-          </a>
-        </div>
-      </>
-    );
-  }
 
   return (
-    <>
-      <div className="intro">
-        <div>
-          <div className="row wrap">
-            <h1>知识库</h1>
-          </div>
-          <div className="lead row wrap">业务规则、历史缺陷与接口文档</div>
-        </div>
-        <div className="group">
-          {!isReadOnly ? (
-            <button type="button" className="btn" onClick={() => setUploadOpen(true)}>
-              <StudioIcon name="plus" size={15} />
-              上传文档
-            </button>
+    <div className="ds-page">
+      <PageHeader
+        {...HEADER}
+        primaryAction={
+          isReadOnly ? undefined : (
+            <ActionButton
+              variant="primary"
+              icon={<StudioIcon name="plus" size={15} />}
+              onClick={() => setUploadOpen(true)}
+            >
+              上传资料
+            </ActionButton>
+          )
+        }
+      />
+      <form className="ds-row" role="search" onSubmit={submitSearch}>
+        <div className="input kb-search">
+          <StudioIcon name="search" size={16} />
+          <input
+            ref={searchInputRef}
+            type="text"
+            aria-label="搜索知识库"
+            placeholder={tab === 'automation' ? '搜索名称、文件或团队约定' : '搜索资料名称或内容'}
+            maxLength={MAX_QUERY_LENGTH}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          {draft ? (
+            <ActionButton
+              variant="icon"
+              aria-label="清空搜索"
+              icon={<StudioIcon name="close" size={14} />}
+              onClick={clearQuery}
+            />
           ) : null}
-          <button
-            type="button"
-            className="btn strong"
-            onClick={() => navigate(DESIGN_PATH)}
-          >
-            <StudioIcon name="spark" size={16} />
-            引用生成用例
-          </button>
         </div>
-      </div>
-
-      <div className="tabs mb" role="tablist" aria-label="知识库视图">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={kbTab === 'rag'}
-          className={kbTab === 'rag' ? 'active' : ''}
-          onClick={() => setKbTab('rag')}
-        >
-          业务资料
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={kbTab === 'symbols'}
-          className={kbTab === 'symbols' ? 'active' : ''}
-          onClick={() => setKbTab('symbols')}
-        >
-          工程符号与约定
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={kbTab === 'syncs'}
-          className={kbTab === 'syncs' ? 'active' : ''}
-          onClick={() => setKbTab('syncs')}
-        >
-          同步快照
-        </button>
-      </div>
-
-      {kbTab !== 'rag' ? (
-        <EngineeringKnowledgePanel mode={kbTab} />
-      ) : (
-        <>
-      <div className="input kbsearch">
-        <StudioIcon name="search" size={21} />
-        <input
-          placeholder="搜索规则、缺陷或接口"
-          aria-label="检索知识库"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void runSearch();
+        <ActionButton type="submit">搜索</ActionButton>
+      </form>
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => update({ tab: key === 'business' ? null : key })}
+        destroyInactiveTabPane
+        items={KNOWLEDGE_TABS.map(({ key, label }) => ({ key, label, children: renderTab(key) }))}
+      />
+      <KnowledgeDetailDrawer target={detail} onClose={() => setDetail(null)} />
+      {isReadOnly ? null : (
+        <UploadDrawer
+          pid={pid}
+          open={uploadOpen}
+          defaultType={DEFAULT_DOC_TYPE[tab]}
+          count={remaining?.length ?? null}
+          onClose={() => setUploadOpen(false)}
+          onUploaded={(type) => {
+            setUploadOpen(false);
+            documents.reload();
+            // 资料处理会消耗 AI 额度，同步顶部的剩余次数
+            void refreshSession();
+            const next = DOC_TYPE_TAB[type];
+            update({ tab: next === 'business' ? null : next, q: null });
           }}
         />
-        {query ? (
-          <button
-            type="button"
-            className="icon"
-            aria-label="清空搜索"
-            onClick={() => {
-              setQuery('');
-              setHits([]);
-              setHasSearched(false);
-            }}
-          >
-            <StudioIcon name="close" size={16} />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="btn primary"
-          disabled={isReadOnly || searching || !query.trim()}
-          onClick={() => void runSearch()}
-        >
-          检索
-        </button>
-      </div>
-
-      {isReadOnly ? (
-        <div className="sm muted" style={{ marginTop: 6, marginBottom: 12 }}>
-          登录后可上传文档并检索资料
-        </div>
-      ) : null}
-
-      {docs.length > 0 && !isReadOnly ? (
-        <div className="row hot wrap">
-          <small>常用检索</small>
-          {QUICK_QUERIES.map((example) => (
-            <button
-              key={example}
-              type="button"
-              className="link"
-              onClick={() => void runSearch(example)}
-            >
-              {example}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="cols kb">
-        <div>
-          <div className="head">
-            <h2>检索结果</h2>
-            <div className="meta">{hasSearched ? `${hits.length} 条` : ''}</div>
-          </div>
-          {searching ? (
-            <div className="empty">正在检索...</div>
-          ) : !hasSearched ? (
-            <div className="empty">
-              {isReadOnly ? '当前为只读模式，登录后可上传文档并检索资料' : '输入关键词检索项目资料'}
-            </div>
-          ) : hits.length === 0 ? (
-            <div className="empty">未找到相关内容</div>
-          ) : (
-            hits.map((hit) => {
-              const docMeta = DOC_TYPE_META[hit.doc_type];
-              const percent = Math.max(0, Math.min(100, hit.score * 100));
-              const bugId = extractBugId(`${hit.title} ${hit.content}`);
-              return (
-                <div key={hit.chunk_id} className="listrow docrow">
-                  <div className="grow">
-                    <div className="row sm sub">
-                      <StudioIcon name={DOC_ICON[hit.doc_type] ?? 'doc'} size={15} />
-                      <span>{docMeta?.label ?? hit.doc_type}</span>
-                      {bugId ? <span className="mono bad">{bugId}</span> : null}
-                      <span className="mono ok">{percent.toFixed(1)}% 匹配</span>
-                    </div>
-                    <h3>
-                      <Highlighted text={hit.title} query={query} />
-                    </h3>
-                    <p>
-                      <Highlighted text={hit.content} query={query} />
-                    </p>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <div>
-          <div className="head">
-            <h2>
-              <StudioIcon name="layers" size={18} />
-              资料索引
-            </h2>
-            <div className="meta">
-              <span>{docs.length} 条</span>
-            </div>
-          </div>
-          {loadingDocs && docs.length === 0 ? (
-            <div className="empty">加载中...</div>
-          ) : docs.length === 0 ? (
-            <div className="empty">暂无文档</div>
-          ) : (
-            docs.map((doc) => (
-              <div key={doc.id} className="listrow">
-                <StudioIcon name={DOC_ICON[doc.doc_type] ?? 'doc'} size={17} />
-                <span className="grow truncate">{doc.title}</span>
-                {!isReadOnly ? (
-                  <Popconfirm
-                    title="删除该知识库文档？"
-                    okText="删除"
-                    cancelText="取消"
-                    onConfirm={() => void handleDelete(doc.id)}
-                  >
-                    <button
-                      type="button"
-                      className="icon"
-                      aria-label="删除文档"
-                      disabled={deletingId === doc.id}
-                    >
-                      <StudioIcon name="close" size={14} />
-                    </button>
-                  </Popconfirm>
-                ) : null}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-        </>
       )}
-
-      <Drawer
-        title={`上传文档（${docs.length} / ${MAX_DOCS}）`}
-        open={uploadOpen}
-        width={420}
-        onClose={() => setUploadOpen(false)}
-      >
-        <Space direction="vertical" size={14} style={{ width: '100%' }}>
-          <div>
-            <Typography.Text style={{ fontSize: 12.5, color: 'var(--sub)' }}>
-              文档类型
-            </Typography.Text>
-            <Select<DocType>
-              style={{ width: '100%', marginTop: 6 }}
-              value={uploadDocType}
-              options={DOC_TYPE_OPTIONS}
-              onChange={(val) => setUploadDocType(val)}
-            />
-          </div>
-
-          <Upload.Dragger
-            multiple={false}
-            maxCount={1}
-            accept=".md,.txt,.json,.yaml,.yml"
-            fileList={fileList}
-            beforeUpload={handleBeforeUpload}
-            onChange={({ fileList: next }) => setFileList(next)}
-          >
-            <p className="ant-upload-drag-icon">
-              <InboxOutlined style={{ color: 'var(--iris)' }} />
-            </p>
-            <p className="ant-upload-text">点击或拖拽文件到此区域</p>
-            <p className="ant-upload-hint">支持 .md / .txt / .json / .yaml，≤ 1MB</p>
-          </Upload.Dragger>
-
-          <Button
-            type="primary"
-            block
-            icon={<UploadOutlined />}
-            loading={uploading}
-            disabled={fileList.length === 0 || docs.length >= MAX_DOCS}
-            onClick={() => void handleUpload()}
-          >
-            上传并向量化入库
-          </Button>
-        </Space>
-      </Drawer>
-    </>
+    </div>
   );
 }

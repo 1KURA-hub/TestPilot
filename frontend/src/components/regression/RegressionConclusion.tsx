@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { LoginModal } from '../AuthProjectModals';
+import { LoginPrompt } from '../LoginPrompt';
 import { ActionButton, ConclusionBanner, type ConclusionMetric, type ConclusionTone } from '../ui';
 import {
   describeExpansionReason,
@@ -93,7 +92,6 @@ export function RegressionConclusion({
   conclusion: ImpactConclusion;
   onChooseBaseline: () => void;
 }) {
-  const [loginOpen, setLoginOpen] = useState(false);
   const { isReadOnly, analysis, extraIds, submitCount } = regression;
   const isHistory = analysis?.taskId != null;
   const isFull = conclusion.kind === 'conservative_full';
@@ -158,11 +156,7 @@ export function RegressionConclusion({
         </p>
       ) : null}
       {isReadOnly ? (
-        <div className="ds-row">
-          <span className="ds-hint">当前为只读模式，登录后可以提交回归任务。</span>
-          <ActionButton onClick={() => setLoginOpen(true)}>登录</ActionButton>
-          <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
-        </div>
+        <LoginPrompt>当前为只读模式，登录后可以提交回归任务。</LoginPrompt>
       ) : null}
     </div>
   );
