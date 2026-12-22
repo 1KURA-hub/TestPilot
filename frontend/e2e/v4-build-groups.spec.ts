@@ -871,7 +871,9 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     await page.getByText('test_create_order_cleanup').click();
     const resDrawer = page.locator('.ant-drawer-open').filter({ hasText: '结果详情' });
     await expect(resDrawer.getByText('Fixture 后置清理（Teardown）失败')).toBeVisible();
+    await resDrawer.getByRole('button', { name: '技术信息' }).click();
     await expect(resDrawer.getByText('已定位到 Git 测试用例')).toBeVisible();
+    await resDrawer.getByRole('button', { name: '执行详情' }).click();
     await expect(resDrawer.getByText('qty=1')).toBeVisible();
     await expect(resDrawer.getByText('DELETE /orders returned 500')).toBeVisible();
     await resDrawer.getByRole('button', { name: '预览附件' }).first().click();
@@ -890,6 +892,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
 
     // Unmapped failure preserves original name & error
     await page.getByText('unmapped_legacy_case').click();
+    await resDrawer.getByRole('button', { name: '技术信息' }).click();
     await expect(resDrawer.getByText('未映射到 Git 用例')).toBeVisible();
     await expect(resDrawer.getByText('legacy.mod.unmapped_legacy_case').first()).toBeVisible();
     await resDrawer.locator('.ant-drawer-close').click();
@@ -1013,7 +1016,7 @@ test.describe('V4-3 Build Groups & Allure Integration', () => {
     const sha = 'a'.repeat(40);
 
     await page.goto('/settings');
-    await page.getByRole('button', { name: /登录正式账号|登录账号/ }).first().click();
+    await page.getByRole('button', { name: /^登录$|登录正式账号|登录账号/ }).first().click();
     const loginModal = page.locator('.ant-modal').filter({ hasText: '登录 TestPilot AI' });
     await loginModal.getByPlaceholder('输入正式账号用户名').fill(USERNAME);
     await loginModal.getByPlaceholder('输入密码').fill(PASSWORD);

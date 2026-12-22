@@ -30,7 +30,7 @@ test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
 
     await test.step('1. 登录正式账号并创建两个隔离项目，验证切换与刷新不串数据', async () => {
       await page.goto('/settings');
-      await page.getByRole('button', { name: /登录正式账号|登录账号/ }).first().click();
+      await page.getByRole('button', { name: /^登录$|登录正式账号|登录账号/ }).first().click();
       const loginModal = page.locator('.ant-modal').filter({ hasText: '登录 TestPilot AI' });
       await expect(loginModal).toBeVisible();
       await loginModal.getByPlaceholder('输入正式账号用户名').fill(USERNAME);

@@ -10,10 +10,14 @@ test.describe('TestPilot AI 9-step demo playbook', () => {
 
     await test.step('1. 进站自动加载示例项目数据', async () => {
       await page.goto('/');
-      await expect(page.locator('.aitp-sandbox-pill')).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(page.locator('.aitp-sandbox-pill .font-mono')).not.toHaveText('');
+      // 沙箱编号从顶部栏胶囊迁到「账号菜单 → 服务状态与配额」
+      await page.getByRole('button', { name: '账号菜单' }).click({ timeout: 20_000 });
+      await page.getByRole('button', { name: '服务状态与配额' }).click();
+      const statsDrawer = page.locator('.ant-drawer-open');
+      await expect(statsDrawer.getByTestId('sandbox-id')).toBeVisible();
+      await expect(statsDrawer.getByTestId('sandbox-id')).not.toHaveText('');
+      await statsDrawer.locator('.ant-drawer-close').click();
+      await expect(statsDrawer).toBeHidden();
     });
 
     await test.step('2. RAG 知识库检索「订单数量上限」命中规则与 BUG-0312', async () => {

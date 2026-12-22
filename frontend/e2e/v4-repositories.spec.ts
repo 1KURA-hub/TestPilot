@@ -24,7 +24,7 @@ test.describe('V4-1 Repository Onboarding & Inspection', () => {
 
     await test.step('1. 登录正式账号并创建纯 API 项目与 API+UI 项目', async () => {
       await page.goto('/settings');
-      await page.getByRole('button', { name: /登录正式账号|登录账号/ }).first().click();
+      await page.getByRole('button', { name: /^登录$|登录正式账号|登录账号/ }).first().click();
       const loginModal = page.locator('.ant-modal').filter({ hasText: '登录 TestPilot AI' });
       await loginModal.getByPlaceholder('输入正式账号用户名').fill(USERNAME);
       await loginModal.getByPlaceholder('输入密码').fill(PASSWORD);

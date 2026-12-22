@@ -5,7 +5,12 @@ import { createApiClient } from '../../api/client';
 import { useSession } from '../../contexts/SessionContext';
 import { StudioIcon } from '../StudioIcon';
 import { SymbolDetailDrawer } from '../SymbolDetailDrawer';
+import { ConclusionBanner, MetaList, TechDetails, type ConclusionMetric } from '../ui';
+import { EXPANSION_REASON_TERMS, formatTechTerm } from '../../i18n/terms';
 import {
+  SUPPLEMENT_HINT,
+  countCatalogTests,
+  deriveImpactConclusion,
   describeExpansionReason,
   extractApiError,
   formatDateTime,
@@ -37,6 +42,20 @@ const insetBoxStyle: React.CSSProperties = {
   padding: '10px 12px',
 };
 
+/** 用例目录分页：接口单页上限 200；超过上限页数时视为「总数未知」，不展示推算值。 */
+const CATALOG_PAGE_SIZE = 200;
+const CATALOG_MAX_PAGES = 25;
+/** 补选列表一次最多渲染的条数，其余通过搜索定位。 */
+const EXTRA_RENDER_LIMIT = 100;
+
+interface TestCatalog {
+  repoId: number;
+  root: string;
+  commitSha: string;
+  tests: GitEntry[];
+  complete: boolean;
+}
+
 export interface GitRegressionPanelProps {
   initialRepoId?: number | null;
 }
@@ -58,11 +77,16 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
   const [customBaseline, setCustomBaseline] = useState<string>('');
 
   const [syncs, setSyncs] = useState<SyncProgress[]>([]);
-  const [rootTests, setRootTests] = useState<GitEntry[]>([]);
+  const [catalog, setCatalog] = useState<TestCatalog | null>(null);
   const [loadingSnapshots, setLoadingSnapshots] = useState(false);
   const [snapshotsError, setSnapshotsError] = useState<string | null>(null);
 
   const [impact, setImpact] = useState<GitImpact | null>(null);
+  // 发起分析时使用的参数（baseline 为 null 表示由服务端自动选择）
+  const [analyzedQuery, setAnalyzedQuery] = useState<{
+    commitSha: string;
+    baseline: string | null;
+  } | null>(null);
   const [loadingImpact, setLoadingImpact] = useState(false);
   const [impactError, setImpactError] = useState<{ status?: number; message: string } | null>(null);
 
@@ -85,12 +109,14 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
   // Separate sequence counters & abort controllers for strict multi-project / rapid-switch isolation
   const reposSeqRef = useRef(0);
   const snapSeqRef = useRef(0);
+  const catalogSeqRef = useRef(0);
   const impactSeqRef = useRef(0);
   const tasksSeqRef = useRef(0);
   const taskDetailSeqRef = useRef<Map<number, number>>(new Map());
 
   const reposAbortRef = useRef<AbortController | null>(null);
   const snapAbortRef = useRef<AbortController | null>(null);
+  const catalogAbortRef = useRef<AbortController | null>(null);
   const impactAbortRef = useRef<AbortController | null>(null);
   const tasksAbortRef = useRef<AbortController | null>(null);
   const taskDetailAbortsRef = useRef<Map<number, AbortController>>(new Map());
@@ -100,6 +126,8 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     reposAbortRef.current = null;
     snapAbortRef.current?.abort();
     snapAbortRef.current = null;
+    catalogAbortRef.current?.abort();
+    catalogAbortRef.current = null;
     impactAbortRef.current?.abort();
     impactAbortRef.current = null;
     tasksAbortRef.current?.abort();
@@ -114,6 +142,10 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     impactSeqRef.current += 1;
     impactAbortRef.current?.abort();
     impactAbortRef.current = null;
+    catalogSeqRef.current += 1;
+    catalogAbortRef.current?.abort();
+    catalogAbortRef.current = null;
+    setCatalog(null);
     setImpact(null);
     setImpactError(null);
     setExtraTestIds([]);
@@ -180,6 +212,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
   useEffect(() => {
     reposSeqRef.current += 1;
     snapSeqRef.current += 1;
+    catalogSeqRef.current += 1;
     impactSeqRef.current += 1;
     tasksSeqRef.current += 1;
     taskDetailSeqRef.current.clear();
@@ -193,7 +226,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     setBaselineMode('auto');
     setCustomBaseline('');
     setSyncs([]);
-    setRootTests([]);
+    setCatalog(null);
     setSnapshotsError(null);
     setImpact(null);
     setImpactError(null);
@@ -333,7 +366,6 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     snapSeqRef.current += 1;
     snapAbortRef.current?.abort();
     setSyncs([]);
-    setRootTests([]);
     setTargetSha('');
     setBaselineMode('auto');
     setCustomBaseline('');
@@ -343,30 +375,49 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     void loadSnapshots(selectedRepoId, selectedRoot);
   }, [selectedRepoId, selectedRoot, isGuest, pid, loadSnapshots, resetDownstream]);
 
-  // Load tests of the selected targetSha for conservative extra selection
-  const loadRootTests = useCallback(
-    async (repoId: number, root: string, sha: string) => {
-      const seq = ++snapSeqRef.current;
-      try {
+  // Load every test symbol of the analyzed commit: feeds both the real "共 N 条" total and
+  // the conservative extra selection. `/knowledge?kind=test` covers the same set as a full
+  // regression, whereas `/tests` leaves out tests the runner did not collect.
+  const loadCatalog = useCallback(async (repoId: number, root: string, sha: string) => {
+    const seq = ++catalogSeqRef.current;
+    catalogAbortRef.current?.abort();
+    const controller = new AbortController();
+    catalogAbortRef.current = controller;
+    setCatalog(null);
+    const tests: GitEntry[] = [];
+    let complete = false;
+    try {
+      for (let page = 0; page < CATALOG_MAX_PAGES; page += 1) {
         const { data, response } = await scopedClient.GET(
-          '/api/v1/repositories/{rid}/tests',
+          '/api/v1/repositories/{rid}/knowledge',
           {
             params: {
               path: { rid: repoId },
-              query: { root, commit_sha: sha, limit: 100 },
+              query: {
+                root,
+                commit_sha: sha,
+                kind: 'test',
+                limit: CATALOG_PAGE_SIZE,
+                offset: page * CATALOG_PAGE_SIZE,
+              },
             },
+            signal: controller.signal,
           },
         );
-        if (seq !== snapSeqRef.current) return;
-        if (response.ok && data) {
-          setRootTests(data);
+        if (seq !== catalogSeqRef.current || controller.signal.aborted) return;
+        if (!response.ok || !data) break;
+        tests.push(...data.symbols);
+        if (data.symbols.length < CATALOG_PAGE_SIZE) {
+          complete = true;
+          break;
         }
-      } catch {
-        // Non-fatal: extra selection list simply stays empty
       }
-    },
-    [],
-  );
+    } catch {
+      // Non-fatal: the total stays unknown and only the loaded tests can be added.
+    }
+    if (seq !== catalogSeqRef.current || controller.signal.aborted) return;
+    setCatalog({ repoId, root, commitSha: sha, tests, complete });
+  }, []);
 
   const resolvedBaseline = useMemo<string | null>(() => {
     if (baselineMode === 'auto') return null;
@@ -427,11 +478,12 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
         if (seq !== impactSeqRef.current || controller.signal.aborted) return;
         if (response.ok && data) {
           setImpact(data);
+          setAnalyzedQuery({ commitSha: sha, baseline });
           setImpactError(null);
           // Prune manual extras already covered by newly computed impact
           const hitIds = new Set(data.tests.map((t) => t.test_id));
           setExtraTestIds((prev) => prev.filter((id) => !hitIds.has(id)));
-          void loadRootTests(repoId, root, sha);
+          void loadCatalog(repoId, root, sha);
         } else {
           setImpact(null);
           setImpactError({
@@ -458,7 +510,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
         if (seq === impactSeqRef.current) setLoadingImpact(false);
       }
     },
-    [loadRootTests],
+    [loadCatalog],
   );
 
   // Auto-analyze once targetSha is selected
@@ -478,6 +530,31 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRepoId, selectedRoot, targetSha, isGuest, pid]);
 
+  // 只使用与当前影响分析同一次请求（仓库 / 测试目录 / 提交）的用例目录，避免用旧总数计算比例。
+  const activeCatalog =
+    catalog &&
+    catalog.repoId === selectedRepoId &&
+    catalog.root === selectedRoot &&
+    catalog.commitSha === targetSha
+      ? catalog
+      : null;
+
+  // 结论只对发起分析时的目标版本与对比版本有效；任一改动后必须重新分析。
+  const impactStale =
+    impact !== null &&
+    (analyzedQuery?.commitSha !== targetSha || analyzedQuery.baseline !== resolvedBaseline);
+
+  const conclusion = useMemo(
+    () =>
+      impact
+        ? deriveImpactConclusion(
+            impact,
+            activeCatalog?.complete ? countCatalogTests(impact, activeCatalog.tests) : null,
+          )
+        : null,
+    [impact, activeCatalog],
+  );
+
   const impactedTestIds = useMemo(() => {
     const set = new Set<string>();
     for (const t of impact?.tests ?? []) set.add(t.test_id);
@@ -487,8 +564,10 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
   const extraCandidates = useMemo(() => {
     const q = extraSearch.trim().toLowerCase();
     const seen = new Set<string>();
-    return rootTests.filter((entry) => {
+    return (activeCatalog?.tests ?? []).filter((entry) => {
       if (entry.kind !== 'test' || !entry.test_id) return false;
+      // CI 已收集但没有对应实例的用例无法执行，不提供补选。
+      if (entry.collected && (entry.instances ?? []).length === 0) return false;
       if (impactedTestIds.has(entry.test_id)) return false;
       if (seen.has(entry.test_id)) return false;
       seen.add(entry.test_id);
@@ -498,9 +577,31 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
         entry.path.toLowerCase().includes(q)
       );
     });
-  }, [rootTests, impactedTestIds, extraSearch]);
+  }, [activeCatalog, impactedTestIds, extraSearch]);
 
   const totalSelectedCount = (impact?.tests.length ?? 0) + extraTestIds.length;
+  const conclusionMetrics: ConclusionMetric[] = [];
+  if (impact && conclusion) {
+    conclusionMetrics.push(
+      {
+        label: '变更文件',
+        value: conclusion.changesKnown ? impact.changes.length : '—',
+        hint: conclusion.changesKnown ? undefined : '未获取到变更记录',
+      },
+      {
+        label: '待执行用例',
+        value: totalSelectedCount,
+        hint: extraTestIds.length > 0 ? `含手动补选 ${extraTestIds.length} 条` : undefined,
+      },
+    );
+    if (conclusion.supplement !== 'hidden') {
+      conclusionMetrics.push({
+        label: '建议补测',
+        value: conclusion.supplement === 'unknown' ? '—' : impact.candidates.length,
+        hint: SUPPLEMENT_HINT[conclusion.supplement],
+      });
+    }
+  }
   const canTriggerRegression =
     !isReadOnly &&
     selectedRepoId !== null &&
@@ -509,6 +610,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
     !baselineInvalid &&
     !triggering &&
     !loadingImpact &&
+    !impactStale &&
     (Boolean(impact?.full) || totalSelectedCount > 0);
 
   const handleTriggerRegression = async () => {
@@ -826,7 +928,7 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
               <StudioIcon name="play" size={14} />
               {triggering
                 ? '下发中…'
-                : `下发受信 CI 回归任务${totalSelectedCount > 0 ? `（${totalSelectedCount}）` : ''}`}
+                : `下发受信 CI 回归任务${totalSelectedCount > 0 && !impactStale ? `（${totalSelectedCount}）` : ''}`}
             </button>
           )}
         </div>
@@ -927,87 +1029,52 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
       ) : null}
 
       {/* Impact Overview & Details */}
-      {loadingImpact && !impact ? (
+      {loadingImpact && (!impact || impactStale) ? (
         <div className="empty">正在基于 Git 快照与反向依赖图计算影响范围…</div>
-      ) : impact ? (
+      ) : impactStale ? (
+        <div className="empty" data-testid="git-impact-stale">
+          目标版本或对比版本已更改，请点击「分析变更影响」更新结论。
+        </div>
+      ) : impact && conclusion ? (
         <div style={{ display: 'grid', gap: 16 }}>
-          {/* 4-metric row */}
-          <div className="metricrow">
-            <div className="metric">
-              <div className="row">
-                <StudioIcon name="filter" size={14} />
-                回归范围模式
-              </div>
-              <div className="num" style={{ fontSize: 22 }}>
-                {impact.full ? '保守全量' : '部分精准'}
-              </div>
-              <div className="foot">
-                <span className={impact.full ? 'pill' : 'pill warn'}>
-                  {impact.full ? 'full = true' : '部分回归（非全量）'}
-                </span>
-              </div>
-            </div>
-
-            <div className="metric">
-              <div className="row">
-                <StudioIcon name="list" size={14} />
-                选中测试数
-              </div>
-              <div className="num">
-                {totalSelectedCount}
-              </div>
-              <div className="foot">
-                命中 {impact.tests.length} 条
-                {extraTestIds.length > 0 ? ` · 补选 +${extraTestIds.length}` : ''}
-              </div>
-            </div>
-
-            <div className="metric">
-              <div className="row">
-                <StudioIcon name="branch" size={14} />
-                Git 变更文件
-              </div>
-              <div className="num">{impact.changes.length}</div>
-              <div className="foot font-mono">
-                {impact.baseline ? formatShortSha(impact.baseline) : '无基线'} → {formatShortSha(impact.commit_sha)}
-              </div>
-            </div>
-
-            <div className="metric">
-              <div className="row">
-                <StudioIcon name="spark" size={14} />
-                推荐补测候选
-              </div>
-              <div className="num">{impact.candidates.length}</div>
-              <div className="foot">
-                {impact.candidates.length > 0 ? '未映射到现有测试' : '变更均已关联测试'}
-              </div>
-            </div>
-          </div>
-
-          {/* Partial regression distinction warning OR Full expansion explanation */}
-          {impact.full ? (
-            <Alert
-              type="warning"
-              showIcon
-              data-testid="git-impact-expansion-alert"
-              message={`已保守扩大为全量回归（${impact.reasons.length} 项原因）`}
-              description={
-                <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
-                  {impact.reasons.map((code) => {
-                    const meta = describeExpansionReason(code);
-                    return (
-                      <div key={code} className="row wrap" style={{ gap: 8 }}>
-                        <span className={meta.cls}>{meta.label}</span>
-                        <span className="mono muted" style={{ fontSize: 11.5 }}>{code}</span>
-                        <span className="sm">{meta.detail}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+          <div data-testid="git-impact-conclusion" data-conclusion={conclusion.kind}>
+            <ConclusionBanner
+              key={`${impact.commit_sha}-${impact.baseline ?? ''}-${conclusion.kind}`}
+              tone={
+                conclusion.kind === 'precise'
+                  ? 'positive'
+                  : conclusion.kind === 'no_change'
+                    ? 'neutral'
+                    : 'warning'
+              }
+              headline={conclusion.headline}
+              reason={conclusion.reason}
+              metrics={conclusionMetrics}
+              defaultDetailOpen
+              detailContent={
+                impact.reasons.length > 0 ? (
+                  <ul
+                    data-testid="git-impact-expansion-alert"
+                    style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}
+                  >
+                    {impact.reasons.map((code) => {
+                      const meta = describeExpansionReason(code);
+                      return (
+                        <li key={code}>
+                          <b style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                            {meta.label}
+                          </b>
+                          <span>：{meta.detail}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : undefined
               }
             />
-          ) : (
+          </div>
+
+          {conclusion.kind === 'precise' ? (
             <Alert
               type="info"
               showIcon
@@ -1015,7 +1082,32 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
               message="当前为部分精准回归（不可当作全量回归成功）"
               description="仅选中受变更文件和共享依赖链影响的测试子集；即使该子集通过，也仅证明本次受影响范围无回归，不能替代默认分支常规全量回归。"
             />
-          )}
+          ) : null}
+
+          <TechDetails>
+            <MetaList
+              dense
+              columns={2}
+              items={[
+                {
+                  label: '回归范围模式',
+                  value: impact.full ? '保守全量（full = true）' : '按变更选择（full = false）',
+                  mono: true,
+                },
+                {
+                  label: '扩大原因',
+                  value: impact.reasons
+                    .map((code) => formatTechTerm(EXPANSION_REASON_TERMS, code))
+                    .join('、'),
+                  mono: true,
+                },
+                { label: '对比版本 SHA', value: impact.baseline ?? '无', mono: true },
+                { label: '目标版本 SHA', value: impact.commit_sha, mono: true },
+                { label: '测试目录', value: impact.root, mono: true },
+                { label: '测试框架', value: impact.framework, mono: true },
+              ]}
+            />
+          </TechDetails>
 
           {/* Changed files & unmapped candidates */}
           <div className="cols" style={{ gap: 16 }}>
@@ -1023,11 +1115,15 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
               <div className="head">
                 <h2>
                   <StudioIcon name="code" size={17} />
-                  变更文件（{impact.changes.length}）
+                  变更文件（{conclusion.changesKnown ? impact.changes.length : '—'}）
                 </h2>
               </div>
               {impact.changes.length === 0 ? (
-                <div className="sm muted mt8">未收到有效 Git Diff 变更路径</div>
+                <div className="sm muted mt8">
+                  {conclusion.kind === 'no_change'
+                    ? '与对比版本相比没有代码变更。'
+                    : '未获取到有效的代码变更记录，无法列出变更文件。'}
+                </div>
               ) : (
                 <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
                   {impact.changes.map((path) => (
@@ -1047,64 +1143,77 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
                       </span>
                       {impact.candidates.includes(path) ? (
                         <span className="pill warn">未映射</span>
-                      ) : (
+                      ) : conclusion.kind === 'precise' ? (
                         <span className="pill ok">已映射</span>
-                      )}
+                      ) : null}
                     </div>
                   ))}
                 </div>
               )}
             </section>
 
-            <section style={panelCardStyle}>
-              <div className="head">
-                <h2>
-                  <StudioIcon name="spark" size={17} />
-                  推荐补测候选（{impact.candidates.length}）
-                </h2>
-              </div>
-              {impact.candidates.length === 0 ? (
-                <div className="sm muted mt8">所有变更文件均已映射到现有测试。</div>
-              ) : (
-                <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                  {impact.candidates.map((path) => (
-                    <div
-                      key={path}
-                      style={{
-                        ...insetBoxStyle,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: 8,
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div className="font-mono sm" style={{ wordBreak: 'break-all' }}>
-                          {path}
-                        </div>
-                        <div className="sm muted">无现有测试依赖此文件，建议补充覆盖测试</div>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn mini primary"
-                        onClick={() =>
-                          navigate(
-                            `/scenarios?repoId=${selectedRepoId}&root=${encodeURIComponent(
-                              selectedRoot,
-                            )}&commitSha=${encodeURIComponent(
-                              targetSha,
-                            )}&change=${encodeURIComponent(path)}`,
-                          )
-                        }
-                      >
-                        去设计补测
-                      </button>
-                    </div>
-                  ))}
+            {conclusion.supplement === 'hidden' ? null : (
+              <section
+                style={{ ...panelCardStyle, marginTop: 0 }}
+                data-testid="git-impact-supplement"
+              >
+                <div className="head">
+                  <h2>
+                    <StudioIcon name="spark" size={17} />
+                    推荐补测候选（
+                    {conclusion.supplement === 'unknown' && impact.candidates.length === 0
+                      ? '—'
+                      : impact.candidates.length}
+                    ）
+                  </h2>
                 </div>
-              )}
-            </section>
+                {impact.candidates.length === 0 ? (
+                  <div className="sm muted mt8">
+                    {conclusion.supplement === 'covered'
+                      ? '所有变更文件均已映射到现有测试。'
+                      : '暂时无法判断是否需要补测。'}
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                    {impact.candidates.map((path) => (
+                      <div
+                        key={path}
+                        style={{
+                          ...insetBoxStyle,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div className="font-mono sm" style={{ wordBreak: 'break-all' }}>
+                            {path}
+                          </div>
+                          <div className="sm muted">无现有测试依赖此文件，建议补充覆盖测试</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn mini primary"
+                          onClick={() =>
+                            navigate(
+                              `/scenarios?repoId=${selectedRepoId}&root=${encodeURIComponent(
+                                selectedRoot,
+                              )}&commitSha=${encodeURIComponent(
+                                targetSha,
+                              )}&change=${encodeURIComponent(path)}`,
+                            )
+                          }
+                        >
+                          去设计补测
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
 
           {/* Selected impacted tests */}
@@ -1112,7 +1221,8 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
             <div className="head">
               <h2>
                 <StudioIcon name="list" size={17} />
-                选中的受影响测试（{impact.tests.length}）
+                {conclusion.kind === 'conservative_full' ? '待执行的全部测试' : '选中的受影响测试'}（
+                {impact.tests.length}）
               </h2>
               <div className="meta font-mono">
                 {impact.root} · {impact.framework}
@@ -1120,7 +1230,11 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
             </div>
             {impact.tests.length === 0 ? (
               <div className="empty">
-                当前变更未命中任何现有测试；如需验证，可在下方人工保守补选测试或设计新用例。
+                {conclusion.kind === 'conservative_full'
+                  ? '当前版本未收录测试用例，请先同步测试代码快照。'
+                  : conclusion.kind === 'no_change'
+                    ? '没有代码变更，因此没有受影响的测试；如需验证，可在下方手动补选。'
+                    : '当前变更未命中任何现有测试；如需验证，可在下方人工保守补选测试或设计新用例。'}
               </div>
             ) : (
               <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
@@ -1201,13 +1315,17 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
               </div>
               {extraCandidates.length === 0 ? (
                 <div className="sm muted">
-                  {rootTests.length === 0
-                    ? '当前快照暂无其他可补选测试'
-                    : '未找到符合筛选条件的额外未命中测试'}
+                  {!activeCatalog
+                    ? '正在加载可补选的测试…'
+                    : !activeCatalog.complete
+                      ? '已加载的用例中没有符合条件的测试'
+                      : activeCatalog.tests.length === 0
+                        ? '当前快照暂无其他可补选测试'
+                        : '未找到符合筛选条件的额外未命中测试'}
                 </div>
               ) : (
                 <div style={{ display: 'grid', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
-                  {extraCandidates.map((entry) => {
+                  {extraCandidates.slice(0, EXTRA_RENDER_LIMIT).map((entry) => {
                     const tid = entry.test_id!;
                     const checked = extraTestIds.includes(tid);
                     return (
@@ -1244,6 +1362,32 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
                   })}
                 </div>
               )}
+              {extraCandidates.length > EXTRA_RENDER_LIMIT ? (
+                <div className="sm muted mt8">
+                  {activeCatalog?.complete ? `共 ${extraCandidates.length} 条，` : ''}仅列出前{' '}
+                  {EXTRA_RENDER_LIMIT} 条，请用搜索缩小范围。
+                </div>
+              ) : null}
+              {activeCatalog && !activeCatalog.complete ? (
+                <div className="row wrap mt8" style={{ gap: 8 }} data-testid="git-catalog-partial">
+                  <span className="sm warn">
+                    用例列表未完整加载，当前只能从已加载的 {activeCatalog.tests.length} 条中补选。
+                  </span>
+                  <button
+                    type="button"
+                    className="btn mini"
+                    onClick={() =>
+                      void loadCatalog(
+                        activeCatalog.repoId,
+                        activeCatalog.root,
+                        activeCatalog.commitSha,
+                      )
+                    }
+                  >
+                    重新加载
+                  </button>
+                </div>
+              ) : null}
             </section>
           ) : null}
         </div>
@@ -1377,7 +1521,9 @@ export function GitRegressionPanel({ initialRepoId = null }: GitRegressionPanelP
                     >
                       {task.selection.reasons.length > 0 ? (
                         <div className="row wrap" style={{ gap: 6 }}>
-                          <span className="sm muted">扩大原因：</span>
+                          <span className="sm muted">
+                            {task.selection.full ? '扩大原因：' : '选取方式：'}
+                          </span>
                           {task.selection.reasons.map((code) => (
                             <span key={code} className={describeExpansionReason(code).cls}>
                               {describeExpansionReason(code).label}

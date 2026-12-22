@@ -1,0 +1,180 @@
+/* 测试结果详情：渲染在 AntD Drawer 内（不在 .cx-app 下），颜色只用 CSS 变量。 */
+.rd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rd-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rd-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.rd-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.rd-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.rd-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--accent-indigo-text);
+}
+
+.rd-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.rd-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rd-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rd-reason {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--fail-border);
+  background: var(--fail-bg);
+}
+
+.rd-reason-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fail-fg);
+}
+
+.rd-reason-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.rd-code {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-primary);
+}
+
+.rd-reason .rd-code {
+  margin-top: 8px;
+}
+
+.rd-compare {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.rd-compare dt {
+  color: var(--text-muted);
+}
+
+.rd-compare dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.rd-folds {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rd-attempt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rd-muted {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rd-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+}
+
+.rd-step--bad {
+  border-color: var(--fail-border);
+  background: var(--fail-bg);
+}
+
+@media (max-width: 560px) {
+  .rd-compare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .rd-compare dd + dt {
+    margin-top: 8px;
+  }
+}
+
+.rd-scene-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rd-scene-item > .rd-muted {
+  flex: none;
+}
+
+.rd-scene-item > :last-child {
+  flex: 1;
+  min-width: 0;
+}

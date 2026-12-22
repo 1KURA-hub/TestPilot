@@ -127,7 +127,6 @@
 .cx-app .seg button,
 .cx-app .tabs button,
 .cx-app .runtrack button,
-.cx-app .tones button,
 .cx-app .cx-flow-step {
   font: inherit;
   color: inherit;
@@ -161,7 +160,7 @@
   cursor: default;
 }
 
-.cx-app :is(.btn, .icon, .link, .navitem, .workspace, .user, .brandMark, .listrow, .switch, .seg button, .tabs button, .tones button):focus-visible {
+.cx-app :is(.btn, .icon, .link, .navitem, .workspace, .user, .brandMark, .listrow, .switch, .seg button, .tabs button):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
@@ -621,16 +620,6 @@
   height: 7px;
 }
 
-.cx-app .user .mono {
-  display: block;
-  color: var(--mut);
-  font-size: 10.5px;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .cx-app #frame {
   margin-left: var(--side);
   min-height: 100vh;
@@ -671,28 +660,18 @@
   font-weight: 300;
 }
 
-.cx-app .vline {
-  height: 18px;
-  width: 1px;
-  background: var(--line);
-  margin: 0 5px;
-}
-
 .cx-app .tool {
   gap: 8px;
   flex-shrink: 0;
-}
-
-.cx-app .tool .quiet {
-  margin-right: 4px;
 }
 
 .cx-app .tool .btn {
   min-height: 33px;
 }
 
-.cx-app .tool .dot {
-  box-shadow: 0 0 0 3px var(--green);
+/* 锚点跳转时避开吸顶的顶部栏 */
+.cx-app #ci-repair {
+  scroll-margin-top: calc(var(--bar) + 12px);
 }
 
 .cx-app .mobile,
@@ -1669,37 +1648,6 @@
   padding: 0;
 }
 
-/* 3-Tone Focus Palette Picker */
-.cx-app .tones {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-.cx-app .tones button {
-  width: 26px;
-  height: 32px;
-  color: var(--swatch);
-  position: relative;
-}
-
-.cx-app .tones button::before {
-  content: "";
-  width: 13px;
-  height: 13px;
-  background: currentColor;
-  border-radius: 50%;
-  transition: box-shadow 0.15s, transform 0.15s;
-}
-
-.cx-app .tones button[aria-pressed="true"]::before {
-  box-shadow: 0 0 0 2px var(--top), 0 0 0 3.5px currentColor;
-}
-
-.cx-app .tones button:hover::before {
-  transform: scale(1.1);
-}
-
 .cx-app .shade {
   display: none;
 }
@@ -1745,9 +1693,6 @@
 }
 
 @media (max-width: 1070px) {
-  .cx-app .top .tool .vline {
-    display: none;
-  }
   .cx-app .metric .num {
     font-size: 38px;
   }
@@ -1847,7 +1792,6 @@
     order: -1;
     width: 100%;
   }
-  .cx-app .tones,
   .cx-app .crumbname,
   .cx-app .crumb-sep-parent {
     display: none;

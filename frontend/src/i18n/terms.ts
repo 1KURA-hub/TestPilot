@@ -39,6 +39,10 @@ export const EXPANSION_REASON_TERMS: TermDict = {
     label: '存在未关联测试的代码变更',
     description: '至少一处变更尚未映射到现有测试用例，建议补测并执行全量。',
   },
+  exact: {
+    label: '手动勾选的用例',
+    description: '由用户在用例列表中勾选，未按变更范围扩大。',
+  },
 };
 
 /** 数据清理策略 */
@@ -172,7 +176,83 @@ export const TRIAGE_CATEGORY_TERMS: TermDict = {
   env_error: { label: '环境异常' },
   timeout: { label: '执行超时' },
   assertion: { label: '断言未通过' },
+  skipped: { label: '已跳过' },
+  code_bug: { label: '疑似产品缺陷' },
+  env_timeout: {
+    label: '环境或网络异常',
+    description: '执行期间出现网络失败、响应过慢或服务不可用，请先确认测试环境。',
+  },
+  script_outdated: { label: '测试脚本需更新' },
+  unexpected: { label: '与预期结果不符' },
   unknown: { label: '待确认原因' },
+};
+
+/** 失败原因（error_type） */
+export const ERROR_TYPE_TERMS: TermDict = {
+  assertion: {
+    label: '断言未通过',
+    description: '实际结果与预期不一致。',
+  },
+  timeout: {
+    label: '执行超时',
+    description: '步骤没有在限定时间内完成。',
+  },
+  conn_error: {
+    label: '无法连接被测服务',
+    description: '请求没有得到响应，请确认被测服务和网络是否可用。',
+  },
+  http_5xx: {
+    label: '服务端返回错误',
+    description: '被测接口返回了 5xx 状态码。',
+  },
+  path_not_found: {
+    label: '响应中缺少预期字段',
+    description: '接口返回内容中找不到用例要检查的字段。',
+  },
+  upstream_failed: {
+    label: '前置步骤失败',
+    description: '依赖的上一步没有成功，本步骤无法继续执行。',
+  },
+  schema_not_found: {
+    label: '找不到接口契约定义',
+    description: '用例引用的接口结构定义不存在或无法解析。',
+  },
+  locator_not_found: {
+    label: '未找到页面元素',
+    description: '页面上没有与用例定位方式匹配的元素，可能是页面改版导致。',
+  },
+  setup: {
+    label: '前置准备失败',
+    description: '用例开始前的准备步骤执行失败。',
+  },
+  teardown: {
+    label: '数据清理失败',
+    description: '用例结束后的清理步骤执行失败。',
+  },
+  environment: {
+    label: '执行异常',
+    description: '用例执行过程中抛出了非断言异常，具体原因请结合错误信息确认。',
+  },
+  unknown: { label: '原因待确认' },
+};
+
+/** 单次执行（重试记录）与步骤状态 */
+export const ATTEMPT_STATUS_TERMS: TermDict = {
+  passed: { label: '通过' },
+  failed: { label: '失败' },
+  broken: { label: '执行异常' },
+  timedOut: { label: '执行超时' },
+  interrupted: { label: '已中断' },
+  skipped: { label: '已跳过' },
+  unknown: { label: '未知' },
+};
+
+/** 用例场景分类 */
+export const CASE_CATEGORY_TERMS: TermDict = {
+  positive: { label: '正常流程' },
+  boundary: { label: '边界测试' },
+  negative: { label: '异常场景' },
+  auth: { label: '权限校验' },
 };
 
 /** 场景设计审核状态 */

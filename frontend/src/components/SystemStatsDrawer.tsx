@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { createApiClient, type ApiSchemas } from '../api/client';
 import { useSession } from '../contexts/SessionContext';
+import { MetaList } from './ui';
 
 type Health = ApiSchemas['Health'];
 type Stats = ApiSchemas['Stats'];
@@ -45,6 +46,12 @@ function formatTokens(count: number): string {
 function formatUpdatedAt(date: Date | null): string {
   if (!date) return '--';
   return date.toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function formatExpiry(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false });
 }
 
 export function SystemStatsDrawer({ open, onClose }: SystemStatsDrawerProps) {
@@ -171,6 +178,26 @@ export function SystemStatsDrawer({ open, onClose }: SystemStatsDrawerProps) {
             </Space>
           )}
         </Card>
+
+        {session && !session.readonly ? (
+          <Card size="small" title="当前项目与配额">
+            <MetaList
+              dense
+              items={[
+                {
+                  label: '项目编号',
+                  value: session.sandbox_id ? (
+                    <span data-testid="sandbox-id">{session.sandbox_id}</span>
+                  ) : null,
+                  mono: true,
+                },
+                { label: 'AI 剩余次数', value: session.quota.ai_remaining },
+                { label: '运行剩余次数', value: session.quota.runs_remaining },
+                { label: '到期时间', value: formatExpiry(session.expires_at) },
+              ]}
+            />
+          </Card>
+        ) : null}
 
         {!session ? (
           <Card size="small" title="实时调度与配额监控">

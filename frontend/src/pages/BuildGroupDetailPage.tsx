@@ -21,6 +21,7 @@ import {
 import { PUBLICATION_STATUS_META } from '../components/generations/publicationUtils';
 import { parseRepairScope } from '../components/repairUtils';
 import { ResultDetailDrawer } from '../components/ResultDetailDrawer';
+import { pickResultHeals } from '../components/resultDetail/resultDetailUtils';
 import { StudioIcon } from '../components/StudioIcon';
 import { useSession } from '../contexts/SessionContext';
 
@@ -1120,6 +1121,13 @@ export function BuildGroupDetailPage() {
         runId={drawerRunId}
         resultId={drawerResultId}
         ciFiles={drawerRunId !== null ? jobReports[drawerRunId]?.ci?.files : undefined}
+        repairs={drawerRunId !== null ? jobReports[drawerRunId]?.repairs : undefined}
+        heals={pickResultHeals(drawerRunId !== null ? jobReports[drawerRunId] : null, drawerResultId)}
+        onViewRepairs={
+          drawerRunId !== null && jobReports[drawerRunId]?.ci
+            ? () => navigate(`/runs/${drawerRunId}/report?groupId=${groupId}#ci-repair`)
+            : undefined
+        }
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
       />

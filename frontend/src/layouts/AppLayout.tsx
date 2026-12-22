@@ -1,13 +1,15 @@
 import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { Input, Modal, Popover, Tooltip } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CreateProjectModal, LoginModal } from '../components/AuthProjectModals';
+import { PreferencesModal } from '../components/PreferencesModal';
 import { StudioIcon, StudioLogo, type StudioIconName } from '../components/StudioIcon';
 import { SystemStatsDrawer } from '../components/SystemStatsDrawer';
+import { StatusBadge } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
 import { HOME_PATH } from '../config/routes';
-import { useThemeMode, type AccentTone } from '../contexts/ThemeContext';
+import { useThemeMode } from '../contexts/ThemeContext';
 
 const REPORT_PATH_REGEX = /^\/runs\/([^/]+)\/report$/;
 const BUILD_GROUP_PATH_REGEX = /^\/build-groups\/([^/]+)$/;
@@ -61,19 +63,6 @@ const PAGE_LABELS: Record<string, string> = {
   '/settings': '项目设置',
 };
 
-const TONE_OPTIONS: Array<{ key: AccentTone; label: string; cssVar: string }> = [
-  { key: 'sea', label: '海蓝', cssVar: 'var(--sea)' },
-  { key: 'petrol', label: '深青', cssVar: 'var(--petrol)' },
-  { key: 'graphite', label: '石墨灰', cssVar: 'var(--graphite)' },
-];
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '--';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', { hour12: false });
-}
-
 export function AppLayout() {
   const [compact, setCompact] = useState(false);
   const [openMenu, setOpenMenu] = useState(false);
@@ -81,7 +70,9 @@ export function AppLayout() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState<'top' | 'side' | null>(null);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const userMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [createProjOpen, setCreateProjOpen] = useState(false);
 
@@ -99,7 +90,7 @@ export function AppLayout() {
     selectProject,
     logout,
   } = useSession();
-  const { isDark, tone, setTone, toggleTheme } = useThemeMode();
+  const { isDark, toggleTheme } = useThemeMode();
 
   const pid = session?.project_id ?? null;
 
@@ -113,7 +104,7 @@ export function AppLayout() {
       if (event.key === 'Escape') {
         setOpenMenu(false);
         setSwitcherOpen(false);
-        setUserMenuOpen(false);
+        setUserMenuOpen(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -159,7 +150,7 @@ export function AppLayout() {
 
   const projectDisplayName =
     currentProject?.name ??
-    (needsProject ? '尚未创建项目' : session ? '项目工作台' : '未登录');
+    (needsProject ? '尚未创建项目' : session ? '项目工作台' : loading ? '加载中…' : '未登录');
 
   const filteredQuickItems = useMemo(() => {
     const q = quickQuery.trim().toLowerCase();
@@ -170,14 +161,6 @@ export function AppLayout() {
     setOpenMenu(false);
     setQuickOpen(false);
     navigate(path);
-  };
-
-  const handleRunSuiteClick = () => {
-    if (!session || isReadOnly) {
-      setLoginOpen(true);
-      return;
-    }
-    navigate('/regression');
   };
 
   const switcherContent = (
@@ -314,12 +297,18 @@ export function AppLayout() {
     </div>
   );
 
+  // 菜单项随菜单一起隐藏，先把焦点还给菜单按钮，随后打开的弹层关闭时才能正确归还焦点。
+  const closeUserMenu = () => {
+    setUserMenuOpen(null);
+    userMenuTriggerRef.current?.focus();
+  };
+
   const userMenuContent = (
     <div style={{ width: 200 }}>
       <button
         type="button"
         onClick={() => {
-          setUserMenuOpen(false);
+          closeUserMenu();
           setLoginOpen(true);
         }}
         style={{
@@ -342,7 +331,7 @@ export function AppLayout() {
       <button
         type="button"
         onClick={() => {
-          setUserMenuOpen(false);
+          closeUserMenu();
           setStatsOpen(true);
         }}
         style={{
@@ -362,13 +351,36 @@ export function AppLayout() {
         <StudioIcon name="pulse" size={14} />
         <span>服务状态与配额</span>
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          closeUserMenu();
+          setPrefsOpen(true);
+        }}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '7px 8px',
+          borderRadius: 6,
+          border: 'none',
+          background: 'transparent',
+          color: 'var(--text-primary)',
+          cursor: 'pointer',
+          fontSize: 13,
+        }}
+      >
+        <StudioIcon name="settings" size={14} />
+        <span>偏好设置</span>
+      </button>
       {session && !isReadOnly ? (
         <>
           <div style={{ height: 1, background: 'var(--border-subtle)', margin: '6px 0' }} />
           <button
             type="button"
             onClick={() => {
-              setUserMenuOpen(false);
+              setUserMenuOpen(null);
               void logout();
             }}
             style={{
@@ -392,6 +404,22 @@ export function AppLayout() {
       ) : null}
     </div>
   );
+
+  const signedIn = Boolean(session) && !isReadOnly;
+  const identityName = isReadOnly
+    ? '只读访客'
+    : session
+      ? session.user.username
+      : loading
+        ? '加载中…'
+        : '未登录';
+  const identityInitial = isReadOnly
+    ? '访'
+    : session
+      ? session.user.username.slice(0, 1).toUpperCase()
+      : loading
+        ? '…'
+        : '?';
 
   const shellClass = [
     'cx-app',
@@ -485,8 +513,8 @@ export function AppLayout() {
           </button>
 
           <Popover
-            open={userMenuOpen}
-            onOpenChange={setUserMenuOpen}
+            open={userMenuOpen === 'side'}
+            onOpenChange={(open) => setUserMenuOpen(open ? 'side' : null)}
             trigger="click"
             placement="topLeft"
             content={userMenuContent}
@@ -495,23 +523,15 @@ export function AppLayout() {
               type="button"
               className="user row"
               aria-label="账号与服务"
+              aria-haspopup="true"
+              aria-expanded={userMenuOpen === 'side'}
+              onClick={(event) => {
+                userMenuTriggerRef.current = event.currentTarget;
+              }}
             >
-              <span className={`avatar${session && !isReadOnly ? ' online' : ''}`}>
-                {isReadOnly ? '访' : session ? session.user.username.slice(0, 1).toUpperCase() : '?'}
-              </span>
-              <span style={{ overflow: 'hidden' }}>
-                <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {isReadOnly ? '只读访客' : session ? session.user.username : '未登录'}
-                </span>
-                <span className="mono">
-                  {isReadOnly
-                    ? '点击登录管理'
-                    : session
-                      ? isGuest
-                        ? '免登录模式'
-                        : `${projects.length} 个项目`
-                      : '点击登录'}
-                </span>
+              <span className={`avatar${signedIn ? ' online' : ''}`}>{identityInitial}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {identityName}
               </span>
             </button>
           </Popover>
@@ -562,70 +582,7 @@ export function AppLayout() {
           </div>
 
           <div className="tool">
-            {loading || creating ? (
-              <span className="aitp-sandbox-pill quiet sm sub">
-                <i className="dot" />
-                <span>准备数据中...</span>
-              </span>
-            ) : isReadOnly ? (
-              <span className="row" style={{ gap: 8 }}>
-                <span className="aitp-sandbox-pill quiet sm sub">
-                  <i className="dot ok" />
-                  <span>只读浏览</span>
-                </span>
-                <a className="quiet sm sub aitp-hide-md" href="/aitp?view=demo">
-                  评测报告
-                </a>
-              </span>
-            ) : session ? (
-              <span className="aitp-sandbox-pill row gap6" style={{ gap: 6 }}>
-                <Tooltip
-                  title={`项目编号：${session.sandbox_id ?? '—'} · AI 剩余 ${session.quota.ai_remaining} · 运行剩余 ${session.quota.runs_remaining}${session.expires_at ? ` · 到期：${formatDateTime(session.expires_at)}` : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="quiet sm sub"
-                    onClick={() => setStatsOpen(true)}
-                  >
-                    <i className="dot ok" />
-                    <span>已连接</span>
-                    {session.sandbox_id ? (
-                      <span
-                        className="font-mono aitp-hide-md"
-                        style={{ color: 'var(--mut)', fontSize: 11.5 }}
-                      >
-                        {session.sandbox_id}
-                      </span>
-                    ) : null}
-                  </button>
-                </Tooltip>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="aitp-sandbox-pill quiet sm sub"
-                onClick={() => setLoginOpen(true)}
-              >
-                <StudioIcon name="user" size={13} />
-                <span>登录账号</span>
-              </button>
-            )}
-
-            <div className="vline" />
-
-            <div className="tones" role="group" aria-label="重点色">
-              {TONE_OPTIONS.map((item) => (
-                <Tooltip key={item.key} title={item.label}>
-                  <button
-                    type="button"
-                    aria-label={item.label}
-                    aria-pressed={tone === item.key}
-                    style={{ color: item.cssVar }}
-                    onClick={() => setTone(item.key)}
-                  />
-                </Tooltip>
-              ))}
-            </div>
+            {isReadOnly ? <StatusBadge compact status="neutral" label="只读模式" /> : null}
 
             <Tooltip title={isDark ? '切换浅色' : '切换深色'}>
               <button
@@ -638,54 +595,36 @@ export function AppLayout() {
               </button>
             </Tooltip>
 
-            <button
-              type="button"
-              className="btn primary"
-              disabled={creating || needsProject}
-              onClick={handleRunSuiteClick}
-            >
-              <StudioIcon name={session && !isReadOnly ? 'play' : 'user'} size={15} />
-              {session && !isReadOnly ? '运行回归' : '登录账号'}
-            </button>
+            {signedIn ? (
+              <Popover
+                open={userMenuOpen === 'top'}
+                onOpenChange={(open) => setUserMenuOpen(open ? 'top' : null)}
+                trigger="click"
+                placement="bottomRight"
+                content={userMenuContent}
+                getPopupContainer={(node) => node.parentElement ?? document.body}
+              >
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label="账号菜单"
+                  aria-haspopup="true"
+                  aria-expanded={userMenuOpen === 'top'}
+                  title={identityName}
+                  onClick={(event) => {
+                    userMenuTriggerRef.current = event.currentTarget;
+                  }}
+                >
+                  <StudioIcon name="user" size={17} />
+                </button>
+              </Popover>
+            ) : loading || creating ? null : (
+              <button type="button" className="btn" onClick={() => setLoginOpen(true)}>
+                登录
+              </button>
+            )}
           </div>
         </header>
-
-        {isReadOnly ? (
-          <div
-            role="status"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 10,
-              padding: '8px 20px',
-              fontSize: 12.5,
-              background: 'var(--bg-card)',
-              borderBottom: '1px solid var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <span className="row wrap" style={{ gap: 8 }}>
-              <StudioIcon name="info" size={14} />
-              <span>
-                当前以只读模式浏览 <b style={{ color: 'var(--text-primary)' }}>{projectDisplayName}</b> 真实项目（构建报告、Git 用例、工程符号与回归选集）
-              </span>
-            </span>
-            <span className="row wrap" style={{ gap: 12 }}>
-              <a className="link accent sm" href="/aitp?view=demo">
-                查看四链路云端评测报告
-              </a>
-              <button
-                type="button"
-                className="btn mini primary"
-                onClick={() => setLoginOpen(true)}
-              >
-                登录管理
-              </button>
-            </span>
-          </div>
-        ) : null}
 
         {session?.llm_mode === 'cache_only' ? (
           <div className="aitp-cache-only-banner" role="status">
@@ -777,6 +716,7 @@ export function AppLayout() {
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
       <CreateProjectModal open={createProjOpen} onClose={() => setCreateProjOpen(false)} />
       <SystemStatsDrawer open={statsOpen} onClose={() => setStatsOpen(false)} />
+      <PreferencesModal open={prefsOpen} onClose={() => setPrefsOpen(false)} />
     </div>
   );
 }

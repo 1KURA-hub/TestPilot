@@ -1151,9 +1151,9 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
     await page.getByLabel('自定义基线 SHA').fill('0'.repeat(40));
     await page.getByRole('button', { name: '分析变更影响' }).click();
     await expect(page.getByTestId('git-impact-expansion-alert')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('缺少基线快照').first()).toBeVisible();
-    await expect(page.getByText('存在动态或待核查依赖').first()).toBeVisible();
-    await expect(page.getByText('依赖图过期或有告警').first()).toBeVisible();
+    await expect(page.getByText('缺少可用的对比版本').first()).toBeVisible();
+    await expect(page.getByText('部分依赖关系无法确认').first()).toBeVisible();
+    await expect(page.getByText('依赖关系待更新').first()).toBeVisible();
 
     // Verify Dark default & Light toggle
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -1455,7 +1455,7 @@ test.describe('V4-8 Project Integration, PO Scoped Repair & Git Change Regressio
     const shaNew = 'b'.repeat(40);
 
     await page.goto('/settings');
-    await page.getByRole('button', { name: /登录正式账号|登录账号/ }).first().click();
+    await page.getByRole('button', { name: /^登录$|登录正式账号|登录账号/ }).first().click();
     const loginModal = page.locator('.ant-modal').filter({ hasText: '登录 TestPilot AI' });
     await loginModal.getByPlaceholder('输入正式账号用户名').fill(USERNAME);
     await loginModal.getByPlaceholder('输入密码').fill(PASSWORD);
