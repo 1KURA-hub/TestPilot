@@ -41,12 +41,12 @@ export function ScenarioCaseList({
             </div>
           </div>
           <div className="ds-row" style={{ flexWrap: 'nowrap' }}>
-            {item.stale ? <StatusBadge compact status="flaky_passed" label="版本已更新" /> : null}
             <StatusBadge
               compact
               status={SCENARIO_STATUS_KIND[item.status]}
               label={translateTerm(SCENARIO_STATUS_TERMS, item.status)}
             />
+            {item.stale ? <StatusBadge compact status="flaky_passed" label="版本已更新" /> : null}
             {onRemove ? (
               <ActionButton
                 variant="icon"

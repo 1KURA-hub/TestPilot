@@ -1,9 +1,10 @@
 import { Alert } from 'antd';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import '../scenarios/design.css';
+import { repoSyncsPath } from '../../config/routes';
 import { SymbolDetailDrawer } from '../SymbolDetailDrawer';
 import { ActionButton, EmptyState } from '../ui';
+import type { SyncProgress } from './gitRegressionUtils';
 import './regression.css';
 import { RegressionConclusion } from './RegressionConclusion';
 import { RegressionTaskHistory } from './RegressionTaskHistory';
@@ -11,6 +12,19 @@ import { RegressionTechDetails } from './RegressionTechDetails';
 import { RegressionTestList } from './RegressionTestList';
 import { RegressionVersions } from './RegressionVersions';
 import { useRegression } from './useRegression';
+
+/** 测试目录没有可用版本的原因，以最近一次同步的真实状态为准。访客不能运行工作流，只说明现状。 */
+function describeNoVersion(last: SyncProgress | undefined, readOnly: boolean): string {
+  if (last?.status === 'pending') return '最近一次同步还在进行中，完成后请刷新页面。';
+  if (last) {
+    return readOnly
+      ? '最近一次同步没有成功。'
+      : '最近一次同步没有成功，请在仓库 CI 中查看同步工作流的日志，处理后重新运行。';
+  }
+  return readOnly
+    ? '仓库 CI 完成同步后，这里会显示变更分析。'
+    : '请先在仓库 CI 中运行同步工作流，完成后就可以分析代码变更。';
+}
 
 export function GitRegressionPanel({ initialRepoId = null }: { initialRepoId?: number | null }) {
   const navigate = useNavigate();
@@ -23,7 +37,8 @@ export function GitRegressionPanel({ initialRepoId = null }: { initialRepoId?: n
   const { pid, repos, reposError, repo, syncs, syncsError, analysis, analysisError, conclusion, tasks } =
     regression;
 
-  if (pid === null) return <div className="empty">请先创建或选择一个项目</div>;
+  // 没有项目时由外层布局引导创建
+  if (pid === null) return null;
   if (reposError) {
     return (
       <Alert
@@ -35,7 +50,13 @@ export function GitRegressionPanel({ initialRepoId = null }: { initialRepoId?: n
       />
     );
   }
-  if (repos === null) return <div className="empty">正在加载仓库…</div>;
+  if (repos === null) {
+    return (
+      <p className="ds-hint" role="status">
+        正在加载仓库…
+      </p>
+    );
+  }
   if (repos.length === 0) {
     return (
       <EmptyState
@@ -43,7 +64,7 @@ export function GitRegressionPanel({ initialRepoId = null }: { initialRepoId?: n
         reason="接入仓库并完成一次同步后，就可以按代码变更推荐用例。"
         readOnly={regression.isReadOnly}
         action={
-          <ActionButton variant="primary" onClick={() => navigate('/settings')}>
+          <ActionButton variant="primary" onClick={() => navigate(repoSyncsPath(null))}>
             前往项目设置 → 仓库接入
           </ActionButton>
         }
@@ -80,33 +101,35 @@ export function GitRegressionPanel({ initialRepoId = null }: { initialRepoId?: n
     }
     if (regression.outdated && !regression.analyzing) {
       return (
-        <div className="empty" data-testid="git-impact-stale">
+        <p className="ds-hint" role="status" data-testid="git-impact-stale">
           {regression.baselineValid
             ? '对比版本已更改，请点击「重新分析」更新结论。'
             : '请先填写完整的基线提交号，再点击「重新分析」。'}
-        </div>
+        </p>
       );
     }
     if (!analysis || !conclusion || regression.outdated) {
       const waiting = regression.analyzing || syncs === null || tasks === null;
-      if (waiting) return <div className="empty">正在分析代码变更…</div>;
-      if (!regression.root) {
+      if (waiting) {
         return (
-          <EmptyState title="仓库中没有识别到测试目录" reason="请在项目设置中检查仓库的测试目录配置。" />
+          <p className="ds-hint" role="status">
+            正在分析代码变更…
+          </p>
         );
       }
-      // 有同步记录但都不可用时，说明最近一次同步的真实状态
+      if (!regression.root) {
+        return (
+          <EmptyState
+            title="仓库中没有识别到测试目录"
+            reason={regression.isReadOnly ? undefined : '请在项目设置中检查仓库的测试目录配置。'}
+          />
+        );
+      }
       const last = syncs?.[0];
       return (
         <EmptyState
           title={last ? '这个测试目录还没有可用的版本' : '这个测试目录还没有同步过代码'}
-          reason={
-            !last
-              ? '请先在仓库 CI 中运行同步工作流，完成后就可以分析代码变更。'
-              : last.status === 'pending'
-                ? '最近一次同步还在进行中，完成后请刷新页面。'
-                : '最近一次同步没有成功，请在仓库 CI 中查看同步工作流的日志，处理后重新运行。'
-          }
+          reason={describeNoVersion(last, regression.isReadOnly)}
         />
       );
     }

@@ -1,0 +1,172 @@
+/* 工作台：标题、列表与提示沿用 ds-*，这里只有指标、快捷操作和任务表格 */
+
+.wb-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px 28px;
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.wb-metrics dt {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.wb-metric-value {
+  margin: 2px 0;
+  color: var(--text-primary);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.wb-metric-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.wb-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 22px 28px;
+}
+
+.wb-attention-item .btn {
+  flex: none;
+}
+
+.wb-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-quick-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.wb-quick-link:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.wb-quick-link .ico {
+  margin-top: 2px;
+  color: var(--accent-indigo-text);
+}
+
+.wb-quick-link span {
+  display: block;
+}
+
+.wb-table {
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-collapse: separate;
+  border-radius: 10px;
+  border-spacing: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-table th {
+  padding: 10px 14px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.wb-th-help {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.wb-table td {
+  height: 46px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.wb-table tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+.wb-cell-name {
+  width: 40%;
+  overflow-wrap: anywhere;
+}
+
+.wb-cell-name a {
+  margin-right: 10px;
+  font-size: 14px;
+}
+
+.wb-count {
+  margin-left: 8px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 760px) {
+  .wb-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wb-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .wb-table,
+  .wb-table tbody {
+    display: block;
+  }
+
+  .wb-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 12px 14px;
+  }
+
+  .wb-table tbody tr + tr {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .wb-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .wb-table .wb-cell-name {
+    flex: 1 0 100%;
+  }
+
+  .wb-table td[data-label]::before {
+    margin-right: 6px;
+    color: var(--text-muted);
+    content: attr(data-label);
+  }
+}

@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '../../api/client';
 import { extractScenarioApiError, readApiErrorMessage } from '../scenarios/scenarioUtils';
+import type { StatusKind, StatusView } from '../ui/StatusBadge';
 
 export type GenerationAvailability = ApiSchemas['Availability'];
 export type GenerationDetail = ApiSchemas['app__api__v1__generations__Detail'];
@@ -17,12 +18,6 @@ export type NativeIntent = ApiSchemas['NativeIntent'];
 export type ApprovedNative = ApiSchemas['ApprovedNative'];
 export type GenerationStart = ApiSchemas['Start'];
 export type GenerationRetry = ApiSchemas['Retry'];
-
-export function isPytestNativeIntent(
-  intent: ApprovedNative['intent'] | null | undefined,
-): intent is NativeIntent {
-  return Boolean(intent && 'expected_status' in intent && 'client' in intent);
-}
 
 export function isPlaywrightNativeIntent(
   intent: ApprovedNative['intent'] | null | undefined,
@@ -85,7 +80,10 @@ export function extractGenerationApiError(
   fallback: string,
   reasons: Record<string, { label: string }> = AVAILABILITY_REASON_META,
 ): string {
-  const codes = (readApiErrorMessage(payload) ?? '').split(',').map((item) => item.trim());
+  // 后端可能重复返回同一个条件
+  const codes = [
+    ...new Set((readApiErrorMessage(payload) ?? '').split(',').map((item) => item.trim())),
+  ];
   return codes.every((code) => code in reasons)
     ? codes.map((code) => reasons[code].label).join('；')
     : extractScenarioApiError(payload, fallback);
@@ -100,16 +98,22 @@ export function getVerifyState(status: AttemptStatus): VerifyState {
   return ATTEMPT_STATUS_META[status].active ? 'running' : 'failed';
 }
 
+export const VERIFY_STATE_KIND: Record<VerifyState, StatusKind> = {
+  waiting: 'neutral',
+  running: 'running',
+  passed: 'passed',
+  failed: 'failed',
+};
+
 export const UI_BLOCKER_META: Record<UIBlocker, { label: string; detail: string }> = {
   binding: {
-    label: 'PO / 组件 / 自定义入口绑定阻断',
+    label: '没有找到唯一匹配的测试封装',
     detail:
-      '目标提交下的自定义 test 入口、页面对象 PO、组合组件、公开动作或关联回归测试绑定未通过复核（可能存在同名歧义、重复标题、符号变更或缺少公开动作）。请人工核查工程索引，不绕过 PO 手写定位器。',
+      '测试入口、页面对象、组件、页面操作或关联测试与授权时不一致，可能是重名、改名或缺少公开方法。',
   },
   missing_residue_probe: {
     label: '缺少服务端残留校验探针',
-    detail:
-      '当前 UI 场景启用了数据跟踪清理（track），但 CI 运行器未提供服务端残留核验探针，无法证明测试写入的资源已从服务端消失，已阻断继续执行与发布。',
+    detail: '这条测试会写入数据，但 CI 没有提供检查服务端残留的方法，无法确认数据已清理，因此停止执行。',
   },
 };
 
@@ -119,33 +123,33 @@ export const UI_FAILURE_STEP_META: Record<
 > = {
   preview: {
     label: '预览环境启动失败',
-    scenarioStep: '前置环境 · 独立预览服务',
-    desc: '独立预览环境或 webServer 未能正常启动，尚未进入场景页面操作与业务断言，不属于产品断言缺陷。',
+    scenarioStep: '前置环境 · 预览服务',
+    desc: '预览服务没有正常启动，还没有进入页面操作和结果检查，不能说明产品有缺陷。',
   },
   collection: {
     label: '测试收集失败',
-    scenarioStep: '测试发现 · 目标文件与标题',
-    desc: 'Playwright 未精确收集到唯一的目标测试标题，或存在重复标题/收集错误。',
+    scenarioStep: '测试收集 · 目标文件',
+    desc: '没有准确找到新增的测试，可能是标题重复或文件无法加载。',
   },
   action: {
     label: '页面操作失败',
-    scenarioStep: '场景操作 · PO / 组件方法',
-    desc: '执行页面交互动作时失败（可能是定位器变化、超时、前置状态或 PO 方法异常）。',
+    scenarioStep: '场景操作 · 页面操作',
+    desc: '执行页面操作时失败，可能是元素定位变化、等待超时或前置状态不对。',
   },
   assertion: {
-    label: '期望断言失败',
-    scenarioStep: '场景期望 · 业务结果校验',
-    desc: '已审核的业务结果断言未通过，请保留现场证据并核查被测产品或预期依据。',
+    label: '断言失败',
+    scenarioStep: '场景期望 · 结果检查',
+    desc: '实际结果与已审核的预期不一致。',
   },
   cleanup: {
     label: '数据清理失败',
-    scenarioStep: '数据清理 · 资源回收与残留校验',
-    desc: 'UI 写入资源未完成跟踪清理或服务端仍检测到残留，发布已阻断。',
+    scenarioStep: '数据清理 · 残留检查',
+    desc: '测试写入的数据没有全部清理，或服务端仍有残留。',
   },
   runner: {
-    label: 'Runner 执行异常',
-    scenarioStep: 'CI Runner · 隔离执行环境',
-    desc: '受控 Runner 或 Playwright 报告解析过程发生异常、中断或非零重试。',
+    label: '执行出错',
+    scenarioStep: 'CI 执行过程',
+    desc: '这个阶段没有得到有效结果，可能是执行超时、执行环境异常或报告无法读取。',
   },
 };
 
@@ -174,7 +178,7 @@ export function getPrivateScreenshotLinkState(
     return {
       state: 'expired_lease',
       label: '私有截图链接已过期',
-      detail: 'Runner 租约已过期失效，关联私有截图链接不可访问，仅保留 SHA-256 指纹供审计。请重新验证以获取新截图。',
+      detail: '这次验证已超时，截图无法打开，只保留校验值。',
     };
   }
   const createdMs = new Date(attempt.created_at).getTime();
@@ -183,29 +187,63 @@ export function getPrivateScreenshotLinkState(
     return {
       state: 'expired_retention',
       label: '私有截图链接已过期',
-      detail: `该次验证已超过 ${PRIVATE_ARTIFACT_RETENTION_DAYS} 天 CI 私有制品保留期，私有截图链接已过期。仅保留 SHA-256 指纹用于审计；如需查看最新现场截图，请重新执行验证。`,
+      detail: `CI 默认只保留截图 ${PRIVATE_ARTIFACT_RETENTION_DAYS} 天，现在只剩校验值。`,
     };
   }
   if (!safeReportUrl) {
     return {
       state: 'missing_link',
       label: '私有截图链接已过期',
-      detail: '关联的 GitHub Actions 私有制品链接已失效或不可用，仅保留截图 SHA-256 指纹。请核查仓库制品保留策略或重新触发验证。',
+      detail: '这次验证没有可用的 CI 运行链接，只保留截图的校验值。',
     };
   }
   return {
     state: 'valid',
     label: '私有制品可访问',
-    detail: `截图保存在受控 GitHub Actions 私有制品中（需仓库访问权限，默认保留 ${PRIVATE_ARTIFACT_RETENTION_DAYS} 天），平台不公开托管截图原图。`,
+    detail: `截图保存在仓库的 CI 中，默认保留 ${PRIVATE_ARTIFACT_RETENTION_DAYS} 天，需要仓库权限才能查看。`,
   };
 }
 
 export interface UiStepMapping {
-  title: string;
   phaseLabel: string;
+  outcome: StatusView;
   scenarioStep: string;
   stepDetail: string;
-  symbols: Array<{ role: string; sid: string; label: string }>;
+  symbols: Array<{ role: string; sid: string }>;
+}
+
+function describeUiPhase(uiResult: UIResult, index: number, allUi: UIResult[]): string {
+  switch (uiResult.phase) {
+    case 'collecting':
+      return '测试收集';
+    case 'validating':
+      return `第 ${allUi.slice(0, index + 1).filter((item) => item.phase === 'validating').length} 次验证`;
+    case 'regression':
+      return '关联流程回归';
+    case 'counterexample':
+      return '反例验证';
+  }
+}
+
+/** 反例验证要求测试在结果检查处失败，才能证明它能发现故障；没有失败反而是问题。 */
+/** CI 没有收集到测试且退出码非 0 时一律记为 preview；收集阶段不启动预览服务，实际是文件无法加载 */
+const uiFailureStep = ({ phase, failure_step: step }: UIResult) =>
+  phase === 'collecting' && step === 'preview' ? 'collection' : step;
+
+function describeUiOutcome(ui: UIResult): StatusView {
+  const { phase } = ui;
+  const step = uiFailureStep(ui);
+  if (phase === 'counterexample') {
+    if (step === 'assertion') return { kind: 'passed', label: '按预期检出失败' };
+    if (!step) return { kind: 'failed', label: '没有检出失败' };
+  }
+  // CI 只识别新测试的断言，已有测试不论因为什么失败都记为 action
+  if (phase === 'regression' && step === 'action') {
+    return { kind: 'failed', label: '已有测试没有通过' };
+  }
+  return step
+    ? { kind: 'failed', label: UI_FAILURE_STEP_META[step].label }
+    : { kind: 'passed', label: '通过' };
 }
 
 export function mapUiResultToScenarioStep(
@@ -213,153 +251,110 @@ export function mapUiResultToScenarioStep(
   index: number,
   allUi: UIResult[],
   detail: GenerationDetail,
-  symbolNameMap: Map<string, string>,
 ): UiStepMapping {
-  const approvedIntent = isPlaywrightNativeIntent(detail.approval.evidence.native?.intent)
-    ? detail.approval.evidence.native.intent
-    : null;
+  const native = detail.approval.evidence.native?.intent;
+  const intent = isPlaywrightNativeIntent(native) ? native : null;
   const design = detail.approval.evidence.design;
+  const expectation = design?.expectations?.[0];
 
-  const validatingIdx =
-    uiResult.phase === 'validating'
-      ? allUi.slice(0, index + 1).filter((item) => item.phase === 'validating').length
-      : 0;
+  const symbols = (...items: Array<[string, string | null | undefined]>) =>
+    items.flatMap(([role, sid]) => (sid ? [{ role, sid }] : []));
+  const actionSymbols = symbols(
+    ['页面对象', intent?.page],
+    ['组件字段', intent?.field],
+    ['页面组件', intent?.component],
+    ['页面操作', intent?.method],
+  );
 
-  const phaseLabel =
-    uiResult.phase === 'collecting'
-      ? '测试收集 (--list)'
-      : uiResult.phase === 'validating'
-        ? `第 ${validatingIdx} 次验证`
-        : uiResult.phase === 'regression'
-          ? '关联流程回归'
-          : '反例验证';
-
-  const nameOf = (sid: string) => symbolNameMap.get(sid) ?? formatShortHash(sid);
-
-  const actionSymbols: Array<{ role: string; sid: string; label: string }> = approvedIntent
-    ? [
-        { role: 'PO', sid: approvedIntent.page, label: nameOf(approvedIntent.page) },
-        ...(approvedIntent.field
-          ? [{ role: '字段', sid: approvedIntent.field, label: nameOf(approvedIntent.field) }]
-          : []),
-        ...(approvedIntent.component
-          ? [{ role: '组件', sid: approvedIntent.component, label: nameOf(approvedIntent.component) }]
-          : []),
-        { role: '动作', sid: approvedIntent.method, label: nameOf(approvedIntent.method) },
-      ]
-    : [];
-
-  const cleanupSymbols: Array<{ role: string; sid: string; label: string }> =
-    approvedIntent?.data_fixture && approvedIntent?.track
-      ? [
-          {
-            role: '数据助手',
-            sid: approvedIntent.data_fixture,
-            label: nameOf(approvedIntent.data_fixture),
-          },
-          { role: '跟踪清理', sid: approvedIntent.track, label: nameOf(approvedIntent.track) },
-        ]
-      : [];
-
-  const step = uiResult.failure_step;
-  if (step === 'preview') {
-    return {
-      title: `${phaseLabel} · ${UI_FAILURE_STEP_META.preview.label}`,
-      phaseLabel,
-      scenarioStep: UI_FAILURE_STEP_META.preview.scenarioStep,
-      stepDetail: `测试根 ${detail.request.root} 的独立预览环境启动失败，未进入页面操作或断言。`,
-      symbols: [],
-    };
-  }
-  if (step === 'collection') {
-    return {
-      title: `${phaseLabel} · ${UI_FAILURE_STEP_META.collection.label}`,
-      phaseLabel,
-      scenarioStep: UI_FAILURE_STEP_META.collection.scenarioStep,
-      stepDetail: `目标文件 ${detail.request.target_path}`,
-      symbols: approvedIntent
-        ? [{ role: '入口', sid: approvedIntent.entry, label: nameOf(approvedIntent.entry) }]
-        : [],
-    };
-  }
-  if (step === 'action') {
-    const ops = [design?.operation, design?.condition, design?.partition].filter(Boolean).join(' · ');
-    return {
-      title: `${phaseLabel} · ${UI_FAILURE_STEP_META.action.label}`,
-      phaseLabel,
-      scenarioStep: design?.operation ? `场景操作：${design.operation}` : UI_FAILURE_STEP_META.action.scenarioStep,
-      stepDetail: ops || '对应页面对象 PO / 组件调用步骤',
-      symbols: actionSymbols,
-    };
-  }
-  if (step === 'assertion') {
-    const exp = design?.expectations?.[0];
-    return {
-      title: `${phaseLabel} · ${UI_FAILURE_STEP_META.assertion.label}`,
-      phaseLabel,
-      scenarioStep: exp ? `场景期望：${exp.expected}` : UI_FAILURE_STEP_META.assertion.scenarioStep,
-      stepDetail: exp ? `期望依据来源：${exp.source}` : '对应已审核的期望断言步骤',
-      symbols: actionSymbols.slice(-1),
-    };
-  }
-  if (step === 'cleanup') {
-    return {
-      title: `${phaseLabel} · ${UI_FAILURE_STEP_META.cleanup.label}`,
-      phaseLabel,
-      scenarioStep: design?.cleanup ? `数据清理：${design.cleanup}` : UI_FAILURE_STEP_META.cleanup.scenarioStep,
-      stepDetail: '对应数据跟踪清理与服务端残留检查步骤',
-      symbols: cleanupSymbols,
-    };
-  }
-  if (step === 'runner') {
-    return {
-      title: `${phaseLabel} · ${UI_FAILURE_STEP_META.runner.label}`,
-      phaseLabel,
-      scenarioStep: UI_FAILURE_STEP_META.runner.scenarioStep,
-      stepDetail: 'CI Runner 或报告采集阶段异常',
-      symbols: [],
-    };
-  }
-
-  // Passed UIResult step mapping
-  if (uiResult.phase === 'collecting') {
-    return {
-      title: `${phaseLabel} · 通过`,
-      phaseLabel,
-      scenarioStep: `测试发现：${detail.request.target_path}`,
-      stepDetail: '精确收集到目标测试标题',
-      symbols: approvedIntent
-        ? [{ role: '入口', sid: approvedIntent.entry, label: nameOf(approvedIntent.entry) }]
-        : [],
-    };
-  }
-  if (uiResult.phase === 'regression') {
-    return {
-      title: `${phaseLabel} · 通过`,
-      phaseLabel,
-      scenarioStep: '关联存量 UI 流程回归',
-      stepDetail: '与当前测试入口/Fixture 关联的存量流程通过',
-      symbols: approvedIntent
-        ? [{ role: '流程', sid: approvedIntent.regression, label: nameOf(approvedIntent.regression) }]
-        : [],
-    };
-  }
-  if (uiResult.phase === 'counterexample') {
-    return {
-      title: `${phaseLabel} · 未完成预期断言失败`,
-      phaseLabel,
-      scenarioStep: '反例验证（须检出断言失败）',
-      stepDetail: '反例运行未在指定断言处失败',
-      symbols: [],
-    };
-  }
-  return {
-    title: `${phaseLabel} · 通过`,
-    phaseLabel,
-    scenarioStep: design?.operation ? `场景操作与期望：${design.operation}` : '独立浏览器上下文验证',
-    stepDetail: design?.expectations?.[0] ? `预期：${design.expectations[0].expected}` : '禁用重试单次通过',
-    symbols: actionSymbols,
+  const base = {
+    phaseLabel: describeUiPhase(uiResult, index, allUi),
+    outcome: describeUiOutcome(uiResult),
   };
+  const step = uiFailureStep(uiResult);
+  // 回归阶段运行的是已有测试，失败与本场景的操作和预期无关
+  if (uiResult.phase === 'regression' && step !== 'preview' && step !== 'runner') {
+    return {
+      ...base,
+      scenarioStep: '已有的相关 UI 测试',
+      stepDetail: step
+        ? '使用相同入口和夹具的已有测试没有通过'
+        : '使用相同入口和夹具的已有测试没有受影响',
+      symbols: symbols(['关联测试', intent?.regression]),
+    };
+  }
+  switch (step) {
+    case 'preview':
+    case 'runner':
+      return {
+        ...base,
+        scenarioStep: UI_FAILURE_STEP_META[step].scenarioStep,
+        stepDetail: UI_FAILURE_STEP_META[step].desc,
+        symbols: [],
+      };
+    case 'collection':
+      return {
+        ...base,
+        scenarioStep: UI_FAILURE_STEP_META.collection.scenarioStep,
+        stepDetail: `目标文件 ${detail.request.target_path}`,
+        symbols: symbols(['测试入口', intent?.entry]),
+      };
+    case 'action':
+      return {
+        ...base,
+        scenarioStep: design?.operation
+          ? `场景操作：${design.operation}`
+          : UI_FAILURE_STEP_META.action.scenarioStep,
+        stepDetail:
+          [design?.condition, design?.partition].filter(Boolean).join(' · ') ||
+          UI_FAILURE_STEP_META.action.desc,
+        symbols: actionSymbols,
+      };
+    case 'assertion':
+      return {
+        ...base,
+        scenarioStep: expectation
+          ? `场景期望：${expectation.expected}`
+          : UI_FAILURE_STEP_META.assertion.scenarioStep,
+        stepDetail:
+          uiResult.phase === 'counterexample'
+            ? '注入故障后，测试在这一步失败，说明它能发现问题'
+            : UI_FAILURE_STEP_META.assertion.desc,
+        symbols: actionSymbols.slice(-1),
+      };
+    case 'cleanup':
+      return {
+        ...base,
+        scenarioStep: design?.cleanup
+          ? `数据清理：${design.cleanup}`
+          : UI_FAILURE_STEP_META.cleanup.scenarioStep,
+        stepDetail: UI_FAILURE_STEP_META.cleanup.desc,
+        symbols: symbols(['测试数据夹具', intent?.data_fixture], ['数据清理方法', intent?.track]),
+      };
+  }
+
+  switch (uiResult.phase) {
+    case 'collecting':
+      return {
+        ...base,
+        scenarioStep: `测试收集：${detail.request.target_path}`,
+        stepDetail: '准确找到了新增的测试',
+        symbols: symbols(['测试入口', intent?.entry]),
+      };
+    case 'counterexample':
+      return {
+        ...base,
+        scenarioStep: UI_FAILURE_STEP_META.assertion.scenarioStep,
+        stepDetail: '注入故障后测试仍然通过，不能证明它能发现问题',
+        symbols: [],
+      };
+    default:
+      return {
+        ...base,
+        scenarioStep: design?.operation ? `场景操作与期望：${design.operation}` : '场景操作与期望',
+        stepDetail: expectation ? `预期：${expectation.expected}` : '一次通过，没有重试',
+        symbols: actionSymbols,
+      };
+  }
 }
 
 export interface PlaywrightSymbolLike {
@@ -536,123 +531,99 @@ export function analyzePlaywrightSymbols(
   return { fixtures, pages, components, methods, gaps };
 }
 
-export interface AttemptStatusMeta {
+/** 单次执行的内部状态，只在「执行详情」和「技术信息」中显示；主界面使用 VerifyState。 */
+export const ATTEMPT_STATUS_META: Record<AttemptStatus, { label: string; active: boolean }> = {
+  waiting: { label: '等待 CI 领取', active: true },
+  generating: { label: '正在生成代码', active: true },
+  collecting: { label: '正在收集测试', active: true },
+  checking: { label: '正在检查代码', active: true },
+  validating: { label: '正在验证新测试', active: true },
+  regression: { label: '正在验证相关测试', active: true },
+  counterexample: { label: '正在验证能否发现故障', active: true },
+  cleanup: { label: '正在清理数据', active: true },
+  verified: { label: '已验证通过', active: false },
+  assertion_failed: { label: '测试断言失败', active: false },
+  cleanup_blocked: { label: '数据清理未通过', active: false },
+  blocked: { label: '检查项未通过', active: false },
+  failed: { label: '执行未完成', active: false },
+  expired: { label: '超时未返回', active: false },
+};
+
+const FAILURE_KIND_TEXT: Record<FailureKind, string> = {
+  setup: '前置准备失败',
+  assertion: '断言失败',
+  teardown: '后置清理失败',
+  runner: '执行出错',
+  interrupted: '执行中断',
+};
+
+/** 带原始代码，只在「执行详情」中使用 */
+export const describeFailureKind = (kind: FailureKind) => `${FAILURE_KIND_TEXT[kind]} (${kind})`;
+
+export interface CheckFailure {
+  /** 不带原始代码，可以在主界面显示 */
+  title: string;
   label: string;
-  cls: string;
-  active: boolean;
-  terminal: boolean;
+  reason?: string;
 }
 
-export const ATTEMPT_STATUS_META: Record<AttemptStatus, AttemptStatusMeta> = {
-  waiting: {
-    label: '等候 Runner',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  generating: {
-    label: '生成中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  collecting: {
-    label: '测试收集中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  checking: {
-    label: '项目检查中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  validating: {
-    label: '三次验证中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  regression: {
-    label: '相关回归中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  counterexample: {
-    label: '反例验证中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  cleanup: {
-    label: '数据清理中',
-    cls: 'pill',
-    active: true,
-    terminal: false,
-  },
-  verified: {
-    label: '已验证通过',
-    cls: 'pill ok',
-    active: false,
-    terminal: true,
-  },
-  assertion_failed: {
-    label: '断言失败（产品缺陷）',
-    cls: 'pill bad',
-    active: false,
-    terminal: true,
-  },
-  cleanup_blocked: {
-    label: '清理阻断（不可跳过）',
-    cls: 'pill bad',
-    active: false,
-    terminal: true,
-  },
-  blocked: {
-    label: '门禁阻断',
-    cls: 'pill warn',
-    active: false,
-    terminal: true,
-  },
-  failed: {
-    label: '执行失败（可重试）',
-    cls: 'pill bad',
-    active: false,
-    terminal: true,
-  },
-  expired: {
-    label: '租约过期（可重试）',
-    cls: 'pill warn',
-    active: false,
-    terminal: true,
-  },
-};
+/**
+ * 一次检查没有通过的原因。CI 把断言以外的错误都记为 runner，不代表执行环境有问题：
+ * UI 测试改用阶段记录说明停在哪一步，接口测试没有更多信息，不下结论。
+ */
+export function describeCheckFailure(
+  kind: FailureKind,
+  ui: UIResult | undefined,
+  collecting = false,
+): CheckFailure {
+  const step = ui && uiFailureStep(ui);
+  if (kind === 'runner' && ui && step) {
+    const title = describeUiOutcome(ui).label;
+    const reason =
+      ui.phase === 'regression' && step !== 'runner'
+        ? '没有通过的是使用相同入口和夹具的已有测试，不是新测试。'
+        : UI_FAILURE_STEP_META[step].desc;
+    return { title, label: title, reason };
+  }
+  // pytest 收集出错和被中断使用相同的退出码
+  if (kind === 'interrupted' && collecting) {
+    return {
+      title: '测试收集失败',
+      label: `测试收集失败 (${kind})`,
+      reason: '可能是测试文件有导入或语法错误，也可能是执行被中断。',
+    };
+  }
+  return {
+    title: FAILURE_KIND_TEXT[kind],
+    label: describeFailureKind(kind),
+    reason: kind === 'runner' ? '可能是测试代码报错，也可能是执行环境异常。' : undefined,
+  };
+}
 
-export const FAILURE_KIND_LABEL: Record<FailureKind, string> = {
-  setup: '前置准备失败 (setup)',
-  assertion: '断言失败 (assertion)',
-  teardown: '后置清理失败 (teardown)',
-  runner: '运行器异常 (runner)',
-  interrupted: '执行中断 (interrupted)',
-};
+/** UI 测试中与某次检查对应的阶段记录；接口测试没有这些记录 */
+export function findUiResult(
+  evidence: GenerationEvidence,
+  phase: UIResult['phase'],
+  index = 0,
+): UIResult | undefined {
+  return (evidence.ui ?? []).filter((item) => item.phase === phase)[index];
+}
 
 export const INTERRUPTION_LABEL: Record<InterruptionKind, string> = {
-  runner: 'CI Runner 异常',
+  runner: 'CI 执行出错',
   interrupted: '执行被中断',
   timeout: '任务超时',
 };
 
-export const RESIDUE_META: Record<ResidueStatus, { label: string; cls: string }> = {
-  absent: { label: '无残留 (absent)', cls: 'pill ok' },
-  present: { label: '存在残留 (present)', cls: 'pill bad' },
-  unknown: { label: '残留未知 (unknown)', cls: 'pill bad' },
+export const RESIDUE_META: Record<ResidueStatus, StatusView> = {
+  absent: { label: '无残留 (absent)', kind: 'passed' },
+  present: { label: '存在残留 (present)', kind: 'failed' },
+  unknown: { label: '残留未知 (unknown)', kind: 'failed' },
 };
 
 export const SELECTION_LABEL: Record<GenerationDiffSummary['selection'], string> = {
-  reviewed: '按人工审核固定',
-  gateway: 'CI 侧网关在授权范围选定',
+  reviewed: '按审核结果固定',
+  gateway: '由 CI 在授权范围内选择',
 };
 
 export type PipelineStageKey =
@@ -686,10 +657,10 @@ const ACTIVE_ORDER: PipelineStageKey[] = [
 ];
 
 export const PIPELINE_STAGES: Array<{ key: PipelineStageKey; label: string }> = [
-  { key: 'waiting', label: '等候 Runner' },
+  { key: 'waiting', label: '等待 CI' },
   { key: 'generating', label: '生成' },
   { key: 'collecting', label: '测试收集' },
-  { key: 'checking', label: '项目检查' },
+  { key: 'checking', label: '代码检查' },
   { key: 'validating', label: '三次验证' },
   { key: 'regression', label: '相关回归' },
   { key: 'counterexample', label: '反例验证' },
@@ -748,8 +719,9 @@ export interface FirstFailureInfo {
   stage: string;
   failure: FailureKind | InterruptionKind | 'cleanup' | 'exit_code' | 'preview' | 'ui_blocker';
   failureLabel: string;
-  exitCode: number | null;
   detail: string;
+  /** 某次检查出错时的简短说明，用于页面顶部 */
+  summary?: { title: string; reason?: string };
 }
 
 export interface EvidenceAnalysis {
@@ -788,7 +760,7 @@ export function describeGateIssues(
   evidence: GenerationEvidence | null,
 ): string[] {
   if (evidence?.ui_blocker === 'binding') {
-    return ['没有找到唯一匹配的页面封装或已有测试。请核对仓库代码是否有改动或重名。'];
+    return ['没有找到唯一匹配的页面封装或已有测试，仓库代码可能有改动或重名。'];
   }
   if (evidence?.ui_blocker === 'missing_residue_probe') {
     return ['CI 没有提供检查残留数据的方法，无法确认测试数据已清理。'];
@@ -842,9 +814,9 @@ export function analyzeEvidence(
       firstFailure: null,
       gateIssues:
         attempt.status === 'waiting'
-          ? ['等候受信 CI Runner 领取任务']
+          ? ['等待 CI 领取任务']
           : attempt.status === 'expired'
-            ? ['Runner 租约已过期，未收到最终证据']
+            ? ['CI 没有在规定时间内返回结果']
             : [],
     };
   }
@@ -852,9 +824,9 @@ export function analyzeEvidence(
   const uiList = ev.ui ?? [];
   const isTrackedUi = isPlaywrightDiff(ev.diff) && ev.diff.tracked;
   const nonCollectUi = uiList.filter((x) => x.phase !== 'collecting');
-  const uiResiduePassed =
-    !isTrackedUi || (nonCollectUi.length > 0 && nonCollectUi.every((x) => x.residue === 'absent'));
-  const hasPreviewFailure = uiList.some((x) => x.failure_step === 'preview');
+  // 类型检查或收集失败时测试没有运行，不会产生服务端残留
+  const uiResiduePassed = !isTrackedUi || nonCollectUi.every((x) => x.residue === 'absent');
+  const hasPreviewFailure = uiList.some((x) => uiFailureStep(x) === 'preview');
 
   const uiSequencePassed =
     !isPlaywrightDiff(ev.diff) ||
@@ -912,7 +884,7 @@ export function analyzeEvidence(
       `收集数量不符：预计收集 ${expected} 条，实际收集 ${ev.collection.collected} 条`,
     );
   } else if (ev.collection.failure) {
-    gateIssues.push(`测试收集阶段失败：${FAILURE_KIND_LABEL[ev.collection.failure]}`);
+    gateIssues.push(`测试收集阶段失败：${describeFailureKind(ev.collection.failure)}`);
   } else if (ev.collection.skipped > 0 || ev.collection.retries > 0 || ev.collection.exit_code !== 0) {
     gateIssues.push(
       `测试收集存在异常（exit=${ev.collection.exit_code}, skipped=${ev.collection.skipped}, retries=${ev.collection.retries}）`,
@@ -925,13 +897,13 @@ export function analyzeEvidence(
     gateIssues.push(
       isPlaywright
         ? '缺少 TypeScript 类型检查退出码 (tsc --noEmit)'
-        : '缺少项目检查退出码 (project_exit_code)',
+        : '缺少代码检查退出码 (project_exit_code)',
     );
   } else if (ev.project_exit_code !== 0) {
     gateIssues.push(
       isPlaywright
         ? `TypeScript 类型检查失败（tsc 退出码 ${ev.project_exit_code}）`
-        : `项目检查失败（退出码 ${ev.project_exit_code}）`,
+        : `代码检查失败（退出码 ${ev.project_exit_code}）`,
     );
   }
 
@@ -941,7 +913,7 @@ export function analyzeEvidence(
   ev.targets.forEach((t, idx) => {
     if (!isCheckPassed(t, expected)) {
       const bits: string[] = [];
-      if (t.failure) bits.push(FAILURE_KIND_LABEL[t.failure]);
+      if (t.failure) bits.push(describeFailureKind(t.failure));
       if (t.collected !== expected) bits.push(`收集 ${t.collected}/${expected}`);
       if (t.passed !== expected) bits.push(`通过 ${t.passed}/${expected}`);
       if (t.skipped > 0) bits.push(`跳过 ${t.skipped}`);
@@ -955,7 +927,7 @@ export function analyzeEvidence(
     gateIssues.push(isPlaywright ? '缺少关联流程回归验证记录' : '缺少相关回归验证记录');
   } else if (!regressionPassed) {
     const bits: string[] = [];
-    if (ev.regression.failure) bits.push(FAILURE_KIND_LABEL[ev.regression.failure]);
+    if (ev.regression.failure) bits.push(describeFailureKind(ev.regression.failure));
     if (ev.regression.collected !== expected) bits.push(`收集 ${ev.regression.collected}/${expected}`);
     if (ev.regression.passed !== expected) bits.push(`通过 ${ev.regression.passed}/${expected}`);
     if (ev.regression.skipped > 0) bits.push(`跳过 ${ev.regression.skipped}`);
@@ -989,11 +961,7 @@ export function analyzeEvidence(
   if (isTrackedUi && !uiResiduePassed) {
     const badItems = nonCollectUi.filter((x) => x.residue !== 'absent');
     gateIssues.push(
-      `UI 写入操作服务端残留核验未通过：${
-        badItems.length > 0
-          ? `${badItems.length} 个阶段残留状态为 present/unknown`
-          : '缺少非收集阶段的服务端残留核验记录'
-      }`,
+      `UI 写入操作服务端残留核验未通过：${badItems.length} 个阶段残留状态为 present/unknown`,
     );
   }
 
@@ -1036,59 +1004,67 @@ export function analyzeEvidence(
   let firstFailure: FirstFailureInfo | null = null;
   if (ev.ui_blocker) {
     firstFailure = {
-      stage: 'Playwright 绑定与前置校验',
+      stage: '执行前检查',
       failure: 'ui_blocker',
       failureLabel: UI_BLOCKER_META[ev.ui_blocker].label,
-      exitCode: null,
       detail: UI_BLOCKER_META[ev.ui_blocker].detail,
     };
   }
   if (!firstFailure && hasPreviewFailure) {
     firstFailure = {
-      stage: '独立预览环境启动',
+      stage: '启动预览环境',
       failure: 'preview',
       failureLabel: UI_FAILURE_STEP_META.preview.label,
-      exitCode: null,
       detail: UI_FAILURE_STEP_META.preview.desc,
     };
   }
 
-  const checkFirst = (stage: string, check: GenerationCheck | null | undefined) => {
+  const checkFirst = (
+    stage: string,
+    check: GenerationCheck | null | undefined,
+    ui: UIResult | undefined,
+    collecting = false,
+  ) => {
     if (firstFailure || !check) return;
     if (check.failure) {
+      const { title, label, reason } = describeCheckFailure(check.failure, ui, collecting);
       firstFailure = {
         stage,
         failure: check.failure,
-        failureLabel: FAILURE_KIND_LABEL[check.failure],
-        exitCode: check.exit_code,
-        detail: `退出码 ${check.exit_code}，收集 ${check.collected}，通过 ${check.passed}，跳过 ${check.skipped}，重试 ${check.retries}`,
+        failureLabel: label,
+        detail: `${reason ?? ''}退出码 ${check.exit_code}，收集 ${check.collected}，通过 ${check.passed}，跳过 ${check.skipped}，重试 ${check.retries}`,
+        summary: { title: title.startsWith(stage) ? title : `${stage}：${title}`, reason },
       };
     } else if (check.exit_code !== 0) {
       firstFailure = {
         stage,
         failure: 'exit_code',
         failureLabel: `非零退出码 (${check.exit_code})`,
-        exitCode: check.exit_code,
         detail: `收集 ${check.collected}，通过 ${check.passed}，跳过 ${check.skipped}，重试 ${check.retries}`,
       };
     }
   };
 
-  checkFirst('测试收集', ev.collection);
-  ev.targets.forEach((t, idx) => checkFirst(`第 ${idx + 1} 次验证`, t));
-  checkFirst(isPlaywright ? '关联流程回归' : '相关回归', ev.regression);
+  checkFirst('测试收集', ev.collection, findUiResult(ev, 'collecting'), true);
+  ev.targets.forEach((t, idx) =>
+    checkFirst(`第 ${idx + 1} 次验证`, t, findUiResult(ev, 'validating', idx)),
+  );
+  checkFirst(
+    isPlaywright ? '关联流程回归' : '相关回归',
+    ev.regression,
+    findUiResult(ev, 'regression'),
+  );
 
   if (!firstFailure && ev.project_exit_code !== null && ev.project_exit_code !== 0) {
     firstFailure = {
-      stage: isPlaywright ? 'TypeScript 类型检查 (tsc)' : '项目检查',
+      stage: isPlaywright ? '类型检查' : '代码检查',
       failure: 'exit_code',
       failureLabel: isPlaywright
         ? `TypeScript 类型检查失败 (${ev.project_exit_code})`
-        : `项目检查失败 (${ev.project_exit_code})`,
-      exitCode: ev.project_exit_code,
+        : `代码检查失败 (${ev.project_exit_code})`,
       detail: isPlaywright
         ? `tsc --noEmit 返回退出码 ${ev.project_exit_code}`
-        : `项目静态/规范检查返回退出码 ${ev.project_exit_code}`,
+        : `检查命令返回退出码 ${ev.project_exit_code}`,
     };
   }
   if (!firstFailure && ev.counterexample && !counterexamplePassed) {
@@ -1096,19 +1072,17 @@ export function analyzeEvidence(
       stage: '反例验证',
       failure: ev.counterexample.failure ?? 'exit_code',
       failureLabel: ev.counterexample.failure
-        ? FAILURE_KIND_LABEL[ev.counterexample.failure]
-        : '反例未按预期断言失败',
-      exitCode: ev.counterexample.exit_code,
-      detail: `预期 exit=1 且 failure=assertion；实际 exit=${ev.counterexample.exit_code}, failure=${ev.counterexample.failure ?? 'none'}, passed=${ev.counterexample.passed}`,
+        ? describeCheckFailure(ev.counterexample.failure, findUiResult(ev, 'counterexample')).label
+        : '注入故障后测试没有失败',
+      detail: `注入故障后应当断言失败。实际退出码 ${ev.counterexample.exit_code}，收集 ${ev.counterexample.collected}，通过 ${ev.counterexample.passed}`,
     };
   }
   if (!firstFailure && ev.interruption) {
     firstFailure = {
-      stage: '运行器执行',
+      stage: 'CI 执行',
       failure: ev.interruption,
       failureLabel: INTERRUPTION_LABEL[ev.interruption],
-      exitCode: null,
-      detail: '任务未正常完成，可检查 Runner 状态后重试。',
+      detail: '任务没有正常结束，没有得到完整结果。',
     };
   }
   if (!firstFailure && !cleanupPassed) {
@@ -1116,14 +1090,13 @@ export function analyzeEvidence(
       stage: '数据清理与残留检查',
       failure: 'cleanup',
       failureLabel: !uiResiduePassed
-        ? 'UI 写入资源服务端残留未清除'
-        : '清理未通过或存在残留',
-      exitCode: null,
+        ? '服务端仍有测试数据，或没有核对'
+        : '数据没有清理干净，或没有核对',
       detail: !uiResiduePassed
-        ? 'UI 跟踪清理核验存在 present/unknown 残留或缺少核验记录，发布已阻断。'
+        ? '每次运行后都要确认服务端没有残留数据，至少有一次没有确认。'
         : ev.cleanup.length === 0
-          ? '未上报任何清理与残留核验记录'
-          : `已登记 ${ev.registered_count} 项，回收记录 ${ev.cleanup.length} 项，确认无残留 ${cleanupAbsentCount} 项`,
+          ? 'CI 没有上报清理记录'
+          : `登记 ${ev.registered_count} 项，清理记录 ${ev.cleanup.length} 项，确认无残留 ${cleanupAbsentCount} 项`,
     };
   }
 
@@ -1161,7 +1134,7 @@ export function getPipelineStageStates(
   return PIPELINE_STAGES.map(({ key, label: defaultLabel }, idx) => {
     const label = analysis.isPlaywright
       ? key === 'checking'
-        ? '类型检查 (tsc)'
+        ? '类型检查'
         : key === 'regression'
           ? '关联流程'
           : defaultLabel
@@ -1183,13 +1156,13 @@ export function getPipelineStageStates(
         key === 'collecting'
           ? `${ev?.collection?.collected ?? 0}/${expected}`
           : key === 'checking'
-            ? `exit ${ev?.project_exit_code ?? 0}`
+            ? `退出码 ${ev?.project_exit_code ?? 0}`
             : key === 'validating'
               ? `${analysis.targetsPassedCount}/3`
               : key === 'regression'
-                ? '1/1 通过'
+                ? '通过'
                 : key === 'counterexample'
-                  ? '检出失败'
+                  ? '已检出'
                   : key === 'cleanup'
                     ? `${analysis.cleanupAbsentCount}/${ev?.registered_count ?? 0} 无残留`
                     : '已完成';
@@ -1202,7 +1175,7 @@ export function getPipelineStageStates(
         label,
         state: key === 'waiting' && attempt.status === 'expired' ? 'blocked' : 'pending',
         summary:
-          key === 'waiting' && attempt.status === 'expired' ? '租约过期' : '未执行',
+          key === 'waiting' && attempt.status === 'expired' ? '超时未返回' : '未执行',
       };
     }
 
@@ -1220,8 +1193,8 @@ export function getPipelineStageStates(
               : 'pending',
           summary: ev.ui_blocker
             ? ev.ui_blocker === 'binding'
-              ? '绑定阻断'
-              : '缺探针'
+              ? '封装不匹配'
+              : '无法检查残留'
             : ev.added_lines > 0
               ? `+${ev.added_lines} 行`
               : '未完成',
@@ -1240,7 +1213,7 @@ export function getPipelineStageStates(
           key,
           label,
           state: analysis.projectCheckPassed ? 'done' : 'failed',
-          summary: `exit ${ev.project_exit_code}`,
+          summary: `退出码 ${ev.project_exit_code}`,
         };
       case 'validating': {
         if (ev.targets.length === 0) return { key, label, state: 'pending', summary: '未执行' };
@@ -1284,7 +1257,7 @@ export function getPipelineStageStates(
             key,
             label,
             state: 'blocked',
-            summary: ev.registered_count > 0 ? `0/${ev.registered_count}` : '缺失证据',
+            summary: ev.registered_count > 0 ? `0/${ev.registered_count}` : '没有记录',
           };
         }
         return {
@@ -1292,10 +1265,12 @@ export function getPipelineStageStates(
           label,
           state: analysis.cleanupPassed ? 'done' : 'blocked',
           summary: !analysis.uiResiduePassed
-            ? '服务端残留'
+            ? (ev.ui ?? []).some((x) => x.residue === 'present')
+              ? '服务端残留'
+              : '残留未确认'
             : analysis.cleanupPassed
               ? `${analysis.cleanupAbsentCount}/${ev.registered_count} 无残留`
-              : '阻断',
+              : '未通过',
         };
     }
   });
@@ -1306,9 +1281,9 @@ const LITERAL_STR_REGEX = /^[\p{L}\p{N}_ -]{0,100}$/u;
 
 export function validateNativeIntentArgKey(key: string): string | null {
   const trimmed = key.trim();
-  if (!trimmed) return '参数名不能为空';
+  if (!trimmed) return '请填写参数名';
   if (!IDENTIFIER_REGEX.test(trimmed)) {
-    return '参数名必须以英文字母开头，仅含字母/数字/下划线（最多 64 字符）';
+    return '参数名必须以英文字母开头，只能包含字母、数字和下划线，最多 64 个字符';
   }
   return null;
 }
@@ -1320,18 +1295,18 @@ export function validateNativeIntentArgValue(
   if (valueType === 'int') {
     const trimmed = raw.trim();
     if (!/^-?\d+$/.test(trimmed)) {
-      return { valid: false, error: '整数参数必须是有效的整数' };
+      return { valid: false, error: '请填写整数' };
     }
     const num = Number(trimmed);
     if (!Number.isSafeInteger(num) || num < -2147483648 || num > 2147483647) {
-      return { valid: false, error: '整数范围需在 -2147483648 到 2147483647 之间' };
+      return { valid: false, error: '整数需要在 -2147483648 到 2147483647 之间' };
     }
     return { valid: true, value: num };
   }
   if (!LITERAL_STR_REGEX.test(raw)) {
     return {
       valid: false,
-      error: '字符串字面量仅允许字母、数字、下划线、空格与连字符（最多 100 字符）',
+      error: '只能包含文字、数字、下划线、空格和连字符，最多 100 个字符',
     };
   }
   return { valid: true, value: raw };

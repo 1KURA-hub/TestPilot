@@ -1,6 +1,7 @@
 import { Alert, Form, Input, Modal } from 'antd';
 import { useState } from 'react';
 import { useSession } from '../contexts/SessionContext';
+import { ActionButton } from './ui';
 
 const isMockMode = import.meta.env.VITE_USE_MSW === 'true';
 
@@ -35,7 +36,7 @@ export function LoginModal({
       open={open}
       footer={null}
       width={420}
-      destroyOnClose
+      destroyOnHidden
       onCancel={() => {
         setErrorMsg(null);
         onClose();
@@ -95,20 +96,10 @@ export function LoginModal({
           </div>
         ) : null}
 
-        <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
-          <div className="row" style={{ gap: 10 }}>
-            <button
-              type="submit"
-              className="btn primary grow"
-              disabled={switching}
-              style={{ justifyContent: 'center' }}
-            >
-              {switching ? '登录中...' : '登录'}
-            </button>
-            <a className="btn" href="/aitp?view=demo" onClick={onClose}>
-              查看 DevFlow 报告
-            </a>
-          </div>
+        <div className="cx-app ds-portal">
+          <ActionButton type="submit" variant="primary" loading={switching}>
+            登录
+          </ActionButton>
         </div>
       </Form>
     </Modal>
@@ -142,7 +133,7 @@ export function CreateProjectModal({
       open={open}
       footer={null}
       width={440}
-      destroyOnClose
+      destroyOnHidden
       onCancel={onClose}
     >
       <Form
@@ -162,14 +153,12 @@ export function CreateProjectModal({
           <Input size="large" placeholder="例如：支付结算服务" autoFocus />
         </Form.Item>
 
-        <div className="cx-app" style={{ minHeight: 'auto', background: 'transparent' }}>
-          <div className="row" style={{ justifyContent: 'flex-end', gap: 10 }}>
-            <button type="button" className="btn" onClick={onClose}>
-              取消
-            </button>
-            <button type="submit" className="btn primary" disabled={switching}>
-              {switching ? '创建中...' : '创建项目'}
-            </button>
+        <div className="cx-app ds-portal">
+          <div className="ds-actions">
+            <ActionButton onClick={onClose}>取消</ActionButton>
+            <ActionButton type="submit" variant="primary" loading={switching}>
+              创建项目
+            </ActionButton>
           </div>
         </div>
       </Form>

@@ -55,7 +55,7 @@ test.describe('V4-1 Repository Onboarding & Inspection', () => {
 
     await test.step('2. 纯 API 项目：未接入 → 绑定 → 等待首次同步 → 占位符指引 → 签发 ci:sync', async () => {
       await page.getByRole('tab', { name: /仓库接入/ }).click();
-      await expect(page.getByText('未接入', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('heading', { name: '还没有接入仓库' })).toBeVisible({ timeout: 10_000 });
 
       await page.getByRole('button', { name: '接入仓库' }).click();
       const createModal = page.locator('.ant-modal').filter({ hasText: '接入 GitHub 仓库' });
@@ -89,7 +89,8 @@ test.describe('V4-1 Repository Onboarding & Inspection', () => {
       await guideModal.locator('.ant-modal-close').click();
 
       await expect(page.getByText('等待首次同步')).toBeVisible();
-      const idText = await page.locator('span.mono.muted.sm').filter({ hasText: /^#\d+$/ }).first().innerText();
+      await page.getByRole('button', { name: '技术信息' }).click();
+      const idText = await page.locator('dd').filter({ hasText: /^#\d+$/ }).first().innerText();
       apiRepoId = Number(idText.slice(1));
       expect(apiRepoId).toBeGreaterThan(0);
     });
@@ -185,7 +186,7 @@ test.describe('V4-1 Repository Onboarding & Inspection', () => {
       await page.getByRole('tab', { name: /仓库接入/ }).click();
       // Must NOT show Project A's repo
       await expect(page.getByText(apiRepoName)).toHaveCount(0);
-      await expect(page.getByText('未接入', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('heading', { name: '还没有接入仓库' })).toBeVisible({ timeout: 10_000 });
 
       // Bind multi-root repo via API helper using authenticated session
       const createRes = await page.request.post(`/api/v1/projects/${(await (await page.request.get('/api/v1/me')).json()).project_id}/repositories`, {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { PagedRequest } from '../../api/useRequest';
 import { restoreFocus } from '../focus';
-import { ActionButton } from '../ui';
+import { ActionButton, FocusSlot } from '../ui';
 
 export interface ResourceRow {
   key: string;
@@ -61,49 +61,6 @@ export function ResourceTable({
         ))}
       </tbody>
     </table>
-  );
-}
-
-/**
- * 放置操作后会消失的按钮。按钮消失后焦点留在原处，读屏和 Tab 从这里继续，抽屉也能用 Esc 关闭。
- */
-function FocusSlot({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const focused = useRef(false);
-  useEffect(() => {
-    // 每次渲染后检查：按钮被移除时不会触发 onBlur
-    if (focused.current) restoreFocus(ref.current);
-  });
-  return (
-    <div
-      ref={ref}
-      tabIndex={-1}
-      className="kb-slot"
-      onFocus={() => {
-        focused.current = true;
-      }}
-      onBlur={() => {
-        focused.current = false;
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** 加载失败：原因和重试。没有失败时也要渲染，用来接收焦点。 */
-export function LoadError({ message, onRetry }: { message: string | null; onRetry: () => void }) {
-  return (
-    <FocusSlot>
-      {message ? (
-        <div className="ds-row" role="alert">
-          <span className="ds-error">{message}</span>
-          <ActionButton size="small" onClick={onRetry}>
-            重试
-          </ActionButton>
-        </div>
-      ) : null}
-    </FocusSlot>
   );
 }
 

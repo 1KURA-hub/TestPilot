@@ -46,7 +46,7 @@ export function ModelConsent({
         <li>相关测试和测试封装的名称、类型、依赖关系与清理状态，不包含源码</li>
         <li>知识版本，以及项目、仓库和相关资料的内部编号</li>
       </ul>
-      <TechDetails title="预览将发送的内容" defaultOpen={false}>
+      <TechDetails title="预览将发送的内容">
         <div className="ds-preview">
           <div>
             <b>需求描述（{translateTerm(SCENARIO_KIND_TERMS, kind)}）</b>

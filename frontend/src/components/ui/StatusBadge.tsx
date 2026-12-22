@@ -1,3 +1,5 @@
+import { forwardRef, type HTMLAttributes } from 'react';
+
 export type StatusKind =
   | 'passed'
   | 'failed'
@@ -7,6 +9,12 @@ export type StatusKind =
   | 'skipped'
   | 'flaky_passed'
   | 'neutral';
+
+/** 状态的显示方式：状态点颜色 + 文字 */
+export interface StatusView {
+  kind: StatusKind;
+  label: string;
+}
 
 const DEFAULT_STATUS_LABEL: Record<StatusKind, string> = {
   passed: '通过',
@@ -19,20 +27,18 @@ const DEFAULT_STATUS_LABEL: Record<StatusKind, string> = {
   neutral: '未知',
 };
 
-export interface StatusBadgeProps {
+export interface StatusBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   status: StatusKind;
   /** 覆盖默认文案 */
   label?: string;
   compact?: boolean;
-  className?: string;
 }
 
-export function StatusBadge({
-  status,
-  label,
-  compact = false,
-  className,
-}: StatusBadgeProps) {
+/** 只用于状态。框架、分支、SHA 等普通属性用文字显示。 */
+export const StatusBadge = forwardRef<HTMLSpanElement, StatusBadgeProps>(function StatusBadge(
+  { status, label, compact = false, className, ...rest },
+  ref,
+) {
   const classes = [
     'ui-status-badge',
     `ui-status-badge--${status}`,
@@ -43,9 +49,9 @@ export function StatusBadge({
     .join(' ');
 
   return (
-    <span className={classes}>
+    <span {...rest} ref={ref} className={classes}>
       <span className="ui-status-dot" aria-hidden="true" />
       <span>{label ?? DEFAULT_STATUS_LABEL[status]}</span>
     </span>
   );
-}
+});

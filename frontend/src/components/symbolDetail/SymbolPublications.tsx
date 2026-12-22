@@ -2,12 +2,11 @@ import { useNavigate } from 'react-router-dom';
 import { DESIGN_PATH, TASKS_PATH } from '../../config/routes';
 import {
   buildGithubCommitUrl,
-  getLatestRegression,
+  describeRegression,
   getPrNumber,
   PUBLICATION_STATUS_KIND,
   PUBLICATION_STATUS_META,
   REGRESSION_OUTCOME_KIND,
-  REGRESSION_OUTCOME_META,
   type Publication,
 } from '../generations/publicationUtils';
 import { formatShortSha, safeGithubUrl } from '../symbolUtils';
@@ -32,12 +31,14 @@ export function SymbolPublications({
     <section className="kb-section" aria-label="用例来源" data-testid="symbol-publications-card">
       <h3>用例来源</h3>
       {publications.map((pub) => {
-        const latest = getLatestRegression(pub);
         const prNumber = getPrNumber(pub);
         const prUrl = safeGithubUrl(pub.pr_url);
         const sourceUrl = safeGithubUrl(pub.source_url);
         const mergeUrl = buildGithubCommitUrl(pub.repo, pub.merge_sha);
-        const regressions = [...(pub.regressions ?? [])].reverse();
+        const regressions = (pub.regressions ?? [])
+          .map((item, index, items) => ({ ...item, label: describeRegression(items, index).label }))
+          .reverse();
+        const latest = regressions.at(0);
         return (
           <div
             key={`${pub.generation_id}-${pub.candidate_sha256}`}
@@ -54,7 +55,7 @@ export function SymbolPublications({
                 <StatusBadge
                   compact
                   status={REGRESSION_OUTCOME_KIND[latest.outcome]}
-                  label={REGRESSION_OUTCOME_META[latest.outcome].label}
+                  label={latest.label}
                 />
               ) : null}
             </div>
@@ -83,7 +84,7 @@ export function SymbolPublications({
                     <StatusBadge
                       compact
                       status={REGRESSION_OUTCOME_KIND[item.outcome]}
-                      label={REGRESSION_OUTCOME_META[item.outcome].label}
+                      label={item.label}
                     />
                     <div className="ds-row">
                       <ActionButton size="small" onClick={() => go(`${TASKS_PATH}/${item.group_id}`)}>

@@ -1,0 +1,182 @@
+/* 测试报告：列表、文字和间距沿用 ds-* 通用样式，这里只有本页特有的布局 */
+
+.rp-section-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ds-between.rp-section-head {
+  align-items: center;
+}
+
+.rp-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+
+.rp-columns--split {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.rp-aside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+
+.rp-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.rp-plain-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.cx-app .rp-filters {
+  flex-wrap: wrap;
+}
+
+/* 用例明细 */
+.rp-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cx-app .rp-result > .listrow {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 9px 0;
+  border-bottom: 0;
+}
+
+.cx-app .rp-result > .rp-result--static {
+  cursor: default;
+  user-select: text;
+}
+
+.rp-result-main > span {
+  display: block;
+}
+
+.rp-result-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  max-width: 45%;
+}
+
+/* 失败原因 */
+.rp-causes,
+.rp-affected {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp-cause {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rp-cause:first-child {
+  padding-top: 4px;
+}
+
+.rp-cause-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rp-cause-title:hover {
+  color: var(--accent-indigo-text);
+}
+
+.rp-cause-title > svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+
+.rp-cause-number {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-cause-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rp-cause-text--clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.rp-cause-advice {
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.rp-affected {
+  margin-top: 4px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.rp-affected > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.rp-affected .ds-hint {
+  flex: none;
+}
+
+@media (max-width: 960px) {
+  .rp-columns--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

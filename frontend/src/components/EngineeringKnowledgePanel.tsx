@@ -15,13 +15,13 @@ import {
   type DocType,
   type RepositoryView,
 } from './knowledge/knowledgeUtils';
-import { LoadError, LoadMore, ResourceTable, UnreadNames, type ResourceRow } from './knowledge/ResourceTable';
+import { LoadMore, ResourceTable, UnreadNames, type ResourceRow } from './knowledge/ResourceTable';
 import { formatSnapshotLabel } from './scenarios/scenarioUtils';
 import { StudioIcon } from './StudioIcon';
 import { SymbolDetailDrawer } from './SymbolDetailDrawer';
 import { lookupSymbols, type SymbolCache } from './symbolDetail/symbolLookup';
 import { directoryOf, formatShortSha } from './symbolUtils';
-import { ActionButton, EmptyState, TechDetails } from './ui';
+import { ActionButton, EmptyState, LoadError, TechDetails } from './ui';
 
 type Annotation = ApiSchemas['Annotation'];
 type Entry = ApiSchemas['Entry'];

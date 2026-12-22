@@ -1,4 +1,4 @@
-import { Alert, Collapse, Space, Timeline, Typography } from 'antd';
+import { Collapse, Space, Timeline, Typography } from 'antd';
 import { ATTEMPT_STATUS_TERMS, ERROR_TYPE_TERMS, translateTerm } from '../../i18n/terms';
 import { PrivateAttachmentItem } from '../buildGroups/PrivateAttachmentItem';
 import { StatusBadge, TechDetails, type StatusKind } from '../ui';
@@ -355,12 +355,9 @@ function HttpTraceList({ detail }: { detail: ResultDetail }) {
                   {resp ? (
                     <>
                       {resp.truncated === true ? (
-                        <Alert
-                          type="warning"
-                          showIcon
-                          style={{ marginTop: 6 }}
-                          message="响应体超过 8KB，服务端已截断保存"
-                        />
+                        <p className="rd-muted" style={{ margin: '6px 0 0' }}>
+                          响应内容超过 8 KB，只保存了开头部分。
+                        </p>
                       ) : null}
                       <TraceBlock label="Headers" value={resp.headers ?? {}} />
                       <TraceBlock label="Body" value={resp.body} />

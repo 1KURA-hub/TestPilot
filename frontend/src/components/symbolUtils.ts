@@ -2,15 +2,6 @@ import type { ApiSchemas } from '../api/client';
 
 type Entry = ApiSchemas['Entry'];
 
-/** 清理状态在用例列表中的胶囊样式；文案来自 CLEANUP_STATUS_TERMS */
-export const CLEANUP_STATUS_CLASS: Record<NonNullable<Entry['cleanup_status']>, string> = {
-  verified: 'pill ok',
-  inferred: 'pill',
-  unknown: 'pill warn',
-  residue: 'pill bad',
-  failed: 'pill bad',
-};
-
 export function safeGithubUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   try {

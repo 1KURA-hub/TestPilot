@@ -5,14 +5,8 @@
   max-width: 560px;
 }
 
-.kb-list:focus,
-.kb-slot:focus {
+.kb-list:focus {
   outline: none;
-}
-
-/* 没有内容时不占用列表间距，但仍能接收焦点 */
-.kb-slot:empty {
-  position: absolute;
 }
 
 .kb-table {

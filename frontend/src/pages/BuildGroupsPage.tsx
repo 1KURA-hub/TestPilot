@@ -1,596 +1,241 @@
-import { Alert, Tooltip } from 'antd';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { TASKS_PATH } from '../config/routes';
-import { createApiClient, type ApiSchemas } from '../api/client';
-import {
-  extractApiError,
-  formatCountOrUnknown,
-  formatPassRateOrUnknown,
-  formatShortDateTime,
-  getGateReasonMeta,
-  GROUP_STATUS_META,
-  hasGroupResults,
-  type GroupView,
-} from '../components/buildGroups/buildGroupUtils';
+import { createApiClient } from '../api/client';
+import { unwrap } from '../api/requestErrors';
+import { useRequest } from '../api/useRequest';
+import { BuildGroupRow } from '../components/buildGroups/BuildGroupRow';
+import '../components/buildGroups/buildGroups.css';
 import { StudioIcon } from '../components/StudioIcon';
+import { ActionButton, EmptyState, LoadError, PageHeader } from '../components/ui';
+import { useLast } from '../components/useLast';
+import { CASES_PATH } from '../config/routes';
 import { useSession } from '../contexts/SessionContext';
 
-type RepositoryView = ApiSchemas['RepositoryView'];
-
 const PAGE_SIZE = 20;
+const JOB_CONFIG_PATH = '/settings?tab=repositories';
 const scopedClient = createApiClient({ silentStatuses: [401, 403, 404] });
 
-interface AppliedFilters {
+const HEADER = {
+  title: '测试任务',
+  description: '每次 CI 执行保留一条记录，打开后可以查看失败用例和修复记录。',
+};
+
+interface Filters {
   repository_id?: number;
   branch?: string;
   commit_sha?: string;
 }
 
-export function BuildGroupsPage({
-  title = '测试任务',
-  description = '每次云端运行单独保留。打开任务查看用例明细、失败分析和自愈证据。',
-}: {
-  title?: string;
-  description?: string;
-}) {
+export function BuildGroupsPage() {
+  const { session, projectEpoch, loading } = useSession();
+  const pid = session?.project_id ?? null;
+  // 未登录和没有项目的情况由外层布局处理
+  if (loading || pid === null) {
+    return (
+      <div className="ds-page">
+        <PageHeader {...HEADER} />
+        <p className="ds-hint" role="status">
+          正在加载测试任务…
+        </p>
+      </div>
+    );
+  }
+  return <TaskList key={`${pid}-${projectEpoch}`} pid={pid} />;
+}
+
+function TaskList({ pid }: { pid: number }) {
   const navigate = useNavigate();
-  const {
-    session,
-    isGuest,
-    needsProject,
-    projectEpoch,
-    loading: sessionLoading,
-  } = useSession();
-
-  const [repos, setRepos] = useState<RepositoryView[]>([]);
-  const [groups, setGroups] = useState<GroupView[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{ status?: number; message: string } | null>(null);
-
-  const [selectedRepoId, setSelectedRepoId] = useState<string>('');
-  const [branchInput, setBranchInput] = useState('');
-  const [shaInput, setShaInput] = useState('');
-  const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>({});
+  const { isReadOnly } = useSession();
+  const [repoId, setRepoId] = useState('');
+  const [branch, setBranch] = useState('');
+  const [sha, setSha] = useState('');
+  const [filters, setFilters] = useState<Filters>({});
   const [offset, setOffset] = useState(0);
 
-  const reposSeqRef = useRef(0);
-  const groupsSeqRef = useRef(0);
-  const reposAbortRef = useRef<AbortController | null>(null);
-  const groupsAbortRef = useRef<AbortController | null>(null);
-
-  const pid = session?.project_id ?? null;
-
-  const cancelAll = useCallback(() => {
-    reposAbortRef.current?.abort();
-    reposAbortRef.current = null;
-    groupsAbortRef.current?.abort();
-    groupsAbortRef.current = null;
-  }, []);
-
-  const loadRepos = useCallback(async (projectId: number) => {
-    const seq = ++reposSeqRef.current;
-    reposAbortRef.current?.abort();
-    const controller = new AbortController();
-    reposAbortRef.current = controller;
-    try {
-      const { data, response } = await scopedClient.GET(
-        '/api/v1/projects/{pid}/repositories',
-        {
-          params: { path: { pid: projectId } },
-          signal: controller.signal,
-        },
-      );
-      if (seq !== reposSeqRef.current || controller.signal.aborted) return;
-      if (response.ok && data) {
-        setRepos(data);
-      }
-    } catch (err) {
-      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
-        return;
-      }
-    }
-  }, []);
-
-  const loadGroups = useCallback(
-    async (projectId: number, filters: AppliedFilters, nextOffset: number) => {
-      const seq = ++groupsSeqRef.current;
-      groupsAbortRef.current?.abort();
-      const controller = new AbortController();
-      groupsAbortRef.current = controller;
-      setLoading(true);
-      setError(null);
-      try {
-        const { data, response } = await scopedClient.GET(
-          '/api/v1/projects/{pid}/build-groups',
-          {
-            params: {
-              path: { pid: projectId },
-              query: {
-                ...(filters.repository_id ? { repository_id: filters.repository_id } : {}),
-                ...(filters.branch ? { branch: filters.branch } : {}),
-                ...(filters.commit_sha ? { commit_sha: filters.commit_sha } : {}),
-                offset: nextOffset,
-                limit: PAGE_SIZE,
-              },
-            },
-            signal: controller.signal,
-          },
-        );
-        if (seq !== groupsSeqRef.current || controller.signal.aborted) return;
-        if (response.ok && data) {
-          setGroups(data);
-          setError(null);
-        } else {
-          setGroups([]);
-          setError({
-            status: response.status,
-            message: await extractApiError(
-              response,
-              response.status === 403
-                ? '无权限查看测试任务，请确认使用正式账号并拥有当前项目访问权限。'
-                : response.status === 401
-                  ? '会话已过期，请重新登录后查看测试任务。'
-                  : '加载测试任务失败，请稍后重试。',
-            ),
-          });
-        }
-      } catch (err) {
-        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
-          return;
-        }
-        if (seq === groupsSeqRef.current) {
-          setGroups([]);
-          setError({ message: '网络异常，无法加载测试任务' });
-        }
-      } finally {
-        if (seq === groupsSeqRef.current) setLoading(false);
-      }
-    },
-    [],
+  const repos = useRequest(`repositories-${pid}`, (signal) =>
+    unwrap(
+      scopedClient.GET('/api/v1/projects/{pid}/repositories', { params: { path: { pid } }, signal }),
+      '仓库列表加载失败，暂时不能按仓库筛选。',
+    ),
   );
-
-  // Reset state & abort in-flight requests whenever project/session changes
-  useEffect(() => {
-    reposSeqRef.current += 1;
-    groupsSeqRef.current += 1;
-    cancelAll();
-    setRepos([]);
-    setGroups([]);
-    setError(null);
-    setSelectedRepoId('');
-    setBranchInput('');
-    setShaInput('');
-    setAppliedFilters({});
-    setOffset(0);
-
-    if (pid === null || isGuest) return undefined;
-    void loadRepos(pid);
-    void loadGroups(pid, {}, 0);
-
-    return () => {
-      cancelAll();
-    };
-  }, [pid, isGuest, projectEpoch, loadRepos, loadGroups, cancelAll]);
-
-  const handleApplyFilters = () => {
-    if (pid === null || isGuest) return;
-    const nextFilters: AppliedFilters = {
-      ...(selectedRepoId ? { repository_id: Number(selectedRepoId) } : {}),
-      ...(branchInput.trim() ? { branch: branchInput.trim() } : {}),
-      ...(shaInput.trim() ? { commit_sha: shaInput.trim().toLowerCase() } : {}),
-    };
-    setAppliedFilters(nextFilters);
-    setOffset(0);
-    void loadGroups(pid, nextFilters, 0);
-  };
-
-  const handleResetFilters = () => {
-    if (pid === null || isGuest) return;
-    setSelectedRepoId('');
-    setBranchInput('');
-    setShaInput('');
-    setAppliedFilters({});
-    setOffset(0);
-    void loadGroups(pid, {}, 0);
-  };
-
-  const handlePage = (direction: 'prev' | 'next') => {
-    if (pid === null || isGuest) return;
-    const nextOffset =
-      direction === 'prev' ? Math.max(0, offset - PAGE_SIZE) : offset + PAGE_SIZE;
-    setOffset(nextOffset);
-    void loadGroups(pid, appliedFilters, nextOffset);
-  };
-
-  const hasFilters = Boolean(
-    appliedFilters.repository_id || appliedFilters.branch || appliedFilters.commit_sha,
+  const keyOf = (nextFilters: Filters, nextOffset: number) =>
+    `build-groups-${pid}-${nextOffset}-${JSON.stringify(nextFilters)}`;
+  const request = useRequest(keyOf(filters, offset), (signal) =>
+    unwrap(
+      scopedClient.GET('/api/v1/projects/{pid}/build-groups', {
+        params: { path: { pid }, query: { ...filters, offset, limit: PAGE_SIZE } },
+        signal,
+      }),
+      '测试任务加载失败，请稍后重试。',
+    ),
   );
+  // 翻页和筛选时保留原来的列表，直到新内容返回
+  const last = useLast(request.data);
+  const groups = request.data ?? (request.error ? null : last);
 
-  if (sessionLoading) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>{title}</h1>
-          </div>
-        </div>
-        <div className="empty">正在加载...</div>
-      </>
-    );
-  }
+  const load = (nextFilters: Filters) => {
+    // 条件没有变化时，再次点击查询用来重新加载
+    if (keyOf(nextFilters, 0) === keyOf(filters, offset)) request.reload();
+    setFilters(nextFilters);
+    setOffset(0);
+  };
+  const search = (event: FormEvent) => {
+    event.preventDefault();
+    load({
+      ...(repoId ? { repository_id: Number(repoId) } : {}),
+      ...(branch.trim() ? { branch: branch.trim() } : {}),
+      ...(sha.trim() ? { commit_sha: sha.trim().toLowerCase() } : {}),
+    });
+  };
+  const reset = () => {
+    setRepoId('');
+    setBranch('');
+    setSha('');
+    load({});
+  };
+  const filtered = Object.keys(filters).length > 0;
 
-  if (!session) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>{title}</h1>
-            <div className="lead">按项目、分支与提交查看多 Job 的 CI 执行汇总</div>
-          </div>
-        </div>
-        <div className="empty">请先登录正式账号以查看测试任务</div>
-      </>
-    );
-  }
-
-  if (isGuest) {
-    return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>{title}</h1>
-            <div className="lead">按项目、分支与提交查看多 Job 的 CI 执行汇总</div>
-          </div>
-        </div>
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="免登录演示模式不支持查看外部仓库的测试任务"
-          description="正式账号接入 GitHub 仓库并配置预期 Job 后，每次提交的多 Job / Allure / Playwright JSON 结果将在此汇总展示。"
+  const renderEmpty = () => {
+    if (offset > 0) return <EmptyState title="没有更多测试任务" />;
+    if (filtered) {
+      return (
+        <EmptyState
+          title="没有符合条件的测试任务"
+          reason="可以修改仓库、分支或提交 SHA 后重新查询。"
+          action={<ActionButton onClick={reset}>清空筛选</ActionButton>}
         />
-        <div className="row wrap" style={{ gap: 10 }}>
-          <button type="button" className="btn primary" onClick={() => navigate('/settings')}>
-            <StudioIcon name="user" size={15} />
-            前往项目设置登录
-          </button>
-        </div>
-      </>
-    );
-  }
-
-  if (needsProject || pid === null) {
+      );
+    }
     return (
-      <>
-        <div className="intro">
-          <div>
-            <h1>{title}</h1>
-          </div>
-        </div>
-        <div className="empty">请先创建或选择一个项目</div>
-      </>
+      <EmptyState
+        title="还没有测试任务"
+        reason={
+          isReadOnly
+            ? undefined
+            : '在「项目设置 → 仓库接入」中配置构建 Job 后，仓库 CI 上报的结果会显示在这里。'
+        }
+        action={<ActionButton onClick={() => navigate(JOB_CONFIG_PATH)}>去配置构建 Job</ActionButton>}
+        readOnly={isReadOnly}
+      />
     );
-  }
+  };
 
   return (
-    <>
-      <div className="intro">
-        <div>
-          <h1>{title}</h1>
-          <div className="lead">{description}</div>
-        </div>
-        <div className="group">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => navigate('/settings')}
-          >
-            <StudioIcon name="settings" size={15} />
-            配置构建 Job
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => navigate('/cases')}
-          >
-            <StudioIcon name="runs" size={15} />
-            勾选用例
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={loading}
-            onClick={() => void loadGroups(pid, appliedFilters, offset)}
-          >
-            <StudioIcon name="refresh" size={15} />
-            刷新
-          </button>
-        </div>
-      </div>
+    <div className="ds-page">
+      <PageHeader
+        {...HEADER}
+        secondaryActions={
+          <>
+            {isReadOnly ? null : (
+              <ActionButton
+                icon={<StudioIcon name="settings" size={15} />}
+                onClick={() => navigate(JOB_CONFIG_PATH)}
+              >
+                配置构建 Job
+              </ActionButton>
+            )}
+            <ActionButton
+              icon={<StudioIcon name="refresh" size={15} />}
+              loading={request.loading}
+              onClick={request.reload}
+            >
+              刷新
+            </ActionButton>
+          </>
+        }
+        primaryAction={
+          isReadOnly ? undefined : (
+            <ActionButton
+              variant="primary"
+              icon={<StudioIcon name="play" size={13} />}
+              onClick={() => navigate(CASES_PATH)}
+            >
+              发起测试
+            </ActionButton>
+          )
+        }
+      />
 
-      <div className="row wrap mb" style={{ gap: 8 }}>
+      <form className="tk-filters" role="search" aria-label="筛选测试任务" onSubmit={search}>
         <select
           className="cx-select"
           aria-label="仓库筛选"
-          value={selectedRepoId}
-          onChange={(e) => setSelectedRepoId(e.target.value)}
+          value={repoId}
+          onChange={(event) => setRepoId(event.target.value)}
         >
           <option value="">全部仓库</option>
-          {repos.map((r) => (
-            <option key={r.id} value={String(r.id)}>
-              {r.full_name}
+          {repos.data?.map((repo) => (
+            <option key={repo.id} value={String(repo.id)}>
+              {repo.full_name}
             </option>
           ))}
         </select>
-
-        <label className="input" style={{ minWidth: 180 }}>
+        <label className="input">
           <StudioIcon name="branch" size={14} />
           <input
             aria-label="分支筛选"
             placeholder="分支，如 main"
-            value={branchInput}
-            onChange={(e) => setBranchInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleApplyFilters();
-            }}
+            value={branch}
+            onChange={(event) => setBranch(event.target.value)}
           />
         </label>
-
-        <label className="input" style={{ minWidth: 210 }}>
+        <label className="input">
           <StudioIcon name="search" size={14} />
           <input
             aria-label="提交 SHA 前缀筛选"
             placeholder="提交 SHA 前缀，如 a1b2c3d"
-            value={shaInput}
-            onChange={(e) => setShaInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleApplyFilters();
-            }}
+            value={sha}
+            onChange={(event) => setSha(event.target.value)}
           />
         </label>
+        <ActionButton type="submit">查询</ActionButton>
+        {filtered || repoId || branch || sha ? <ActionButton onClick={reset}>重置</ActionButton> : null}
+      </form>
 
-        <button
-          type="button"
-          className="btn primary"
-          disabled={loading}
-          onClick={handleApplyFilters}
-        >
-          查询
-        </button>
-        {hasFilters || selectedRepoId || branchInput || shaInput ? (
-          <button type="button" className="btn" onClick={handleResetFilters}>
-            重置
-          </button>
-        ) : null}
-      </div>
+      <LoadError message={repos.error} onRetry={repos.reload} />
+      <LoadError message={request.error} onRetry={request.reload} />
 
-      {error ? (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={error.status === 403 ? '无权限访问' : '加载失败'}
-          description={error.message}
-          action={
-            <button
-              type="button"
-              className="btn mini"
-              onClick={() => void loadGroups(pid, appliedFilters, offset)}
-            >
-              重试
-            </button>
-          }
-        />
-      ) : null}
-
-      {loading && groups.length === 0 ? (
-        <div className="empty">正在加载测试任务...</div>
-      ) : groups.length === 0 && !error ? (
-        <div className="empty">
-          <div className="mb">
-            {hasFilters
-              ? '未找到匹配筛选条件的测试任务'
-              : '当前项目还没有测试任务'}
-          </div>
-          <div className="sm muted mb">
-            {hasFilters
-              ? '可尝试清空仓库、分支或提交 SHA 条件后重新查询。'
-              : '在「项目设置 → 仓库接入 → 构建 Job 配置」声明预期 Job 后，CI 上报会自动在此按提交聚合成一份报告。'}
-          </div>
-          <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
-            {hasFilters ? (
-              <button type="button" className="btn" onClick={handleResetFilters}>
-                清空筛选
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => navigate('/settings')}
-                >
-                  前往仓库接入配置
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => navigate('/cases')}
-                >
-                  勾选用例
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+      {groups === null ? (
+        request.error ? null : (
+          <p className="ds-hint" role="status">
+            正在加载测试任务…
+          </p>
+        )
+      ) : groups.length === 0 ? (
+        renderEmpty()
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {groups.map((group) => {
-            const st = GROUP_STATUS_META[group.status] ?? GROUP_STATUS_META.collecting;
-            const expectedTotal = group.jobs.length + group.missing.length;
-            const hasResults = hasGroupResults(group);
-            const totalText = formatCountOrUnknown(group.summary, 'total', hasResults);
-            const passedText = formatCountOrUnknown(group.summary, 'passed', hasResults);
-            const failedText = formatCountOrUnknown(group.summary, 'failed', hasResults);
-            const errorText = formatCountOrUnknown(group.summary, 'error', hasResults);
-            const skippedText = formatCountOrUnknown(group.summary, 'skipped', hasResults);
-            const passRateText = formatPassRateOrUnknown(group.summary, hasResults);
-            const teardownFailed = group.summary?.teardown_failed ?? 0;
-            const flakyCount = group.summary?.flaky ?? 0;
-            const retriesCount = group.summary?.retries ?? 0;
-            const repairableCount = group.summary?.repairable ?? 0;
-            const quarantinedFailed = group.summary?.quarantined_failed ?? 0;
-
-            return (
-              <button
-                key={group.id}
-                type="button"
-                className="listrow"
-                style={{
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 10,
-                  padding: '16px 18px',
-                  background: 'var(--bg-card)',
-                  flexDirection: 'column',
-                  alignItems: 'stretch',
-                  gap: 10,
-                  boxShadow: 'none',
-                }}
-                onClick={() => navigate(`${TASKS_PATH}/${group.id}`)}
-              >
-                {/* Row 1: Identity + Gate */}
-                <div className="between wrap" style={{ gap: 10 }}>
-                  <div className="row wrap" style={{ gap: 8 }}>
-                    <i className={`dot ${st.dot}`} />
-                    <span className="mono muted">#{group.id}</span>
-                    <b style={{ fontSize: 14.5 }}>{group.repo}</b>
-                    <span className="pill font-mono">{group.branch}</span>
-                    <Tooltip title={group.commit_sha}>
-                      <span className="pill font-mono">{group.commit_sha.slice(0, 7)}</span>
-                    </Tooltip>
-                    {group.pr_number ? (
-                      <span className="pill font-mono">PR #{group.pr_number}</span>
-                    ) : null}
-                    <span className="mono muted sm">
-                      Run {group.external_run_id} · Attempt #{group.attempt}
-                    </span>
-                  </div>
-                  <div className="row wrap" style={{ gap: 8 }}>
-                    <span className={st.cls}>门禁：{st.label}</span>
-                    <span className="pill font-mono">
-                      Job {group.jobs.length}/{expectedTotal}
-                    </span>
-                    {group.missing.length > 0 ? (
-                      <span className="pill warn">
-                        缺失 {group.missing.length}
-                      </span>
-                    ) : null}
-                    <StudioIcon name="right" size={14} />
-                  </div>
-                </div>
-
-                {/* Row 2: Separated Raw Result vs Gate Reasons vs Repair State */}
-                <div className="between wrap sm" style={{ gap: 10 }}>
-                  <div className="row wrap" style={{ gap: 8 }}>
-                    <span className="muted">原始结果：</span>
-                    {hasResults ? (
-                      <>
-                        <span className="mono">
-                          总计 <b>{totalText}</b>
-                        </span>
-                        <span className="mono ok">通过 {passedText}</span>
-                        <span className="mono bad">失败 {failedText}</span>
-                        <span className="mono bad">异常 {errorText}</span>
-                        <span className="mono muted">跳过 {skippedText}</span>
-                        <span className="mono muted">通过率 {passRateText}</span>
-                      </>
-                    ) : (
-                      <span className="pill warn">未知（等待 Job 上报）</span>
-                    )}
-                    {hasResults && flakyCount > 0 ? (
-                      <span className="pill warn">Flaky {flakyCount}</span>
-                    ) : null}
-                    {hasResults && retriesCount > 0 ? (
-                      <span className="pill">重试 {retriesCount}</span>
-                    ) : null}
-                    {hasResults && quarantinedFailed > 0 ? (
-                      <span className="pill warn">隔离失败 {quarantinedFailed}</span>
-                    ) : null}
-                    {hasResults && teardownFailed > 0 ? (
-                      <span className="pill bad">清理失败 {teardownFailed}</span>
-                    ) : null}
-                  </div>
-
-                  <div className="row wrap" style={{ gap: 6 }}>
-                    <span className="muted">初始分诊：</span>
-                    {hasResults ? (
-                      <span className={repairableCount > 0 ? 'pill warn' : 'pill'}>
-                        {repairableCount > 0
-                          ? `可修复候选 ${repairableCount}`
-                          : '无修复候选'}
-                      </span>
-                    ) : (
-                      <span className="pill">未知</span>
-                    )}
-                    <span className="mono muted">
-                      {formatShortDateTime(group.finalized_at ?? group.created_at)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Row 3: Gate reasons & conclusion signals */}
-                {group.reasons.length > 0 ||
-                group.conclusion?.interrupted ||
-                group.conclusion?.runner_failed ? (
-                  <div className="row wrap" style={{ gap: 6 }}>
-                    <span className="sm muted">门禁原因：</span>
-                    {group.reasons.map((code) => {
-                      const meta = getGateReasonMeta(code);
-                      return (
-                        <Tooltip key={code} title={meta.desc}>
-                          <span className={meta.cls}>{meta.label}</span>
-                        </Tooltip>
-                      );
-                    })}
-                    {group.conclusion?.interrupted ? (
-                      <span className="pill bad">结束信号：中断</span>
-                    ) : null}
-                    {group.conclusion?.runner_failed ? (
-                      <span className="pill bad">结束信号：Runner 失败</span>
-                    ) : null}
-                  </div>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <ul className="ds-list" aria-label="测试任务列表" aria-busy={request.loading}>
+          {groups.map((group) => (
+            <BuildGroupRow key={group.id} group={group} />
+          ))}
+        </ul>
       )}
 
-      {!error && (offset > 0 || groups.length >= PAGE_SIZE) ? (
-        <div className="between" style={{ marginTop: 20 }}>
-          <span className="sm muted mono">
-            当前第 {Math.floor(offset / PAGE_SIZE) + 1} 页（每页 {PAGE_SIZE} 条）
+      {groups !== null && (offset > 0 || groups.length >= PAGE_SIZE) ? (
+        <div className="ds-between">
+          <span className="ds-hint">
+            第 {offset / PAGE_SIZE + 1} 页，每页 {PAGE_SIZE} 条
           </span>
-          <div className="row" style={{ gap: 8 }}>
-            <button
-              type="button"
-              className="btn mini"
-              disabled={offset === 0 || loading}
-              onClick={() => handlePage('prev')}
+          <div className="ds-row">
+            <ActionButton
+              size="small"
+              disabled={offset === 0}
+              loading={request.loading}
+              onClick={() => setOffset(offset - PAGE_SIZE)}
             >
               上一页
-            </button>
-            <button
-              type="button"
-              className="btn mini"
-              disabled={groups.length < PAGE_SIZE || loading}
-              onClick={() => handlePage('next')}
+            </ActionButton>
+            <ActionButton
+              size="small"
+              disabled={groups.length < PAGE_SIZE}
+              loading={request.loading}
+              onClick={() => setOffset(offset + PAGE_SIZE)}
             >
               下一页
-            </button>
+            </ActionButton>
           </div>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

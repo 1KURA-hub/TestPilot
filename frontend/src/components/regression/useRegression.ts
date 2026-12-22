@@ -83,6 +83,19 @@ export function isSelectableSync(sync: SyncProgress): boolean {
   return sync.status === 'published' || sync.status === 'archived';
 }
 
+/** 最近一次真正比较过代码变更，并且测试目录仍在仓库配置中的历史任务 */
+function findComparedTask(
+  repo: RepositoryView,
+  history: readonly GitRegressionTask[],
+): GitRegressionTask | null {
+  return (
+    history.find(
+      (item) =>
+        hasUsableBaseline(item) && repo.roots.some((root) => root.root === item.selection.root),
+    ) ?? null
+  );
+}
+
 /** 切换项目或账号时由上层更换 key 重新挂载，这里不处理跨项目的状态清理。 */
 export function useRegression(initialRepoId: number | null) {
   const { session, isReadOnly } = useSession();
@@ -316,11 +329,7 @@ export function useRegression(initialRepoId: number | null) {
         // 只读访客不能提交，优先看一次真正比较过代码变更的历史分析
         const history = await loading;
         if (!history) return;
-        task =
-          history.find(
-            (item) =>
-              hasUsableBaseline(item) && repo.roots.some((r) => r.root === item.selection.root),
-          ) ?? null;
+        task = findComparedTask(repo, history);
       }
       void openRoot(repo.id, task?.selection.root ?? repo.roots[0]?.root ?? '', task);
     },
@@ -341,11 +350,31 @@ export function useRegression(initialRepoId: number | null) {
       '加载仓库列表失败，请稍后重试。',
     );
     if (!result) return;
-    setRepos(result.data ?? []);
+    const list = result.data ?? [];
+    const requested = list.find((item) => item.id === initialRepoId);
+    let first = requested ?? list[0];
+    if (isReadOnly && !requested && list.length > 1) {
+      // 只读访客没有指定仓库时，打开第一个有可用历史分析的仓库；都没有时仍打开第一个
+      for (const item of list) {
+        const history = await load(
+          signal,
+          scopedClient.GET('/api/v1/repositories/{rid}/regressions', {
+            params: { path: { rid: item.id } },
+            signal,
+          }),
+          '',
+        );
+        if (!history) return;
+        if (history.data && findComparedTask(item, history.data)) {
+          first = item;
+          break;
+        }
+      }
+    }
+    setRepos(list);
     setReposError(result.error);
-    const first = result.data?.find((item) => item.id === initialRepoId) ?? result.data?.[0];
     if (first) void openRepo(first);
-  }, [pid, initialRepoId, startRepos, openRepo]);
+  }, [pid, initialRepoId, isReadOnly, startRepos, openRepo]);
 
   useEffect(() => {
     void loadRepos();

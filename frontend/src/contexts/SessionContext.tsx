@@ -9,27 +9,34 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { apiClient, silentApiClient, type ApiSchemas } from '../api/client';
+import { apiClient, createApiClient, silentApiClient, type ApiSchemas } from '../api/client';
+import { describeSubmitFailure, type ErrorMessages } from '../api/requestErrors';
 
 type Me = ApiSchemas['Me'];
 type ProjectView = ApiSchemas['ProjectView'];
 
 const LOGGED_OUT_KEY = 'testpilot_logged_out';
 
+/** 登录失败的原因显示在登录窗口内，不再另外弹出提示；限流时仍由全局提示说明等待时间 */
+const loginClient = createApiClient({ silentStatuses: [401, 403, 404, 422, 500, 502, 503, 504] });
+
+const LOGIN_ERRORS: ErrorMessages = [
+  [/Invalid credentials/i, '账号或密码错误'],
+  [/Rate limit exceeded/i, '尝试过于频繁，请稍后再试'],
+  [/^422 body\.(username|password)/i, '用户名或密码的格式不正确，请检查后重试'],
+];
+
 export interface SessionContextValue {
   session: Me | null;
   projects: ProjectView[];
   currentProject: ProjectView | null;
-  isGuest: boolean;
   isReadOnly: boolean;
   needsProject: boolean;
   projectEpoch: number;
   loading: boolean;
-  creating: boolean;
   switching: boolean;
   refreshSession: () => Promise<Me | null>;
   refreshProjects: () => Promise<ProjectView[]>;
-  createGuestSession: (options?: { silent?: boolean }) => Promise<Me | null>;
   login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   selectProject: (pid: number) => Promise<boolean>;
@@ -51,7 +58,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [projectEpoch, setProjectEpoch] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [switching, setSwitching] = useState(false);
   const requestSeqRef = useRef(0);
   const projectsSeqRef = useRef(0);
@@ -98,10 +104,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       return null;
     } catch {
-      if (seq === requestSeqRef.current) {
-        setSession(null);
-        setProjects([]);
-      }
+      // 网络中断不代表登录失效，保留当前会话
       return null;
     } finally {
       if (seq === requestSeqRef.current) {
@@ -110,32 +113,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshProjects]);
 
-  const createGuestSession = useCallback(
-    async (_options?: { silent?: boolean }): Promise<Me | null> => {
-      setCreating(false);
-      return null;
-    },
-    [],
-  );
-
   const login = useCallback(
     async (username: string, password: string): Promise<{ ok: boolean; error?: string }> => {
       const seq = ++requestSeqRef.current;
       setSwitching(true);
       try {
-        const { response } = await silentApiClient.POST('/api/v1/auth/login', {
+        const { error, response } = await loginClient.POST('/api/v1/auth/login', {
           body: { username, password },
         });
         if (!response.ok) {
-          let errMsg = '账号或密码错误';
-          try {
-            const payload = (await response.clone().json()) as { error?: { message?: string } };
-            if (payload?.error?.message) errMsg = payload.error.message;
-          } catch {
-            // fallback default
-          }
-          if (response.status === 429) errMsg = '尝试过于频繁，请稍后再试';
-          return { ok: false, error: errMsg };
+          const fallback = response.status === 401 ? '账号或密码错误' : '登录没有成功，请稍后重试';
+          return {
+            ok: false,
+            error: describeSubmitFailure(error, response.status, fallback, LOGIN_ERRORS),
+          };
         }
         try {
           sessionStorage.removeItem(LOGGED_OUT_KEY);
@@ -277,7 +268,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return projects.find((item) => item.id === session.project_id) ?? null;
   }, [projects, session]);
 
-  const isGuest = session?.user.is_guest ?? false;
   const isReadOnly = Boolean(session?.readonly);
   const needsProject = Boolean(session && session.project_id === null);
 
@@ -286,16 +276,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       projects,
       currentProject,
-      isGuest,
       isReadOnly,
       needsProject,
       projectEpoch,
       loading,
-      creating,
       switching,
       refreshSession,
       refreshProjects,
-      createGuestSession,
       login,
       logout,
       selectProject,
@@ -306,16 +293,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       projects,
       currentProject,
-      isGuest,
       isReadOnly,
       needsProject,
       projectEpoch,
       loading,
-      creating,
       switching,
       refreshSession,
       refreshProjects,
-      createGuestSession,
       login,
       logout,
       selectProject,

@@ -7,7 +7,6 @@ import { SCENARIO_KIND_TERMS, translateTerm } from '../../i18n/terms';
 import { StudioIcon } from '../StudioIcon';
 import { ActionButton, MetaList, TechDetails } from '../ui';
 import { AdvancedSettings } from './AdvancedSettings';
-import './design.css';
 import {
   EMPTY_MANUAL_DESIGN,
   finalizeManualDesign,
@@ -328,7 +327,7 @@ export function ScenarioDesignForm({
             <button
               type="button"
               className="ds-text-button"
-              onClick={otherRepoHasUi ? openAdvanced : () => navigate('/settings')}
+              onClick={otherRepoHasUi ? openAdvanced : () => navigate(repoSyncsPath(null))}
             >
               {otherRepoHasUi ? '切换仓库' : '前往接入仓库'}
             </button>
@@ -368,11 +367,9 @@ export function ScenarioDesignForm({
           action={<ActionButton onClick={() => navigate(repoSyncsPath(repo?.id))}>查看同步状态</ActionButton>}
         />
       ) : target.sync && target.sync.issues.length > 0 ? (
-        <Alert
-          type="warning"
-          showIcon
-          message={`所选知识版本有 ${target.sync.issues.length} 项解析问题，生成的场景只能保存为草稿`}
-        />
+        <p className="ds-warn">
+          所选知识版本有 {target.sync.issues.length} 项解析问题，生成的场景只能保存为草稿
+        </p>
       ) : null}
 
       <div className="ds-field">
@@ -517,13 +514,14 @@ export function ScenarioDesignForm({
             ) : null}
           </span>
         ) : null}
-        <button
+        <ActionButton
           type="submit"
-          className="btn primary"
-          disabled={Boolean(blockedReason) || submitting}
+          variant="primary"
+          icon={<StudioIcon name={manualMode ? 'check' : 'spark'} size={15} />}
+          disabled={Boolean(blockedReason)}
+          loading={submitting}
           aria-describedby={blockedReason ? reasonId : undefined}
         >
-          <StudioIcon name={manualMode ? 'check' : 'spark'} size={15} />
           {submitting
             ? manualMode
               ? '正在检查…'
@@ -531,7 +529,7 @@ export function ScenarioDesignForm({
             : manualMode
               ? '保存并检查'
               : '生成测试场景'}
-        </button>
+        </ActionButton>
       </div>
 
       <ReferencePicker

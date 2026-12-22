@@ -11,18 +11,26 @@ import {
 } from '../components/generations/generationUtils';
 import { DesignSteps } from '../components/scenarios/DesignSteps';
 import { SymbolDetailDrawer } from '../components/SymbolDetailDrawer';
-import { PageHeader } from '../components/ui';
+import { ActionButton, EmptyState, PageHeader } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
 
 type RepositoryView = ApiSchemas['RepositoryView'];
 
-const scopedClient = createApiClient({ silentStatuses: [401, 403, 404] });
+// 加载失败都在页面内说明；自动刷新时不重复弹出提示
+const scopedClient = createApiClient({
+  silentStatuses: [401, 403, 404, 500, 502, 503, 504],
+  silentNetwork: true,
+});
+
+/** 没有权限或任务不存在时，不能继续显示之前的内容 */
+const ACCESS_ERRORS = [401, 403, 404];
 
 export function GenerationDetailPage() {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const {
     session,
+    isReadOnly,
     needsProject,
     projectEpoch,
     loading: sessionLoading,
@@ -90,7 +98,6 @@ export function GenerationDetailPage() {
     const controller = new AbortController();
     detailAbortRef.current = controller;
     setLoading(true);
-    setError(null);
     try {
       const { data, error: apiError, response } = await scopedClient.GET('/api/v1/generations/{id}', {
         params: { path: { id: genId } },
@@ -101,26 +108,26 @@ export function GenerationDetailPage() {
         setDetail(data);
         setError(null);
       } else {
-        setDetail(null);
+        // 刷新失败时保留上次的内容，自动刷新会继续
+        if (ACCESS_ERRORS.includes(response.status)) setDetail(null);
         setError({
           status: response.status,
           message: extractScenarioApiError(
             apiError,
             response.status === 404
-              ? `未找到生成任务 #${genId}`
+              ? `没有找到生成任务 #${genId}，请核对编号。`
               : response.status === 403
-                ? '无权限查看该生成任务，请确认使用正式账号且具备项目权限。'
+                ? '当前账号没有这个项目的权限，请切换账号或联系项目管理员。'
                 : response.status === 401
                   ? '会话已过期，请重新登录后查看。'
-                  : '加载生成任务详情失败，请稍后重试。',
+                  : '请稍后重试。',
           ),
         });
       }
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted) return;
       if (seq === detailSeqRef.current) {
-        setDetail(null);
-        setError({ message: '网络异常，无法加载生成任务详情' });
+        setError({ message: '网络异常，请稍后重试。' });
       }
     } finally {
       if (seq === detailSeqRef.current) setLoading(false);
@@ -163,10 +170,12 @@ export function GenerationDetailPage() {
   useEffect(() => {
     detailSeqRef.current += 1;
     detailAbortRef.current?.abort();
+    // 换了任务，不能保留上一个任务的内容
+    setDetail(null);
+    setError(null);
     if (pid === null) return;
     if (routeGenId === 'invalid') {
-      setDetail(null);
-      setError({ status: 'invalid', message: '无效的生成任务 ID 参数' });
+      setError({ status: 'invalid', message: '地址中的生成任务编号不正确，请检查链接。' });
       return;
     }
     void loadDetail(routeGenId);
@@ -201,7 +210,11 @@ export function GenerationDetailPage() {
     return (
       <>
         {header}
-        <div className="empty">请先创建或选择一个项目</div>
+        <EmptyState
+          title="还没有选择项目"
+          reason="生成任务属于具体项目，请先创建或选择一个项目。"
+          readOnly={isReadOnly}
+        />
       </>
     );
   }
@@ -218,9 +231,19 @@ export function GenerationDetailPage() {
         }
       />
 
+      {detail && error ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="刷新失败，显示的是上次结果"
+          description={error.message}
+        />
+      ) : null}
+
       {loading && !detail ? (
         <div className="empty">正在加载生成任务...</div>
-      ) : error ? (
+      ) : error && !detail ? (
         <Alert
           type="error"
           showIcon
@@ -230,28 +253,20 @@ export function GenerationDetailPage() {
               : error.status === 404
                 ? '生成任务不存在或不属于当前项目'
                 : error.status === 'invalid'
-                  ? '无效的任务参数'
+                  ? '生成任务编号不正确'
                   : '加载生成任务失败'
           }
           description={error.message}
           action={
-            <div className="row gap6">
+            <div className="ds-row">
               {typeof routeGenId === 'number' ? (
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => void loadDetail(routeGenId)}
-                >
+                <ActionButton size="small" onClick={() => void loadDetail(routeGenId)}>
                   重试
-                </button>
+                </ActionButton>
               ) : null}
-              <button
-                type="button"
-                className="btn primary sm"
-                onClick={() => navigate(DESIGN_PATH)}
-              >
+              <ActionButton size="small" onClick={() => navigate(DESIGN_PATH)}>
                 返回 AI 用例设计
-              </button>
+              </ActionButton>
             </div>
           }
         />
@@ -265,7 +280,10 @@ export function GenerationDetailPage() {
               void loadDetail(routeGenId);
             }
           }}
-          onUpdated={(next) => setDetail(next)}
+          onUpdated={(next) => {
+            setDetail(next);
+            setError(null);
+          }}
           onInspectSymbol={handleInspectSymbol}
           onNavigateScenario={(sid) => navigate(`${DESIGN_PATH}/${sid}`)}
         />

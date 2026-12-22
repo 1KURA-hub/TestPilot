@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { TASKS_PATH } from '../../config/routes';
 import { createApiClient } from '../../api/client';
 import { useSession } from '../../contexts/SessionContext';
-import '../scenarios/design.css';
 import type { ScenarioDetail } from '../scenarios/scenarioUtils';
-import { ActionButton, MetaList, TechDetails } from '../ui';
+import { ActionButton, EmptyState, MetaList, TechDetails } from '../ui';
 import { GenerationView } from './GenerationView';
+import { isMerged } from './publicationUtils';
 import {
   describeAvailabilityReason,
   extractGenerationApiError,
@@ -17,7 +17,14 @@ import {
   type GenerationDetail,
 } from './generationUtils';
 
-const scopedClient = createApiClient({ silentStatuses: [401, 403, 404, 409, 422] });
+// 失败都在页面内说明；自动刷新时不重复弹出提示
+const scopedClient = createApiClient({
+  silentStatuses: [401, 403, 404, 409, 422, 500, 502, 503, 504],
+  silentNetwork: true,
+});
+
+/** 没有权限或任务不存在时，不能继续显示之前的内容 */
+const ACCESS_ERRORS = [401, 403, 404];
 
 export interface ScenarioGenerationSectionProps {
   scenario: ScenarioDetail;
@@ -26,6 +33,8 @@ export interface ScenarioGenerationSectionProps {
   /** 只读或场景已过期时不提供 */
   onEdit?: () => void;
   onInspectSymbol: (repoId: number, sid: string) => void;
+  /** 生成的测试已经合并 */
+  onMerged?: () => void;
 }
 
 export function ScenarioGenerationSection({
@@ -34,6 +43,7 @@ export function ScenarioGenerationSection({
   onBackToReview,
   onEdit,
   onInspectSymbol,
+  onMerged,
 }: ScenarioGenerationSectionProps) {
   const navigate = useNavigate();
   const { isReadOnly } = useSession();
@@ -52,13 +62,21 @@ export function ScenarioGenerationSection({
   const [startError, setStartError] = useState<string | null>(null);
   const [replayedMsg, setReplayedMsg] = useState<string | null>(null);
 
+  const onMergedRef = useRef(onMerged);
+  onMergedRef.current = onMerged;
+  const merged = isMerged(genDetail?.publication);
+  useEffect(() => {
+    if (merged) onMergedRef.current?.();
+  }, [merged]);
+
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const startAbortRef = useRef<AbortController | null>(null);
 
   const loadGeneration = useCallback(async (genId: number, seq: number, signal: AbortSignal) => {
     setLoadingGen(true);
-    setGenError(null);
+    // 刷新同一个任务失败时保留上次的内容，自动刷新会继续
+    const keepCurrent = (prev: GenerationDetail | null) => (prev?.id === genId ? prev : null);
     try {
       const { data, error: apiError, response } = await scopedClient.GET('/api/v1/generations/{id}', {
         params: { path: { id: genId } },
@@ -69,16 +87,16 @@ export function ScenarioGenerationSection({
         setGenDetail(data);
         setGenError(null);
       } else {
-        setGenDetail(null);
+        setGenDetail(ACCESS_ERRORS.includes(response.status) ? null : keepCurrent);
         setGenError(
-          extractScenarioApiError(apiError, `加载生成任务 #${genId} 失败`),
+          extractScenarioApiError(apiError, `加载生成任务 #${genId} 失败，请稍后重试。`),
         );
       }
     } catch (err) {
       if (isAbortError(err) || signal.aborted) return;
       if (seq === seqRef.current) {
-        setGenDetail(null);
-        setGenError('网络异常，无法加载生成任务详情');
+        setGenDetail(keepCurrent);
+        setGenError('网络异常，请稍后重试。');
       }
     } finally {
       if (seq === seqRef.current && !signal.aborted) {
@@ -158,6 +176,11 @@ export function ScenarioGenerationSection({
     };
   }, [loadAvailability, current.version, stale]);
 
+  const handleUpdated = (next: GenerationDetail) => {
+    setGenDetail(next);
+    setGenError(null);
+  };
+
   const handleStartOrReplay = async () => {
     if (starting || !availability?.enabled) return;
     const isReplay = availability.generation_id !== null;
@@ -178,7 +201,7 @@ export function ScenarioGenerationSection({
       );
       if (controller.signal.aborted) return;
       if (response.ok && data) {
-        setGenDetail(data);
+        handleUpdated(data);
         setAvailability((prev) =>
           prev
             ? { ...prev, generation_id: data.id }
@@ -219,7 +242,7 @@ export function ScenarioGenerationSection({
   const selectedSymbols = current.evidence.symbols.filter((item) =>
     design?.symbol_ids.includes(item.sid),
   );
-  const canStart = Boolean(availability?.enabled) && !isReadOnly;
+  const canReplay = !isReadOnly && Boolean(availability?.enabled && availability.generation_id);
 
   const handleRefreshGeneration = useCallback(() => {
     const genId = genDetail?.id ?? availability?.generation_id;
@@ -249,7 +272,7 @@ export function ScenarioGenerationSection({
           {reasons.map((reason) => (
             <div key={reason.code}>
               <div className="ds-issue-title">{reason.label}</div>
-              <div className="ds-list-sub">{reason.detail}</div>
+              {isReadOnly ? null : <div className="ds-list-sub">{reason.detail}</div>}
             </div>
           ))}
           {isReadOnly || isStale ? null : availability.reasons.includes('approval_required') ? (
@@ -268,6 +291,7 @@ export function ScenarioGenerationSection({
         </section>
       );
     }
+    if (isReadOnly) return <EmptyState compact title="场景已确认，还没有生成测试" />;
     return (
       <section className="ds-card" aria-label="生成并验证">
         <div>
@@ -278,20 +302,18 @@ export function ScenarioGenerationSection({
             仓库 CI 会新增一个测试文件并反复验证，不会修改已有文件。通过后可以提交 Draft PR。
           </p>
         </div>
-        {canStart ? (
-          <div className="ds-actions">
-            <ActionButton variant="primary" loading={starting} onClick={() => void handleStartOrReplay()}>
-              生成并验证
-            </ActionButton>
-          </div>
-        ) : null}
+        <div className="ds-actions">
+          <ActionButton variant="primary" loading={starting} onClick={() => void handleStartOrReplay()}>
+            生成并验证
+          </ActionButton>
+        </div>
       </section>
     );
   };
 
   return (
     <div className="ds-page" style={{ gap: 16 }} data-testid="scenario-generation-section">
-      {current.status === 'confirmed' && !stale ? (
+      {current.status === 'confirmed' && !stale && !isReadOnly ? (
         <p className="ds-hint">
           场景内容已确认。确认只代表内容审核完成，测试代码还需要经过 CI 生成和验证。
         </p>
@@ -315,7 +337,14 @@ export function ScenarioGenerationSection({
           action={<ActionButton onClick={() => void loadAvailability()}>刷新状态</ActionButton>}
         />
       ) : null}
-      {genError ? (
+      {genError && genDetail ? (
+        <Alert
+          type="warning"
+          showIcon
+          message="刷新失败，显示的是上次结果"
+          description={genError}
+        />
+      ) : genError && !loadingGen ? (
         <Alert
           type="error"
           showIcon
@@ -324,7 +353,11 @@ export function ScenarioGenerationSection({
           action={<ActionButton onClick={handleRefreshGeneration}>重试</ActionButton>}
         />
       ) : null}
-      {replayedMsg ? <Alert type="success" showIcon message={replayedMsg} /> : null}
+      {replayedMsg ? (
+        <p className="ds-hint" role="status">
+          {replayedMsg}
+        </p>
+      ) : null}
 
       {genDetail ? (
         <GenerationView
@@ -333,7 +366,7 @@ export function ScenarioGenerationSection({
           refreshing={loadingGen}
           embedded
           onRefresh={handleRefreshGeneration}
-          onUpdated={setGenDetail}
+          onUpdated={handleUpdated}
           onInspectSymbol={onInspectSymbol}
         />
       ) : loadingGen ? (
@@ -382,12 +415,12 @@ export function ScenarioGenerationSection({
               <ActionButton size="small" loading={loadingAvail} onClick={() => void loadAvailability()}>
                 重新检查条件
               </ActionButton>
-              {canStart && availability?.generation_id ? (
+              {canReplay ? (
                 <ActionButton size="small" loading={starting} onClick={() => void handleStartOrReplay()}>
                   重新提交生成请求
                 </ActionButton>
               ) : null}
-              {request.framework === 'playwright' ? (
+              {request.framework === 'playwright' && !isReadOnly ? (
                 <ActionButton size="small" onClick={() => navigate(TASKS_PATH)}>
                   修复已有脚本
                 </ActionButton>

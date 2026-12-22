@@ -122,7 +122,7 @@ export function ScenarioEditorDrawer({
       width={680}
       open={open}
       onClose={onClose}
-      destroyOnClose
+      destroyOnHidden
       extra={
         <div style={{ display: 'flex', gap: 8 }}>
           <Button autoInsertSpace={false} onClick={onClose} disabled={saving}>

@@ -21,7 +21,6 @@ import {
 } from '../components/knowledge/knowledgeUtils';
 import { UploadDrawer } from '../components/knowledge/UploadDrawer';
 import { useDocumentSearch } from '../components/knowledge/useDocumentSearch';
-import '../components/scenarios/design.css';
 import { StudioIcon } from '../components/StudioIcon';
 import { ActionButton, PageHeader } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
@@ -75,7 +74,6 @@ function KnowledgeContent({ pid }: { pid: number }) {
   const { message } = AntdApp.useApp();
   const { isReadOnly, refreshSession } = useSession();
   const [params, setParams] = useSearchParams();
-  const tab = parseKnowledgeTab(params.get('tab'));
   const query = (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH);
   const repoId = Number(params.get('repoId')) || null;
   const requestedSha = /^[a-f0-9]{40}$/.test(params.get('sha') ?? '') ? params.get('sha')! : '';
@@ -122,6 +120,14 @@ function KnowledgeContent({ pid }: { pid: number }) {
       '仓库加载失败，请稍后重试。',
     ),
   );
+
+  // 访客不能上传资料。项目中没有任何资料时，默认打开由 CI 同步的自动化资源
+  const requestedTab = params.get('tab');
+  const defaultTab: KnowledgeTab =
+    isReadOnly && documents.data?.length === 0 && specs.data?.length === 0
+      ? 'automation'
+      : 'business';
+  const tab = requestedTab === null ? defaultTab : parseKnowledgeTab(requestedTab);
 
   // 搜索资料内容会消耗 AI 额度，只在看过文档分类后才搜索，切换分类时不重复请求
   const documentQueryRef = useRef('');
@@ -270,8 +276,8 @@ function KnowledgeContent({ pid }: { pid: number }) {
       </form>
       <Tabs
         activeKey={tab}
-        onChange={(key) => update({ tab: key === 'business' ? null : key })}
-        destroyInactiveTabPane
+        onChange={(key) => update({ tab: key === defaultTab ? null : key })}
+        destroyOnHidden
         items={KNOWLEDGE_TABS.map(({ key, label }) => ({ key, label, children: renderTab(key) }))}
       />
       <KnowledgeDetailDrawer target={detail} onClose={() => setDetail(null)} />

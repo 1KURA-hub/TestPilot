@@ -318,7 +318,7 @@ test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
 
       // Verify ReportPage shows L1->L2 escalation, usage=0 shown as 0, verified not PR, no direct apply button
       await page.goto(`/runs/${reportRunId}/report`);
-      await expect(page.getByText('CI 自动修复证据（L1 / L2）')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText('CI 自动修复记录')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText('已验证（未开 PR）')).toBeVisible();
       await expect(page.getByText('验证失败')).toBeVisible();
       await expect(page.getByText('L2 explored preview page')).toBeVisible();
@@ -338,7 +338,7 @@ test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
         });
         await sharePage.goto(reportShareUrl);
         await expect(sharePage.getByText('只读分享视图', { exact: true })).toBeVisible({ timeout: 15_000 });
-        await expect(sharePage.getByText('CI 自动修复证据（L1 / L2）')).toHaveCount(0);
+        await expect(sharePage.getByText('CI 自动修复记录')).toHaveCount(0);
         await expect(sharePage.getByText('#btn-confirm-v2')).toHaveCount(0);
         expect(privateRequests).toHaveLength(0);
       } finally {
@@ -347,8 +347,7 @@ test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
     });
 
     await test.step('5. Flaky 隔离后验证：仅隔离失败门禁放行，混合失败门禁阻断，随后释放隔离', async () => {
-      await page.goto('/runs');
-      await page.getByRole('tab', { name: 'Flaky 治理' }).click();
+      await page.goto('/settings?tab=flaky');
       const targetRow = page.locator('.listrow').filter({ hasText: otherTitle });
       await expect(targetRow).toBeVisible({ timeout: 15_000 });
       await targetRow.getByRole('button', { name: '隔离观察' }).click();
@@ -475,8 +474,7 @@ test.describe('V3 CI Integration, Repair Evidence & Flaky Governance', () => {
       await expect(page.getByText('CI 门禁阻断')).toBeVisible({ timeout: 15_000 });
 
       // Release quarantine
-      await page.goto('/runs');
-      await page.getByRole('tab', { name: 'Flaky 治理' }).click();
+      await page.goto('/settings?tab=flaky');
       const isoRow = page.locator('.listrow').filter({ hasText: otherTitle });
       await isoRow.getByRole('button', { name: '释放隔离' }).click();
       await page.locator('.ant-popconfirm').getByRole('button', { name: '确认释放' }).click();

@@ -3,46 +3,78 @@ import {
   MoonOutlined,
   SunOutlined,
 } from '@ant-design/icons';
-import {
-  App as AntdApp,
-  Button,
-  Card,
-  Empty,
-  Result as AntdResult,
-  Skeleton,
-  Space,
-  Tooltip,
-} from 'antd';
+import { App as AntdApp, Skeleton, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import {
-  apiClient,
-  createApiClient,
-  publicApiClient,
-  silentApiClient,
-  type ApiSchemas,
-} from '../api/client';
+import { createApiClient, type ApiSchemas } from '../api/client';
+import { readApiErrorMessage, translateApiError } from '../api/requestErrors';
+import { LoginPrompt } from '../components/LoginPrompt';
 import { ReportView } from '../components/ReportView';
 import { ResultDetailDrawer } from '../components/ResultDetailDrawer';
 import { pickResultHeals } from '../components/resultDetail/resultDetailUtils';
 import { SymbolDetailDrawer } from '../components/SymbolDetailDrawer';
-import { StatusBadge } from '../components/ui';
+import { ActionButton, EmptyState, PageHeader, StatusBadge } from '../components/ui';
 import { useSession } from '../contexts/SessionContext';
 import { HOME_PATH, TASKS_PATH } from '../config/routes';
 import { useThemeMode } from '../contexts/ThemeContext';
 
 type RunReport = ApiSchemas['RunReport'];
 type Analysis = ApiSchemas['Analysis'];
-type Heal = ApiSchemas['Heal'];
 type JobResult = ApiSchemas['JobResult'];
 
 interface ReportPageProps {
   readonly?: boolean;
 }
 
+/** `invalid`：地址不正确；`empty`：项目还没有任何运行记录；数字为接口状态码，0 表示网络错误 */
+type LoadError = number | 'invalid' | 'empty';
+
+// 加载失败由页面说明原因，不弹出接口原文；限流（429）由全局提示统一处理
 const privateReportClient = createApiClient({
-  silentStatuses: [401, 403, 404],
+  silentStatuses: [401, 403, 404, 500, 502, 503],
 });
+const publicReportClient = createApiClient({
+  credentials: 'omit',
+  silentStatuses: [401, 403, 404, 422, 500, 502, 503],
+});
+
+function describeLoadError(
+  error: Exclude<LoadError, 'empty'>,
+  { shared, visitor }: { shared: boolean; visitor: boolean },
+): { title: string; reason: string; retry: boolean } {
+  if (error === 'invalid') {
+    return {
+      title: '报告链接不正确',
+      reason: shared
+        ? '请检查链接是否复制完整，或向分享人重新获取。'
+        : '请检查地址中的报告编号，或从测试任务中打开报告。',
+      retry: false,
+    };
+  }
+  if (error === 403) {
+    return {
+      title: '无法查看这份报告',
+      reason: visitor
+        ? '这份报告不属于当前项目。'
+        : '这份报告不属于当前项目，请切换到对应的项目后再打开。',
+      retry: false,
+    };
+  }
+  if (error === 404 || error === 422) {
+    return {
+      title: '未找到对应的测试报告',
+      reason: shared
+        ? '分享链接不存在或已失效，请向分享人重新获取。'
+        : '请检查报告编号是否正确，或从测试任务中打开报告。',
+      retry: false,
+    };
+  }
+  return {
+    title: '报告加载失败',
+    reason: error === 0 ? '网络连接失败，请检查网络后重试。' : '服务暂时不可用，请稍后重试。',
+    retry: true,
+  };
+}
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -115,6 +147,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
   const { isDark, toggleTheme } = useThemeMode();
   const {
     session,
+    isReadOnly,
     projectEpoch,
     loading: sessionLoading,
   } = useSession();
@@ -122,9 +155,9 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
   const [report, setReport] = useState<RunReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorStatus, setErrorStatus] = useState<number | 'invalid' | 'empty' | null>(
-    null,
-  );
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
+  /** 点击「重试」后递增，重新执行加载 */
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [exportingMd, setExportingMd] = useState(false);
   const [copyingMd, setCopyingMd] = useState(false);
   const [selectedResultId, setSelectedResultId] = useState<number | null>(null);
@@ -138,7 +171,6 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
   const abortRef = useRef<AbortController | null>(null);
   const groupAbortRef = useRef<AbortController | null>(null);
   const groupSeqRef = useRef(0);
-  const prevEpochRef = useRef(projectEpoch);
 
   const parsedGroupId = useMemo(() => {
     if (readonly) return null;
@@ -155,6 +187,8 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
   }, [readonly, id]);
 
   const pid = session?.project_id ?? null;
+  const signedIn = session !== null;
+  const scopeRef = useRef({ epoch: projectEpoch, pid });
 
   const cancelPendingRequest = useCallback(() => {
     if (abortRef.current) {
@@ -173,39 +207,41 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     };
   }, [cancelPendingRequest]);
 
-  // Cancel stale request & close detail drawer when switching projects
+  // 切换项目或重新登录后，取消旧请求并关闭抽屉
   useEffect(() => {
     if (readonly) return;
-    if (prevEpochRef.current !== projectEpoch) {
-      prevEpochRef.current = projectEpoch;
-      reqSeqRef.current += 1;
-      groupSeqRef.current += 1;
-      cancelPendingRequest();
-      setDrawerOpen(false);
-      setSelectedResultId(null);
-      setSymbolDrawerOpen(false);
-      setSymbolDrawerRepoId(null);
-      setSymbolDrawerSid(null);
-      setReport(null);
-      setJobContext(null);
-      setErrorStatus(null);
-      if (id && id !== 'latest') {
-        navigate('/runs/latest/report', { replace: true });
-      }
+    const previous = scopeRef.current;
+    scopeRef.current = { epoch: projectEpoch, pid };
+    if (previous.epoch === projectEpoch) return;
+    reqSeqRef.current += 1;
+    groupSeqRef.current += 1;
+    cancelPendingRequest();
+    setDrawerOpen(false);
+    setSelectedResultId(null);
+    setSymbolDrawerOpen(false);
+    setSymbolDrawerRepoId(null);
+    setSymbolDrawerSid(null);
+    setReport(null);
+    setJobContext(null);
+    setLoadError(null);
+    // 仍是同一个项目（例如登录过期后重新登录）时，留在当前报告
+    if (previous.pid !== pid && id && id !== 'latest') {
+      navigate('/runs/latest/report', { replace: true });
     }
-  }, [readonly, projectEpoch, id, navigate, cancelPendingRequest]);
+  }, [readonly, projectEpoch, pid, id, navigate, cancelPendingRequest]);
 
   const fetchPrivateReport = useCallback(
-    async (runId: number, options?: { silent?: boolean }) => {
+    async (runId: number, options?: { silent?: boolean; notify?: boolean }) => {
       const seq = ++reqSeqRef.current;
-      cancelPendingRequest();
+      // 只取消上一次报告请求；任务信息由单独的 effect 加载，取消后不会重新请求
+      abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
       if (options?.silent) {
         setRefreshing(true);
       } else {
         setLoading(true);
-        setErrorStatus(null);
+        setLoadError(null);
       }
       try {
         const { data, response } = await privateReportClient.GET(
@@ -215,10 +251,12 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         if (seq !== reqSeqRef.current || controller.signal.aborted) return;
         if (response.ok && data) {
           setReport(data);
-          setErrorStatus(null);
+          setLoadError(null);
         } else if (!options?.silent) {
           setReport(null);
-          setErrorStatus(response.status || 500);
+          setLoadError(response.status);
+        } else if (options.notify && response.status !== 429) {
+          void message.error('刷新失败，请稍后重试');
         }
       } catch (err) {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
@@ -226,7 +264,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         }
         if (seq === reqSeqRef.current && !options?.silent) {
           setReport(null);
-          setErrorStatus(500);
+          setLoadError(0);
         }
       } finally {
         if (seq === reqSeqRef.current) {
@@ -235,7 +273,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         }
       }
     },
-    [cancelPendingRequest],
+    [message],
   );
 
   const fetchPublicReport = useCallback(
@@ -245,25 +283,25 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
       const controller = new AbortController();
       abortRef.current = controller;
       setLoading(true);
-      setErrorStatus(null);
+      setLoadError(null);
       if (!UUID_PATTERN.test(reportToken)) {
         setReport(null);
-        setErrorStatus('invalid');
+        setLoadError('invalid');
         setLoading(false);
         return;
       }
       try {
-        const { data, response } = await publicApiClient.GET(
+        const { data, response } = await publicReportClient.GET(
           '/api/v1/public/reports/{token}',
           { params: { path: { token: reportToken } }, signal: controller.signal },
         );
         if (seq !== reqSeqRef.current || controller.signal.aborted) return;
         if (response.ok && data) {
           setReport(data);
-          setErrorStatus(null);
+          setLoadError(null);
         } else {
           setReport(null);
-          setErrorStatus(response.status || 404);
+          setLoadError(response.status);
         }
       } catch (err) {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
@@ -271,7 +309,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         }
         if (seq === reqSeqRef.current) {
           setReport(null);
-          setErrorStatus(404);
+          setLoadError(0);
         }
       } finally {
         if (seq === reqSeqRef.current) {
@@ -287,39 +325,33 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     if (!readonly) return;
     if (!token) {
       setReport(null);
-      setErrorStatus('invalid');
+      setLoadError('invalid');
       setLoading(false);
       return;
     }
     void fetchPublicReport(token);
-  }, [readonly, token, fetchPublicReport]);
+  }, [readonly, token, loadAttempt, fetchPublicReport]);
 
   // Resolve /runs/latest/report or load /runs/:id/report
   useEffect(() => {
     if (readonly) return;
-    if (sessionLoading) return;
-
-    if (!session || pid === null) {
-      setReport(null);
-      setErrorStatus(401);
-      setLoading(false);
-      return;
-    }
+    // 未登录或没有项目时，由 AppLayout 显示引导，不会渲染到这里
+    if (sessionLoading || !signedIn || pid === null) return;
 
     if (id === 'latest') {
       const seq = ++reqSeqRef.current;
       setLoading(true);
-      setErrorStatus(null);
+      setLoadError(null);
       void (async () => {
         try {
-          const { data, response } = await silentApiClient.GET(
+          const { data, response } = await privateReportClient.GET(
             '/api/v1/projects/{pid}/runs',
             { params: { path: { pid } } },
           );
           if (seq !== reqSeqRef.current) return;
           if (!response.ok || !data || data.length === 0) {
             setReport(null);
-            setErrorStatus('empty');
+            setLoadError(response.ok ? 'empty' : response.status);
             setLoading(false);
             return;
           }
@@ -331,7 +363,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         } catch {
           if (seq === reqSeqRef.current) {
             setReport(null);
-            setErrorStatus('empty');
+            setLoadError(0);
             setLoading(false);
           }
         }
@@ -341,17 +373,29 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
 
     if (parsedRunId === null) {
       setReport(null);
-      setErrorStatus('invalid');
+      setLoadError('invalid');
       setLoading(false);
       return;
     }
 
     void fetchPrivateReport(parsedRunId);
-  }, [readonly, sessionLoading, session, pid, id, parsedRunId, navigate, fetchPrivateReport]);
+  }, [
+    readonly,
+    sessionLoading,
+    // 不依赖 session 对象：刷新 AI 配额也会替换它，不应重新加载整份报告
+    signedIn,
+    projectEpoch,
+    pid,
+    id,
+    parsedRunId,
+    loadAttempt,
+    navigate,
+    fetchPrivateReport,
+  ]);
 
   // Optionally load parent build-group job metadata (private view only, never called in readonly mode)
   useEffect(() => {
-    if (readonly || parsedGroupId === null || !report || session?.user.is_guest) {
+    if (readonly || parsedGroupId === null || !report) {
       setJobContext(null);
       return undefined;
     }
@@ -381,7 +425,7 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     return () => {
       controller.abort();
     };
-  }, [readonly, parsedGroupId, report?.run.id, session?.user.is_guest]);
+  }, [readonly, parsedGroupId, report?.run.id]);
 
   // Poll silently while run or analysis is still running (private view only)
   useEffect(() => {
@@ -402,32 +446,35 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
   }, [readonly, parsedRunId, report, fetchPrivateReport]);
 
   const fetchMarkdownText = useCallback(async (): Promise<string | null> => {
-    if (readonly) {
-      if (!token) return null;
-      const { data, response } = await publicApiClient.GET(
-        '/api/v1/public/reports/{token}.md',
-        {
-          params: { path: { token } },
-          parseAs: 'text',
-        },
-      );
-      if (response.ok && typeof data === 'string') {
-        return data;
+    const request = readonly
+      ? token
+        ? publicReportClient.GET('/api/v1/public/reports/{token}.md', {
+            params: { path: { token } },
+            parseAs: 'text',
+          })
+        : null
+      : parsedRunId !== null
+        ? privateReportClient.GET('/api/v1/runs/{id}/report.md', {
+            params: { path: { id: parsedRunId } },
+            parseAs: 'text',
+          })
+        : null;
+    if (!request) return null;
+    try {
+      const { data, error, response } = await request;
+      if (response.ok && typeof data === 'string') return data;
+      if (response.status !== 429) {
+        void message.error(
+          translateApiError(
+            readApiErrorMessage(error),
+            '获取 Markdown 报告失败，请稍后重试',
+            [],
+            response.status,
+          ),
+        );
       }
-      void message.error('获取 Markdown 报告失败，请稍后重试');
-      return null;
-    }
-
-    if (parsedRunId === null) return null;
-    const { data, response } = await apiClient.GET(
-      '/api/v1/runs/{id}/report.md',
-      {
-        params: { path: { id: parsedRunId } },
-        parseAs: 'text',
-      },
-    );
-    if (response.ok && typeof data === 'string') {
-      return data;
+    } catch {
+      // 网络错误已由请求客户端统一提示
     }
     return null;
   }, [readonly, token, parsedRunId, message]);
@@ -489,21 +536,6 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     [readonly, parsedRunId, fetchPrivateReport],
   );
 
-  const handleHealDecision = useCallback((updatedHeal: Heal) => {
-    setReport((prev) =>
-      prev
-        ? {
-            ...prev,
-            heals: prev.heals.map((h) =>
-              h.id === updatedHeal.id
-                ? { ...h, decision: updatedHeal.decision }
-                : h,
-            ),
-          }
-        : prev,
-    );
-  }, []);
-
   const handleSelectResult = useCallback((resultId: number) => {
     setSelectedResultId(resultId);
     setDrawerOpen(true);
@@ -530,85 +562,64 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
     setSymbolDrawerOpen(true);
   }, []);
 
-  const renderBody = () => {
-    if (loading) {
+  const renderPlaceholder = () => {
+    if (loading || loadError === null) {
       return (
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <Card>
-            <Skeleton active paragraph={{ rows: 3 }} />
-          </Card>
-          <Card>
-            <Skeleton active paragraph={{ rows: 6 }} />
-          </Card>
-        </Space>
+        <div role="status" aria-label="正在加载测试报告">
+          <Skeleton active paragraph={{ rows: 8 }} />
+        </div>
       );
     }
 
-    if (errorStatus === 401 && !readonly) {
+    if (loadError === 'empty') {
       return (
-        <Card>
-          <Empty
-            description="请先登录正式账号以查看项目测试报告"
-            style={{ padding: '40px 0' }}
-          >
-            <Button type="primary" size="large" href="/aitp?view=demo">
-              查看 DevFlow 只读报告
-            </Button>
-          </Empty>
-        </Card>
-      );
-    }
-
-    if (errorStatus === 'empty' && !readonly) {
-      return (
-        <Card>
-          <Empty
-            description="当前项目还没有测试报告，前往智能回归发起第一次任务吧"
-            style={{ padding: '40px 0' }}
-          >
-            <Button type="primary" onClick={() => navigate('/regression')}>
+        <EmptyState
+          title="还没有测试报告"
+          reason="测试任务执行后，可以在这里查看结果。"
+          readOnly={isReadOnly}
+          action={
+            <ActionButton variant="primary" onClick={() => navigate('/regression')}>
               前往智能回归
-            </Button>
-          </Empty>
-        </Card>
+            </ActionButton>
+          }
+        />
       );
     }
 
-    if (errorStatus !== null || !report) {
+    if (loadError === 401 && !readonly) {
+      return <LoginPrompt>登录已过期，请重新登录后查看报告。</LoginPrompt>;
+    }
+
+    const { title, reason, retry } = describeLoadError(loadError, {
+      shared: readonly,
+      visitor: isReadOnly,
+    });
+    return (
+      <EmptyState
+        title={title}
+        reason={reason}
+        action={
+          retry ? (
+            <ActionButton variant="primary" onClick={() => setLoadAttempt((value) => value + 1)}>
+              重试
+            </ActionButton>
+          ) : readonly ? (
+            <ActionButton onClick={() => navigate(HOME_PATH)}>返回平台首页</ActionButton>
+          ) : (
+            <ActionButton onClick={() => navigate(TASKS_PATH)}>查看测试任务</ActionButton>
+          )
+        }
+      />
+    );
+  };
+
+  const renderBody = () => {
+    if (!report || loading || loadError !== null) {
       return (
-        <Card>
-          <AntdResult
-            status={errorStatus === 403 ? '403' : '404'}
-            title={
-              errorStatus === 403
-                ? '无权访问该测试报告'
-                : errorStatus === 'invalid'
-                  ? '报告链接格式无效'
-                  : '未找到对应的测试报告'
-            }
-            subTitle={
-              readonly
-                ? '该只读分享链接可能已过期、不存在或格式不正确。'
-                : errorStatus === 403
-                  ? '该运行记录不属于当前体验沙箱，请查看本沙箱的最新运行报告。'
-                  : '请确认运行 ID 是否正确，或前往测试任务查看历史运行。'
-            }
-            extra={
-              readonly ? (
-                <Button type="primary" onClick={() => navigate(HOME_PATH)}>
-                  返回平台首页
-                </Button>
-              ) : (
-                <Space>
-                  <Button type="primary" onClick={() => navigate('/runs/latest/report')}>
-                    查看最新报告
-                  </Button>
-                  <Button onClick={() => navigate(TASKS_PATH)}>前往测试任务</Button>
-                </Space>
-              )
-            }
-          />
-        </Card>
+        <>
+          <PageHeader title="测试报告" />
+          {renderPlaceholder()}
+        </>
       );
     }
 
@@ -628,15 +639,15 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
         refreshing={refreshing}
         onRefresh={
           !readonly && parsedRunId !== null
-            ? () => void fetchPrivateReport(parsedRunId, { silent: true })
+            ? () => void fetchPrivateReport(parsedRunId, { silent: true, notify: true })
             : undefined
         }
         onExportMarkdown={() => void handleExportMarkdown()}
         onCopyMarkdown={() => void handleCopyMarkdown()}
         onCopyShareLink={readonly ? undefined : () => void handleCopyShareLink()}
-        onOpenSharePage={readonly ? undefined : handleOpenSharePage}
+        // 只读访客看到的内容与分享页基本一致，不需要预览入口
+        onOpenSharePage={readonly || isReadOnly ? undefined : handleOpenSharePage}
         onAnalysisUpdated={readonly ? undefined : handleAnalysisUpdated}
-        onHealDecision={readonly ? undefined : handleHealDecision}
         onSelectResult={readonly ? undefined : handleSelectResult}
         onInspectSymbol={readonly ? undefined : handleInspectSymbol}
       />
@@ -658,8 +669,8 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
                 <PublicPulseIcon />
                 <span>TestPilot AI</span>
               </button>
-              <span className="sep">/</span>
-              <b>只读报告</b>
+              <span className="sep aitp-hide-sm">/</span>
+              <b className="aitp-hide-sm">测试报告</b>
               {report ? (
                 <>
                   <span className="sep aitp-hide-sm">/</span>
@@ -679,14 +690,13 @@ export function ReportPage({ readonly = false }: ReportPageProps) {
                   {isDark ? <SunOutlined /> : <MoonOutlined />}
                 </button>
               </Tooltip>
-              <button
-                type="button"
-                className="btn"
+              <ActionButton
+                icon={<ArrowLeftOutlined />}
+                aria-label="返回工作区"
                 onClick={() => navigate(HOME_PATH)}
               >
-                <ArrowLeftOutlined />
-                返回工作区
-              </button>
+                <span className="aitp-hide-sm">返回工作区</span>
+              </ActionButton>
             </div>
           </header>
           <main className="cx-main">{renderBody()}</main>

@@ -140,7 +140,7 @@ export function RegressionTaskHistory({
       ) : (
         <ul className="ds-list">
           {visible.map((task) => {
-            const status = describeTaskStatus(task);
+            const status = describeTaskStatus(task, regression.isReadOnly);
             const open = openId === task.id;
             const viewing = analysis?.taskId === task.id && !regression.outdated;
             return (

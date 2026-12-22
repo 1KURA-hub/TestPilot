@@ -207,7 +207,10 @@ const TASK_STATUS_HINT: Partial<Record<GitRegressionTask['status'], string>> = {
   incomplete: '部分用例没有得到有效结果（没有执行、执行出错或已被隔离），不能当作通过。',
 };
 
-export function describeTaskStatus(task: GitRegressionTask): {
+export function describeTaskStatus(
+  task: GitRegressionTask,
+  readOnly = false,
+): {
   kind: StatusKind;
   label: string;
   hint?: string;
@@ -223,7 +226,10 @@ export function describeTaskStatus(task: GitRegressionTask): {
         : translateTerm(REGRESSION_TASK_STATUS_TERMS, task.status),
     hint: partial
       ? '只验证了选中的用例，不能代替默认分支的完整回归。'
-      : TASK_STATUS_HINT[task.status],
+      : readOnly && task.status === 'expired'
+        ? // 访客不能重新运行仓库的工作流
+          'CI 没有在规定时间内返回结果。'
+        : TASK_STATUS_HINT[task.status],
   };
 }
 

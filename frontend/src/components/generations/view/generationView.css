@@ -1,0 +1,112 @@
+/* 生成任务：文字和间距沿用 ds-* 通用样式，这里只有验证证据与授权表单的排版 */
+
+.gv-sections,
+.gv-section,
+.gv-rows,
+.gv-row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 折叠区内只用分割线区分内容，不再套带边框的盒子 */
+.gv-section {
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.gv-section:first-child {
+  padding-top: 0;
+}
+
+.gv-section:last-child {
+  padding-bottom: 0;
+}
+
+.gv-section + .gv-section,
+.gv-row + .gv-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.gv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.gv-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gv-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gv-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 10px 0;
+}
+
+.gv-row-main {
+  flex: 1 1 260px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gv-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-mono {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.gv-bad {
+  color: var(--status-fail);
+}
+
+.gv-symbol {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.gv-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px 16px;
+}
+
+.gv-args {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+}
+
+.gv-args--named {
+  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1.2fr) auto;
+}
+
+.gv-args--positional {
+  grid-template-columns: 28px 76px minmax(0, 1fr) auto;
+}

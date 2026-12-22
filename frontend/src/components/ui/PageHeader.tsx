@@ -1,8 +1,10 @@
-import { Tooltip } from 'antd';
 import type { ReactNode } from 'react';
+import { HelpTip } from './HelpTip';
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** 标题上方的返回按钮 */
+  back?: ReactNode;
   description?: ReactNode;
   /** 标题旁 ? 帮助气泡，用于替代大面积机制说明 Alert */
   helpTip?: ReactNode;
@@ -15,6 +17,7 @@ export interface PageHeaderProps {
 
 export function PageHeader({
   title,
+  back,
   description,
   helpTip,
   primaryAction,
@@ -24,19 +27,10 @@ export function PageHeader({
   return (
     <header className={className ? `ui-page-header ${className}` : 'ui-page-header'}>
       <div className="ui-page-header-main">
+        {back ? <div className="ui-page-header-back">{back}</div> : null}
         <div className="ui-page-header-title-row">
           <h1 className="ui-page-header-title">{title}</h1>
-          {helpTip ? (
-            <Tooltip title={helpTip}>
-              <button
-                type="button"
-                className="ui-page-header-help"
-                aria-label="查看说明"
-              >
-                ?
-              </button>
-            </Tooltip>
-          ) : null}
+          {helpTip ? <HelpTip>{helpTip}</HelpTip> : null}
         </div>
         {description ? <p className="ui-page-header-desc">{description}</p> : null}
       </div>

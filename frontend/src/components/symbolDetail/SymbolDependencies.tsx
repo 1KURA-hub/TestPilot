@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { ApiSchemas } from '../../api/client';
 import { useRequest } from '../../api/useRequest';
 import { SYMBOL_KIND_TERMS, translateTerm } from '../../i18n/terms';
-import { LoadError, UnreadNames } from '../knowledge/ResourceTable';
+import { UnreadNames } from '../knowledge/ResourceTable';
 import { symbolKey } from '../symbolUtils';
-import { ActionButton } from '../ui';
+import { ActionButton, LoadError } from '../ui';
 import { listDependencies, lookupSymbols, type SymbolCache } from './symbolLookup';
 
 type Entry = ApiSchemas['Entry'];

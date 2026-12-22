@@ -1,9 +1,9 @@
-import { Alert, Button, Input, Space } from 'antd';
+import { Alert, Button, Input } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { DESIGN_PATH } from '../config/routes';
+import { DESIGN_PATH, repoSyncsPath } from '../config/routes';
 import { createApiClient } from '../api/client';
-import { LoginModal } from '../components/AuthProjectModals';
+import { LoginPrompt } from '../components/LoginPrompt';
 import { DesignSteps } from '../components/scenarios/DesignSteps';
 import { ScenarioCaseList } from '../components/scenarios/ScenarioCaseList';
 import {
@@ -50,7 +50,6 @@ export function ScenariosPage() {
     return Number.isInteger(num) && num > 0 ? num : 'invalid';
   }, [id]);
 
-  const [loginOpen, setLoginOpen] = useState(false);
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [reposError, setReposError] = useState<{ status?: number; message: string } | null>(null);
@@ -339,7 +338,22 @@ export function ScenariosPage() {
   const header = (
     <PageHeader
       title="AI 用例设计"
-      description="描述想测试的内容，AI 生成测试场景，审核后由仓库 CI 验证并提交 PR。"
+      description={
+        isReadOnly
+          ? '已有的测试场景、审核过程和验证结果。'
+          : '描述想测试的内容，AI 生成测试场景，审核后由仓库 CI 验证并提交 PR。'
+      }
+      back={
+        routeScenarioId !== null && isReadOnly ? (
+          <ActionButton
+            size="small"
+            icon={<StudioIcon name="back" size={13} />}
+            onClick={() => navigate(DESIGN_PATH)}
+          >
+            返回案例列表
+          </ActionButton>
+        ) : undefined
+      }
       secondaryActions={
         routeScenarioId !== null && session && !isReadOnly ? (
           <ActionButton
@@ -370,7 +384,10 @@ export function ScenariosPage() {
     return (
       <>
         {header}
-        <div className="empty">请先创建或选择一个项目</div>
+        <EmptyState
+          title="请先创建或选择一个项目"
+          reason="选择项目后，就可以为已接入的仓库设计测试用例。"
+        />
       </>
     );
   }
@@ -404,15 +421,11 @@ export function ScenariosPage() {
                 : '加载场景失败'
           }
           description={scenarioError.message}
+          // 页面标题处已有「新建设计」或「返回案例列表」
           action={
-            <Space>
-              {typeof routeScenarioId === 'number' ? (
-                <ActionButton onClick={() => void loadScenario(routeScenarioId, pid)}>重试</ActionButton>
-              ) : null}
-              <ActionButton onClick={() => navigate(DESIGN_PATH)}>
-                {isReadOnly ? '返回案例列表' : '新建设计'}
-              </ActionButton>
-            </Space>
+            typeof routeScenarioId === 'number' ? (
+              <ActionButton onClick={() => void loadScenario(routeScenarioId, pid)}>重试</ActionButton>
+            ) : undefined
           }
         />
       );
@@ -459,10 +472,7 @@ export function ScenariosPage() {
 
   const renderReadOnly = () => (
     <div className="ds-page">
-      <div className="ds-row">
-        <span className="ds-hint">当前为只读模式，可以查看已有设计案例和审核过程。</span>
-        <ActionButton onClick={() => setLoginOpen(true)}>登录</ActionButton>
-      </div>
+      <LoginPrompt>当前为只读模式，可以查看已有设计案例和审核过程。</LoginPrompt>
       <section className="ds-field">
         <div className="ds-label">
           <h2 className="ds-heading">已有设计案例</h2>
@@ -478,7 +488,6 @@ export function ScenariosPage() {
           />
         )}
       </section>
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
     </div>
   );
 
@@ -492,7 +501,7 @@ export function ScenariosPage() {
           title="当前项目尚未接入任何 GitHub 仓库"
           reason="接入仓库并完成一次同步后，就可以开始设计用例。"
           action={
-            <ActionButton variant="primary" onClick={() => navigate('/settings')}>
+            <ActionButton variant="primary" onClick={() => navigate(repoSyncsPath(null))}>
               前往项目设置 → 仓库接入
             </ActionButton>
           }

@@ -1,5 +1,5 @@
 import type { ApiSchemas } from '../../api/client';
-import type { StatusKind } from '../ui/StatusBadge';
+import type { StatusKind, StatusView } from '../ui/StatusBadge';
 import { safeGithubUrl, type GenerationDetail } from './generationUtils';
 
 export type Publication = ApiSchemas['Publication'];
@@ -57,136 +57,70 @@ export function describePublishBlocker(code: string): PublishBlockerMeta {
 
 export interface PublicationStatusMeta {
   label: string;
-  cls: string;
-  dot: 'ok' | 'warn' | 'bad' | '';
-  summary: string;
-  detail: string;
+  /** 仍在等待后续结果，可以自动刷新 */
   active: boolean;
 }
 
 export const PUBLICATION_STATUS_META: Record<PublicationStatus, PublicationStatusMeta> = {
-  requested: {
-    label: '已申请待发布',
-    cls: 'pill',
-    dot: 'warn',
-    summary: '等候受信 CI 创建 Draft PR',
-    detail:
-      '平台已登记发布申请并锁定候选哈希与审批摘要。请在仓库触发携带 ci:publish 专用凭证的受控工作流，平台不会直接修改仓库或自动合并。',
-    active: true,
-  },
-  draft: {
-    label: 'Draft PR',
-    cls: 'pill',
-    dot: 'warn',
-    summary: '草稿 PR 待人工审核',
-    detail:
-      '受信 CI 已在独立分支创建 Draft PR，尚未合入默认分支，候选测试不计入正式回归总数。请人工核对差异、验证与清理证据后再决定是否合并。',
-    active: true,
-  },
-  review: {
-    label: 'PR 待审核',
-    cls: 'pill',
-    dot: 'warn',
-    summary: 'PR 处于审核中',
-    detail:
-      'PR 已提交审核，仍需人工审批与手动合并，平台严禁自动合并。合并后仍须等待默认分支常规回归确认实际执行才算入库。',
-    active: true,
-  },
-  rejected: {
-    label: '审核已驳回',
-    cls: 'pill bad',
-    dot: 'bad',
-    summary: 'PR 审核未通过',
-    detail:
-      '该 Draft PR 已被人工审核驳回，候选测试未合并且不计入正式回归。如需继续，请根据评审意见回到场景修订并重新验证。',
-    active: false,
-  },
-  closed: {
-    label: 'PR 已关闭',
-    cls: 'pill bad',
-    dot: 'bad',
-    summary: 'PR 未合并已关闭',
-    detail:
-      '该 PR 在合并前已关闭，候选测试未合入默认分支且未入库。历史验证与事件记录已完整保留供审计。',
-    active: false,
-  },
-  changed: {
-    label: 'PR 已变更待重验',
-    cls: 'pill warn',
-    dot: 'warn',
-    summary: '远端分支提交已偏离已验证候选',
-    detail:
-      '观测到 PR 头提交相对已验证的候选版本发生变化，旧验证结论已失效且禁止直接合并入库。请重新回到场景或 CI 流程执行验证。',
-    active: false,
-  },
-  merged: {
-    label: '已合并待回归',
-    cls: 'pill warn',
-    dot: 'warn',
-    summary: '已合入默认分支，尚未确认常规回归执行',
-    detail:
-      'PR 已人工合并（支持 squash）。但仅有合并记录不能证明测试已入库，必须等待默认分支同步与常规全量回归实际收集并执行该测试。',
-    active: true,
-  },
-  admitted: {
-    label: '已入库',
-    cls: 'pill ok',
-    dot: 'ok',
-    summary: '默认分支常规回归已确认执行',
-    detail:
-      '新增测试已在合并提交或其后代提交的默认分支常规回归中被完整收集并实际执行，现已正式归档为项目 Git 测试资产。',
-    active: false,
-  },
-  removed: {
-    label: '已移除',
-    cls: 'pill warn',
-    dot: 'warn',
-    summary: '已从默认分支移除，历史保留',
-    detail:
-      '后续默认分支快照或常规回归中未再找到该测试定义（或已被移出收集范围/实例为空）。原有 PR、合并提交与历史回归记录已完整保留。',
-    active: false,
-  },
+  requested: { label: '已申请待发布', active: true },
+  draft: { label: 'Draft PR', active: true },
+  review: { label: 'PR 待审核', active: true },
+  rejected: { label: '审核已驳回', active: false },
+  closed: { label: 'PR 已关闭', active: false },
+  changed: { label: 'PR 已变更待重验', active: false },
+  merged: { label: '已合并待回归', active: true },
+  admitted: { label: '已入库', active: false },
+  removed: { label: '已移除', active: false },
 };
 
 export interface RegressionOutcomeMeta {
   label: string;
-  cls: string;
-  admits: boolean;
   detail: string;
 }
 
 export const REGRESSION_OUTCOME_META: Record<RegressionOutcome, RegressionOutcomeMeta> = {
   passed: {
     label: '常规回归通过',
-    cls: 'pill ok',
-    admits: true,
     detail: '默认分支的回归已执行并通过，确认入库。',
   },
   failed: {
     label: '已执行且失败',
-    cls: 'pill bad',
-    admits: true,
-    detail: '默认分支的回归已执行，但结果是失败，请排查原因。',
+    detail: '默认分支的回归已执行，但结果是失败。',
   },
   skipped: {
     label: '仅跳过（未入库）',
-    cls: 'pill warn',
-    admits: false,
     detail: '回归跳过了这条测试，没有实际执行，不能证明已入库。',
   },
   uncollected: {
     label: '未收集（未入库）',
-    cls: 'pill warn',
-    admits: false,
-    detail: '默认分支中有这条测试，但回归没有执行它，不能证明已入库。',
+    detail: '默认分支中有这条测试，但回归没有得到它的有效结果，不能证明已入库。',
   },
   missing: {
     label: '未发现用例',
-    cls: 'pill bad',
-    admits: false,
     detail: '默认分支中没有找到同名同路径的测试，还没有入库或已被移除。',
   },
 };
+
+/** 一条回归记录的说明，items 按时间先后排列。入库之后再被跳过或没有有效结果，不会改变入库状态。 */
+export function describeRegression(
+  items: readonly PublicationRegression[],
+  index: number,
+): RegressionOutcomeMeta {
+  const { outcome } = items[index];
+  const admitted = items
+    .slice(0, index)
+    .some((item) => item.outcome === 'passed' || item.outcome === 'failed');
+  if (admitted && outcome === 'skipped') {
+    return { label: '仅跳过', detail: '回归跳过了这条测试，没有实际执行。' };
+  }
+  if (admitted && outcome === 'uncollected') {
+    return {
+      label: '没有有效结果',
+      detail: '回归没有得到这条测试的有效结果，可能是没有被收集、被隔离、前置准备失败或执行中断。',
+    };
+  }
+  return REGRESSION_OUTCOME_META[outcome];
+}
 
 export const PUBLICATION_STATUS_KIND: Record<PublicationStatus, StatusKind> = {
   requested: 'running',
@@ -208,13 +142,13 @@ export const REGRESSION_OUTCOME_KIND: Record<RegressionOutcome, StatusKind> = {
   missing: 'flaky_passed',
 };
 
-export const PULL_EVENT_STATE_LABEL: Record<PullEvent['state'], { label: string; cls: string }> = {
-  draft: { label: 'Draft PR', cls: 'pill' },
-  review: { label: '待审核', cls: 'pill warn' },
-  rejected: { label: '已驳回', cls: 'pill bad' },
-  closed: { label: '已关闭', cls: 'pill bad' },
-  changed: { label: '分支变更', cls: 'pill warn' },
-  merged: { label: '已合并', cls: 'pill ok' },
+export const PULL_EVENT_STATUS: Record<PullEvent['state'], StatusView> = {
+  draft: { kind: 'pending_review', label: 'Draft PR' },
+  review: { kind: 'pending_review', label: '待审核' },
+  rejected: { kind: 'failed', label: '已驳回' },
+  closed: { kind: 'failed', label: '已关闭' },
+  changed: { kind: 'flaky_passed', label: '分支变更' },
+  merged: { kind: 'passed', label: '已合并' },
 };
 
 export const ANCESTRY_LABEL: Record<NonNullable<PullEvent['ancestry']>, string> = {
@@ -228,6 +162,11 @@ export function getLatestRegression(
   const list = pub?.regressions;
   if (!list || list.length === 0) return null;
   return list[list.length - 1] ?? null;
+}
+
+/** PR 已经合并，包括之后已入库或已移除 */
+export function isMerged(pub: Pick<Publication, 'status'> | null | undefined): boolean {
+  return pub?.status === 'merged' || pub?.status === 'admitted' || pub?.status === 'removed';
 }
 
 export function getPrNumber(
@@ -261,127 +200,225 @@ export function buildGithubActionsRunUrl(
   return safeGithubUrl(`https://github.com/${repo}/actions/runs/${runId}`);
 }
 
-export type LifecycleVisual = 'done' | 'active' | 'warn' | 'failed' | 'pending';
+export interface PublicationNote {
+  /** hint 只说明进展；其他类型需要用户注意或处理，用提示框显示 */
+  tone: 'hint' | 'info' | 'warning' | 'error';
+  title: string;
+  reason: string;
+  /** 下一步操作。只读访客不能操作，不显示 */
+  action?: string;
+}
+
+/** 发布状态的说明：发生了什么、对入库有什么影响、接下来做什么 */
+export function describePublication(
+  pub: Pick<Publication, 'status' | 'events' | 'pr_url' | 'regressions'>,
+): PublicationNote {
+  const prNumber = getPrNumber(pub);
+  const outcome = getLatestRegression(pub)?.outcome;
+  switch (pub.status) {
+    case 'requested':
+      return {
+        tone: 'info',
+        title: '已申请，等待仓库 CI 创建 Draft PR',
+        reason: '同一个生成任务只会创建一个 Draft PR，不会自动合并。',
+        action: '请在 GitHub 上运行发布工作流。',
+      };
+    case 'draft':
+      return {
+        tone: 'hint',
+        title: `Draft PR ${prNumber ? `#${prNumber} ` : ''}已创建，等待人工审核`,
+        reason: '新测试还没有合入默认分支，不计入正式回归用例，平台不会自动合并。',
+        action: '请核对代码改动和验证结果，再决定是否合并。',
+      };
+    case 'review':
+      return {
+        tone: 'hint',
+        title: `PR ${prNumber ? `#${prNumber} ` : ''}审核中（仍需人工合并）`,
+        reason: '合并后，默认分支的完整回归实际执行过这条测试，才会标记为已入库。',
+        action: '请完成审核并手动合并。',
+      };
+    case 'rejected':
+      return {
+        tone: 'error',
+        title: 'PR 审核已驳回（未入库）',
+        reason: '新测试没有合入默认分支，不计入正式回归用例。',
+        action: '请根据审核意见修改场景，再重新验证。',
+      };
+    case 'closed':
+      return {
+        tone: 'error',
+        title: 'PR 未合并已关闭（未入库）',
+        reason: 'Draft PR 在合并前已关闭，新测试没有入库。之前的验证和审核记录仍可查看。',
+      };
+    case 'changed':
+      return {
+        tone: 'warning',
+        title: 'PR 分支已变更，旧验证结果失效（禁止直接入库）',
+        reason: 'PR 中的代码与验证时不一致，之前的结论不能用于入库。',
+        action: '请同步最新代码后重新验证。',
+      };
+    case 'merged':
+      switch (outcome) {
+        case undefined:
+          return {
+            tone: 'hint',
+            title: '已合并待回归 · 尚未确认入库',
+            reason: 'PR 已合并，但还没有收到默认分支的回归结果。只有合并记录不能证明测试已入库。',
+          };
+        case 'missing':
+          return {
+            tone: 'warning',
+            title: '合并后未发现新增用例 · 尚未入库',
+            reason: '默认分支中没有找到同名同路径的新测试。',
+            action: '请确认合并的内容是否完整。',
+          };
+        case 'uncollected':
+          return {
+            tone: 'warning',
+            title: '默认分支未收集到该用例 · 尚未入库',
+            reason:
+              '默认分支中有这条测试，但回归没有得到它的有效结果，可能是没有被收集、被隔离、前置准备失败或执行中断。',
+            action: '请打开下方的测试任务排查原因。',
+          };
+        case 'skipped':
+          return {
+            tone: 'warning',
+            title: '默认分支常规回归仅跳过 · 尚未入库',
+            reason: '回归跳过了这条测试，没有实际执行，不能证明已入库。',
+            action: '请检查跳过条件。',
+          };
+        default:
+          return {
+            tone: 'hint',
+            title: '已合并待回归 · 等待完整常规回归确认',
+            reason: '默认分支的完整回归实际执行过这条测试后，才会标记为已入库。',
+          };
+      }
+    case 'admitted':
+      // 执行失败也会入库，之后的跳过不会改变入库状态，所以只有最近一次通过时才能说明已通过
+      switch (outcome) {
+        case 'failed':
+          return {
+            tone: 'error',
+            title: '已入库（最近常规回归执行失败）',
+            reason: '默认分支的回归已执行这条测试，但结果是失败。',
+            action: '请打开下方的测试任务或报告排查原因。',
+          };
+        case 'skipped':
+          return {
+            tone: 'warning',
+            title: '已入库（最近常规回归仅跳过）',
+            reason: '最近一次默认分支回归跳过了这条测试，没有新的执行结果。',
+            action: '请检查跳过条件。',
+          };
+        case 'uncollected':
+          return {
+            tone: 'warning',
+            title: '已入库（最近常规回归没有有效结果）',
+            reason:
+              '最近一次默认分支回归没有得到这条测试的有效结果，可能是测试被隔离、前置准备失败或执行中断。',
+            action: '请打开下方的测试任务排查原因。',
+          };
+        default:
+          return {
+            tone: 'hint',
+            title: '已入库 · 默认分支常规回归已确认执行',
+            reason: `合并后的默认分支回归已执行这条测试${outcome === 'passed' ? '并通过' : ''}，它现在是正式的回归用例。`,
+          };
+      }
+    case 'removed':
+      return {
+        tone: 'hint',
+        title: '已移除（历史记录已保留）',
+        reason: '这条测试已从默认分支删除，或不再被回归执行。之前的 PR、回归记录和场景仍可查看。',
+      };
+  }
+}
 
 export interface LifecycleStage {
   key: 'verified' | 'requested' | 'review' | 'merged' | 'admitted';
   label: string;
-  state: LifecycleVisual;
+  status: StatusKind;
   summary: string;
 }
 
+/** 从提交到入库的五个环节，还没有提交时为空 */
 export function getPublicationLifecycleStages(detail: GenerationDetail): LifecycleStage[] {
-  const latestAttempt = detail.attempts[detail.attempts.length - 1] ?? null;
-  const verified = latestAttempt?.status === 'verified';
   const pub = detail.publication ?? null;
-  const latestReg = getLatestRegression(pub);
-
   if (!pub) return [];
 
-  const verifiedStage: LifecycleStage = {
-    key: 'verified',
-    label: '验证',
-    state: verified ? 'done' : 'warn',
-    summary: verified ? '已通过' : '需要重新验证',
+  const verified = detail.attempts[detail.attempts.length - 1]?.status === 'verified';
+  const outcome = getLatestRegression(pub)?.outcome;
+  const prNumber = getPrNumber(pub);
+  const suffix = prNumber ? ` #${prNumber}` : '';
+  const merged = isMerged(pub);
+
+  const describeReview = (): Pick<LifecycleStage, 'status' | 'summary'> => {
+    switch (pub.status) {
+      case 'requested':
+        return { status: 'neutral', summary: '待创建' };
+      case 'draft':
+        return { status: 'pending_review', summary: prNumber ? `Draft${suffix}` : 'Draft PR' };
+      case 'review':
+        return { status: 'pending_review', summary: `待审核${suffix}` };
+      case 'rejected':
+        return { status: 'failed', summary: '已驳回' };
+      case 'closed':
+        return { status: 'failed', summary: '已关闭' };
+      case 'changed':
+        return { status: 'flaky_passed', summary: '需要重新验证' };
+      default:
+        return { status: 'passed', summary: prNumber ? `已过审${suffix}` : '已完成' };
+    }
   };
 
-  const requestedStage: LifecycleStage = {
-    key: 'requested',
-    label: '发布申请',
-    state: pub.status === 'requested' ? 'active' : 'done',
-    summary: pub.status === 'requested' ? '等待 CI' : '已申请',
+  const describeAdmission = (): Pick<LifecycleStage, 'status' | 'summary'> => {
+    if (pub.status === 'removed') return { status: 'skipped', summary: '已移除' };
+    if (pub.status === 'admitted') {
+      if (outcome === 'failed') return { status: 'failed', summary: '已执行且失败' };
+      if (outcome === 'skipped') return { status: 'flaky_passed', summary: '最近仅跳过' };
+      if (outcome === 'uncollected') return { status: 'flaky_passed', summary: '最近没有有效结果' };
+      return { status: 'passed', summary: '已入库' };
+    }
+    if (pub.status !== 'merged') return { status: 'neutral', summary: '未入库' };
+    switch (outcome) {
+      case undefined:
+        return { status: 'running', summary: '待回归' };
+      case 'skipped':
+        return { status: 'flaky_passed', summary: '仅跳过' };
+      case 'uncollected':
+        return { status: 'flaky_passed', summary: '未收集' };
+      case 'missing':
+        return { status: 'flaky_passed', summary: '未发现用例' };
+      default:
+        return { status: 'flaky_passed', summary: '待确认' };
+    }
   };
 
-  const prNum = getPrNumber(pub);
-  let reviewStage: LifecycleStage;
-  switch (pub.status) {
-    case 'requested':
-      reviewStage = { key: 'review', label: 'Draft PR 审核', state: 'pending', summary: '待创建' };
-      break;
-    case 'draft':
-      reviewStage = {
-        key: 'review',
-        label: 'Draft PR 审核',
-        state: 'active',
-        summary: prNum ? `Draft #${prNum}` : 'Draft PR',
-      };
-      break;
-    case 'review':
-      reviewStage = {
-        key: 'review',
-        label: 'Draft PR 审核',
-        state: 'active',
-        summary: prNum ? `待审核 #${prNum}` : '待审核',
-      };
-      break;
-    case 'rejected':
-      reviewStage = { key: 'review', label: 'Draft PR 审核', state: 'failed', summary: '已驳回' };
-      break;
-    case 'closed':
-      reviewStage = { key: 'review', label: 'Draft PR 审核', state: 'failed', summary: '已关闭' };
-      break;
-    case 'changed':
-      reviewStage = { key: 'review', label: 'Draft PR 审核', state: 'warn', summary: '已变更待重验' };
-      break;
-    default:
-      reviewStage = {
-        key: 'review',
-        label: 'Draft PR 审核',
-        state: 'done',
-        summary: prNum ? `已过审 #${prNum}` : '已完成',
-      };
-      break;
-  }
-
-  const isMergedOrLater =
-    pub.status === 'merged' || pub.status === 'admitted' || pub.status === 'removed';
-  const mergedStage: LifecycleStage = {
-    key: 'merged',
-    label: '人工合并',
-    state: isMergedOrLater ? 'done' : 'pending',
-    summary: isMergedOrLater
-      ? '已合并'
-      : pub.status === 'rejected' || pub.status === 'closed'
-        ? '未合并'
-        : '待合并',
-  };
-
-  let admittedStage: LifecycleStage;
-  if (pub.status === 'admitted') {
-    admittedStage =
-      latestReg?.outcome === 'failed'
-        ? { key: 'admitted', label: '默认分支回归入库', state: 'failed', summary: '已执行且失败' }
-        : { key: 'admitted', label: '默认分支回归入库', state: 'done', summary: '已入库' };
-  } else if (pub.status === 'removed') {
-    admittedStage = {
-      key: 'admitted',
-      label: '默认分支回归入库',
-      state: 'warn',
-      summary: '已移除（留史）',
-    };
-  } else if (pub.status === 'merged') {
-    admittedStage = {
-      key: 'admitted',
-      label: '默认分支回归入库',
-      state: latestReg ? 'warn' : 'active',
-      summary: latestReg
-        ? latestReg.outcome === 'skipped'
-          ? '仅跳过'
-          : latestReg.outcome === 'uncollected'
-            ? '未收集'
-            : latestReg.outcome === 'missing'
-              ? '未发现用例'
-              : '待确认'
-        : '待回归',
-    };
-  } else {
-    admittedStage = {
-      key: 'admitted',
-      label: '默认分支回归入库',
-      state: 'pending',
-      summary: '未入库',
-    };
-  }
-
-  return [verifiedStage, requestedStage, reviewStage, mergedStage, admittedStage];
+  return [
+    {
+      key: 'verified',
+      label: '验证',
+      status: verified ? 'passed' : 'flaky_passed',
+      summary: verified ? '已通过' : '需要重新验证',
+    },
+    {
+      key: 'requested',
+      label: '发布申请',
+      status: pub.status === 'requested' ? 'running' : 'passed',
+      summary: pub.status === 'requested' ? '等待 CI' : '已申请',
+    },
+    { key: 'review', label: 'Draft PR 审核', ...describeReview() },
+    {
+      key: 'merged',
+      label: '人工合并',
+      status: merged ? 'passed' : 'neutral',
+      summary: merged
+        ? '已合并'
+        : pub.status === 'rejected' || pub.status === 'closed'
+          ? '未合并'
+          : '待合并',
+    },
+    { key: 'admitted', label: '默认分支回归入库', ...describeAdmission() },
+  ];
 }
